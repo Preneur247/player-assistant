@@ -1,0 +1,76 @@
+---
+name: dev
+description: >-
+  Base development rules for this repo (player-assistant, a Chrome extension).
+  Use at the start of ANY development work here — new feature, bugfix, hotfix,
+  refactor, review, test, or "is this ready to merge" — before planning or
+  editing code.
+---
+
+# dev
+
+Entry point for development in this repo. Run the steps in order.
+
+```
+PROJECTS_ROOT="$HOME/Library/Mobile Documents/com~apple~CloudDocs/Elliot/Preneur247/Projects"
+REPO="$PROJECTS_ROOT/player-assistant"
+```
+
+(The path has spaces — always quote it.)
+
+## Step 1 — Read the current behavior
+
+Before planning, designing or editing anything, read the specs under
+`openspec/specs/` that the change touches. They describe how the extension
+behaves today and are what the change's delta specs are written against.
+
+## Step 2 — OpenSpec flow
+
+Run every change in this order:
+
+```
+propose → validate → apply → verify → archive
+```
+
+| Step | Run | What it does |
+|---|---|---|
+| propose | `/opsx:propose` | Creates the change under `openspec/changes/<name>/` with its proposal, delta specs and `tasks.md`. |
+| validate | `openspec validate <name> --strict` | Checks the documents only, not the code. Run it right after propose and fix any error before writing code. |
+| apply | `/opsx:apply` | Implements `tasks.md`. |
+| verify | `openspec validate <name> --strict`, then the checks below | There is no automated gate in this repo. |
+| archive | `/opsx:archive` | Only after verify passes. Merges the delta specs into `openspec/specs/`. |
+
+`/opsx:verify` is not installed, and the repo has no build step or automated
+tests. At the verify step:
+
+1. Check the code against each requirement and scenario in the change's specs
+   yourself.
+2. Load `source/` as an unpacked extension at `chrome://extensions` (reload it
+   after edits) and try the affected shortcuts on a regular video site. If
+   Netflix code changed, also try it on a `netflix.com/watch/...` page.
+3. Tell the user what you checked and what you did not. If you could not run
+   the browser check, say so; never report it as passed.
+
+### Code style
+
+Apply these to code you write or change; do not reformat untouched files.
+
+1. **Keep it clean and readable.** Prefer the best-practice shape over
+   stacking special cases. When a change keeps adding branches, flags or
+   helper functions, step back and simplify instead.
+2. **No logic only for logging.** Log with what the code already has; do not
+   add a variable, branch or helper just to make a log line.
+3. **Short comments about the code as it is now.** No change history,
+   review or design discussion, or other detail a reader of the current
+   code does not need.
+
+   ```js
+   // ✗ Switched to a timer after the YouTube double-toggle report.
+   // ✓ Deferred so the site's own handler can run first.
+   ```
+
+The repo's `.claude/CLAUDE.md` adds to these rules.
+
+## Step 3 — Commits and PRs
+
+Use the `commit` and `create-pr` skills.
