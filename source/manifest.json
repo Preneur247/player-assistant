@@ -5,13 +5,13 @@
     "minimum_chrome_version": "111",
     "homepage_url": "https://github.com/Andre3000TW/player-assistant",
     "icons": {
-        "16": "images/icon16.png",
-        "32": "images/icon32.png",
-        "128": "images/icon128.png"
+        "16": "assets/icon16.png",
+        "32": "assets/icon32.png",
+        "128": "assets/icon128.png"
     },
     "action": {
         "default_icon": {
-            "16": "images/action_off.png"
+            "16": "assets/action_off.png"
         },
         "default_title": "Player Assistant"
     },

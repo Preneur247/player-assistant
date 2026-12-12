@@ -33,6 +33,6 @@ None.
 
 - Code: `source/js/shared/constants.js`, `source/js/shared/shortcuts.js`, `source/js/pa.js`, `source/js/pa4nf.js`, `source/js/popup.js`, `source/js/background.js`, `source/js/inject.js` → `source/js/bridge.js`, `source/manifest.json`.
 - Compatibility: `minimum_chrome_version` becomes 111.
-- Layout: every file under `source/js/` moves (see design.md, Decision 7); `source/popup.html` moves to `source/popup/` and gains `popup.css`.
+- Layout: every file under `source/js/` moves (see design.md, Decision 7); `source/popup.html` moves to `source/popup/` and gains `popup.css`; `source/images/` becomes `source/assets/`.
 - Stored data: `volume_offset` changes unit; an old value is removed once on extension update.
 - No new permissions or dependencies, no build step.

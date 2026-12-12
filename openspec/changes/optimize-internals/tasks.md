@@ -32,6 +32,7 @@
 - [x] 6.1 Move files with `git mv` to `background/`, `content/` (`generic.js`, `netflix-bridge.js`, `netflix-page.js`), `popup/` and `shared/`, and move the popup's inline CSS to `popup/popup.css`; verify `git status` shows renames and `source/js/` no longer exists
 - [x] 6.2 Update every path in `manifest.json`, `popup.html` and `background.js`, the message targets and log prefixes to the new file names, and the file comments; verify the manifest parses, every path it lists exists, and `grep` finds no old file name or target in `source/`
 - [x] 6.3 Update the layout in `.claude/CLAUDE.md` and the file names in each spec's Purpose and in this change's `netflix-integration` delta; verify `openspec validate --all --strict` passes and every path in `CLAUDE.md` exists
+- [x] 6.4 Rename `images/` to `assets/` with `git mv` and update the icon paths in `manifest.json` and `background.js`; verify every icon path exists and `grep` finds no `images/` in `source/`
 
 ## 7. Verification
 

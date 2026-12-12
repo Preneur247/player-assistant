@@ -73,9 +73,10 @@ A second Netflix content-script entry lists `shared/constants.js`, `shared/short
 | `js/pa4nf.js` | `content/netflix-page.js` | content script, main world, Netflix |
 | `popup.html`, `js/popup.js` | `popup/popup.html`, `popup/popup.js`, `popup/popup.css` | popup page |
 | `js/shared/*.js` | `shared/*.js` | loaded into each of the above |
+| `images/` | `assets/` | static files: extension and toolbar icons |
 
-The folder says which APIs a file can use; `netflix-` names the pair that has to cooperate. `images/` and `manifest.json` stay at the root. Files are moved with `git mv`. Message targets match the file names (`generic`, `netflix-bridge`, `netflix-page`), and so do the unknown-request log prefixes. Earlier decisions and tasks in this document use the names from before this move.
-- `chrome.action.setIcon` paths in the background stay `../images/...`: the worker is still one folder below the root.
+The folder says which APIs a file can use; `netflix-` names the pair that has to cooperate. `assets/` and `manifest.json` sit at the root. Files are moved with `git mv`. Message targets match the file names (`generic`, `netflix-bridge`, `netflix-page`), and so do the unknown-request log prefixes. Earlier decisions and tasks in this document use the names from before this move.
+- `chrome.action.setIcon` paths in the background become `../assets/...`: the worker is one folder below the root.
 - Alternative: keep `js/` and only rename files. Rejected: the popup's HTML, CSS and JS would still be split across folders, and the folder would not tell which context a file runs in.
 
 ## Risks / Trade-offs

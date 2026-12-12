@@ -6,11 +6,11 @@ chrome.runtime.onMessage.addListener((req, sender) => {
     if (req.msg == 'action') {
         if (req.value == 'on') {
             chrome.action.setPopup({popup: 'popup/popup.html', tabId: sender.tab.id});
-            chrome.action.setIcon({path: {"16": "../images/action_on.png"}, tabId: sender.tab.id});
+            chrome.action.setIcon({path: {"16": "../assets/action_on.png"}, tabId: sender.tab.id});
         }
         else if (req.value == 'off') {
             chrome.action.setPopup({popup: '', tabId: sender.tab.id});
-            chrome.action.setIcon({path: {"16": "../images/action_off.png"}, tabId: sender.tab.id})
+            chrome.action.setIcon({path: {"16": "../assets/action_off.png"}, tabId: sender.tab.id})
         }
         else console.log('[Player Assistant]: BG received an unknown action request.');
     }
