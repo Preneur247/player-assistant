@@ -1,9 +1,10 @@
 {
     "name": "Player Assistant",
+    "description": "Unified keyboard shortcuts for HTML5 video players, with Netflix support",
     "version": "1.1.4.2",
     "manifest_version": 3,
     "minimum_chrome_version": "111",
-    "homepage_url": "https://github.com/Andre3000TW/player-assistant",
+    "homepage_url": "https://github.com/Preneur247/player-assistant",
     "icons": {
         "16": "assets/icon16.png",
         "32": "assets/icon32.png",
