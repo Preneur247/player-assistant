@@ -16,3 +16,13 @@ chrome.runtime.onMessage.addListener((req, sender) => {
     }
     else console.log('[Player Assistant]: BG received an unknown request.');
 })
+
+// volume_offset is stored in whole percent (1 or more); a value below 1 is a 0-1 fraction saved by an older version,
+// removed so the default applies
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+    if (reason != 'update') return;
+
+    chrome.storage.local.get('volume_offset', ({ volume_offset }) => {
+        if (volume_offset < 1) chrome.storage.local.remove('volume_offset');
+    });
+});

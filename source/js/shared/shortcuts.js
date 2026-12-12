@@ -39,8 +39,8 @@
 
     const nextSpeed = (current, delta) => clamp(current + delta, PLAYBACK_LIMITS.speed);
 
-    // rounded to two decimals so repeated steps do not drift
-    const nextVolume = (current, delta) => clamp(Math.round((current + delta) * 100) / 100, PLAYBACK_LIMITS.volume);
+    // volume in whole percent (0-100)
+    const nextVolume = (current, delta) => clamp(current + delta, PLAYBACK_LIMITS.volume);
 
     PA.shortcuts = Object.freeze({ getAction, clamp, nextSpeed, nextVolume });
 })();

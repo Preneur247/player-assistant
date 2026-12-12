@@ -49,11 +49,8 @@ const getValidValue = (type, value) => { // for progree bar
     else if (type == 'speed') {
         return value + 'x';
     }
-    else { // type == 'volume'
-        value = parseFloat(value);
-        value = Math.round(value * 100);
-        value = value.toString() + '%';
-        return value;
+    else { // type == 'volume', in percent
+        return Math.round(value) + '%';
     }
 }
 
@@ -66,7 +63,7 @@ const initButton = () => {
     chrome.storage.local.get({ ...DEFAULT_OFFSETS }, (storage) => {
         time_btn.innerHTML = storage.time_offset;
         speed_btn.innerHTML = storage.speed_offset;
-        volume_btn.innerHTML = storage.volume_offset * 100;
+        volume_btn.innerHTML = storage.volume_offset;
     });
     // adding listener
     time_btn.addEventListener('keyup', onEnter);
@@ -82,10 +79,7 @@ const onEnter = (event) => {
         if (isValidOffset(type, value)) {
             if (type == 'time_btn') chrome.storage.local.set({time_offset: value});
             else if (type == 'speed_btn') chrome.storage.local.set({speed_offset: value});
-            else {
-                value /= 100;
-                chrome.storage.local.set({volume_offset: value});
-            }
+            else chrome.storage.local.set({volume_offset: value});
 
             chrome.tabs.query({}, (tabs) => {
                 for (let i = 0; i < tabs.length; ++i) {
@@ -109,9 +103,11 @@ const onEnter = (event) => {
 const isValidOffset = (type, value) => { // for changing offset
     if (Number.isNaN(value) || value.toString().length > 5) return false;
 
+    if (type == 'volume_btn' && !Number.isInteger(value)) return false; // volume steps are whole percent
+
     let limit = OFFSET_LIMITS.volume;
     if (type == 'time_btn') limit = OFFSET_LIMITS.time;
     else if (type == 'speed_btn') limit = OFFSET_LIMITS.speed;
 
-    return limit.min < value && value < limit.max; // bounds excluded
+    return limit.min < value && value <= limit.max; // min excluded, max included
 }

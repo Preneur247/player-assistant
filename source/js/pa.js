@@ -70,13 +70,13 @@ const keyboardAction = (event) => { // #functions = 8
         case 'volumeUp':
             if (pa.muted) pa.muted = false; // unmute when adjusting volume
 
-            pa.volume = nextVolume(pa.volume, volume_offset);
+            setVolumePercent(nextVolume(getVolumePercent(), volume_offset));
             event.stopImmediatePropagation();
             break;
         case 'volumeDown':
             if (pa.muted) pa.muted = false; // unmute when adjusting volume
 
-            pa.volume = nextVolume(pa.volume, -volume_offset);
+            setVolumePercent(nextVolume(getVolumePercent(), -volume_offset));
             event.stopImmediatePropagation();
             break;
         /***** enter/exit fullscreen *****/
@@ -119,6 +119,10 @@ const keyboardAction = (event) => { // #functions = 8
     }
 }
 
+// the only place that touches <video>.volume (0-1); everything else uses whole percent
+const getVolumePercent = () => Math.round(pa.volume * 100);
+const setVolumePercent = (percent) => { pa.volume = percent / 100; };
+
 const isEditing = (target) => {
     if (target.nodeName == 'INPUT' || target.contentEditable == 'true') {
         return true;
@@ -145,7 +149,7 @@ const checkClickedElement = (event) => {
             break;
         }
         else is_last_mouse_pos_not_within_video = true;
-    }  
+    }
 }
 
 const isClickWithinVideo = (click_coord, video_rect) => {
@@ -180,7 +184,7 @@ const enablePA = (video) => {
     pa.addEventListener('play', detectPlayPuaseChange, true);
     pa.addEventListener('pause', detectPlayPuaseChange, true);
     pa.addEventListener('progress', unstuck, true);
-    
+
     setTimeout(() => {
         chrome.runtime.sendMessage({target: 'bg', msg: 'action', value: 'on'});
         console.log('[Player Assistant]: PA has been enabled/updated.');
@@ -208,7 +212,7 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
         sendResponse({
             cur_time: pa.currentTime,
             cur_speed: pa.playbackRate,
-            cur_volume: pa.volume,
+            cur_volume: getVolumePercent(),
             duration: pa.duration,
             max_speed: PLAYBACK_LIMITS.speed.max,
             max_volume: PLAYBACK_LIMITS.volume.max,
@@ -222,7 +226,9 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
     else console.log('[Player Assistant]: PA received an unknown request.');
 })
 
-chrome.storage.local.get({ ...DEFAULT_OFFSETS }, (storage) => { // init offset
+chrome.storage.local.get({
+    ...DEFAULT_OFFSETS
+}, (storage) => { // init offset
     time_offset = storage.time_offset;
     speed_offset = storage.speed_offset;
     volume_offset = storage.volume_offset;

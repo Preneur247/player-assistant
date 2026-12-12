@@ -68,12 +68,12 @@ const keyboardAction = (event) => { // #functions = 7
                 break;
             /***** volume up/down *****/
             case 'volumeUp':
-                pa.setVolume(nextVolume(pa.getVolume(), volume_offset));
+                setVolumePercent(nextVolume(getVolumePercent(), volume_offset));
                 break;
             case 'volumeDown':
                 if (document.getElementsByClassName('skip-credits').length != 0) break; // skip intro
 
-                pa.setVolume(nextVolume(pa.getVolume(), -volume_offset));
+                setVolumePercent(nextVolume(getVolumePercent(), -volume_offset));
                 break;
             /***** next episode *****/
             case 'nextEpisode':
@@ -112,6 +112,10 @@ const keyboardAction = (event) => { // #functions = 7
     }
     catch (exception) { }
 }
+
+// the only place that touches the Netflix player's volume (0-1); everything else uses whole percent
+const getVolumePercent = () => Math.round(pa.getVolume() * 100);
+const setVolumePercent = (percent) => pa.setVolume(percent / 100);
 
 const getSessionID = () => {
     for (let index in vp.getAllPlayerSessionIds()) {
@@ -153,7 +157,7 @@ window.addEventListener("message", (event) => {
             value: {
                 cur_time: pa.getCurrentTime() / 1000,
                 cur_speed: video.playbackRate,
-                cur_volume: pa.getVolume(),
+                cur_volume: getVolumePercent(),
                 duration: pa.getDuration() / 1000,
                 max_speed: PLAYBACK_LIMITS.speed.max,
                 max_volume: PLAYBACK_LIMITS.volume.max,
