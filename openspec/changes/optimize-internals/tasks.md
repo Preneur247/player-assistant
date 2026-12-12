@@ -12,15 +12,19 @@
 
 ## 3. Popup and background
 
-- [x] 3.1 In `popup.js`, show and save the volume offset as entered, label volume as `Math.round(value) + '%'`, and validate with `OFFSET_LIMITS` (`min < v ≤ max`, whole percent for volume); verify every "Offset validation" and "Applying a new offset" scenario with a node snippet on `isValidOffset`
+- [x] 3.1 In `popup.js`, show and save the volume offset as entered, label volume as `Math.round(value) + '%'`, and check offsets against `OFFSET_LIMITS` (`min < v ≤ max`); verify every "Offset validation" and "Applying a new offset" scenario with a node snippet on `isValidOffset`
 - [x] 3.2 In `background.js`, remove a stored `volume_offset` below 1 on `onInstalled` with reason `update`; verify with a node snippet using a mocked `chrome` that 0.05 is removed, 20 stays 20, a missing value stays missing, and nothing happens on `install`
 
-## 4. Verification
+## 4. Popup offset input
 
-- [x] 4.1 Run `openspec validate optimize-internals --strict` and `node --check` on every file in `source/js/` and `source/js/shared/`; verify both pass and `grep` finds no `* 100` or `/ 100` volume conversions outside the `getVolumePercent`/`setVolumePercent` accessors
-- [ ] 4.2 Load `source/` unpacked, update over a copy that has an old fractional `volume_offset`, and walk the changed scenarios on a regular video site and Netflix; record which scenarios were run and which were not
+- [x] 4.1 In `popup.js`, on `Enter` clamp a number above the maximum, round a volume offset to a whole percent, and put the stored offset back for text that is not a number, longer than 5 characters or not above 0; flash yellow in every case; verify every "Offset validation" and "Applying a new offset" scenario with a node snippet that mocks `chrome.storage` and the button
+
+## 5. Verification
+
+- [x] 5.1 Run `openspec validate optimize-internals --strict` and `node --check` on every file in `source/js/` and `source/js/shared/`; verify both pass and `grep` finds no `* 100` or `/ 100` volume conversions outside the `getVolumePercent`/`setVolumePercent` accessors
+- [ ] 5.2 Load `source/` unpacked, update over a copy that has an old fractional `volume_offset`, and walk the changed scenarios on a regular video site and Netflix; record which scenarios were run and which were not
 
 ## Workflow follow-up
 
-- Archive the change after 4.2 passes.
-- Bump `manifest.json` version and add a CHANGELOG entry (volume offset now in whole percent and reset to 10% on update; offsets accept their maximum) when this is released.
+- Archive the change after 5.2 passes.
+- Bump `manifest.json` version and add a CHANGELOG entry (volume offset now in whole percent and reset to 10% on update; offsets accept their maximum; out-of-range offsets are clamped and invalid input restores the saved value) when this is released.

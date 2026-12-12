@@ -21,11 +21,11 @@ Offsets SHALL be stored in `chrome.storage.local` as `time_offset` (seconds, def
 - **THEN** the buttons show `5`, `0.25` and `10`
 
 ### Requirement: Offset validation
-When the user presses `Enter` in an offset button, the popup SHALL parse the text as a number and accept it only if it has at most 5 characters and is greater than 0 and at most the maximum: time 99999, speed 16, volume 100 (percent). A volume offset SHALL also be a whole number. An invalid value SHALL be ignored with no feedback.
+When the user presses `Enter` in an offset button, the popup SHALL parse the text as a number. Text that is not a number, has more than 5 characters, or is not greater than 0 SHALL be rejected. A volume offset SHALL be rounded to a whole percent before this check. A number above the maximum (time 99999, speed 16, volume 100) SHALL be clamped to the maximum and accepted.
 
 #### Scenario: Out-of-range speed offset
-- **WHEN** the user types `20` in the Speed button and presses Enter
-- **THEN** nothing is saved and the button does not flash
+- **WHEN** the user types `17` in the Speed button and presses Enter
+- **THEN** the button shows `16`, flashes yellow and `speed_offset` becomes 16
 
 #### Scenario: Maximum is accepted
 - **WHEN** the user types `16` in the Speed button and presses Enter
@@ -37,10 +37,22 @@ When the user presses `Enter` in an offset button, the popup SHALL parse the tex
 
 #### Scenario: Fractional volume offset
 - **WHEN** the user types `2.5` in the Volume button and presses Enter
-- **THEN** nothing is saved and the button does not flash
+- **THEN** the button shows `3`, flashes yellow and `volume_offset` becomes 3
+
+#### Scenario: Not a number
+- **WHEN** the stored speed offset is 0.25 and the user types `abc` in the Speed button and presses Enter
+- **THEN** the button shows `0.25` again, flashes yellow and nothing is saved
+
+#### Scenario: Too long
+- **WHEN** the stored time offset is 5 and the user types `123456` in the Time button and presses Enter
+- **THEN** the button shows `5` again, flashes yellow and nothing is saved
+
+#### Scenario: Zero
+- **WHEN** the stored volume offset is 10 and the user types `0` in the Volume button and presses Enter
+- **THEN** the button shows `10` again, flashes yellow and nothing is saved
 
 ### Requirement: Applying a new offset
-A valid offset SHALL be saved to storage as entered, broadcast as `change offset` to every open tab so active content scripts use it immediately, and confirmed by flashing the button yellow for 500 ms.
+An accepted offset SHALL be shown in the button, saved to storage, and broadcast as `change offset` to every open tab so active content scripts use it immediately. Rejected input SHALL put the stored offset back in the button without saving. In both cases the button SHALL flash yellow for 500 ms.
 
 #### Scenario: Valid time offset
 - **WHEN** the user types `10` in the Time button and presses Enter

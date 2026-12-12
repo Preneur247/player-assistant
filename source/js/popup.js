@@ -71,15 +71,27 @@ const initButton = () => {
     volume_btn.addEventListener('keyup', onEnter);
 }
 
+const OFFSET_KEY_BY_BUTTON = Object.freeze({
+    time_btn: 'time_offset',
+    speed_btn: 'speed_offset',
+    volume_btn: 'volume_offset'
+});
+
 const onEnter = (event) => {
     if (event.key == 'Enter') {
-        let type = event.target.id;
-        let value = parseFloat(event.target.innerHTML);
+        const button = event.target;
+        const type = button.id;
+        const key = OFFSET_KEY_BY_BUTTON[type];
+        const value = toOffset(type, parseFloat(button.innerHTML));
 
-        if (isValidOffset(type, value)) {
-            if (type == 'time_btn') chrome.storage.local.set({time_offset: value});
-            else if (type == 'speed_btn') chrome.storage.local.set({speed_offset: value});
-            else chrome.storage.local.set({volume_offset: value});
+        if (value === null) { // put the stored offset back
+            chrome.storage.local.get({ ...DEFAULT_OFFSETS }, (storage) => {
+                button.innerHTML = storage[key];
+            });
+        }
+        else {
+            button.innerHTML = value;
+            chrome.storage.local.set({ [key]: value });
 
             chrome.tabs.query({}, (tabs) => {
                 for (let i = 0; i < tabs.length; ++i) {
@@ -91,23 +103,25 @@ const onEnter = (event) => {
                     });
                 }
             });
-
-            event.target.style.background = 'yellow';
-            setTimeout(() => {
-                event.target.style.background = '';
-            }, 500);
         }
-    }    
+
+        button.style.background = 'yellow';
+        setTimeout(() => {
+            button.style.background = '';
+        }, 500);
+    }
 }
 
-const isValidOffset = (type, value) => { // for changing offset
-    if (Number.isNaN(value) || value.toString().length > 5) return false;
+// returns the offset to save, clamped to its maximum, or null when the input cannot be used
+const toOffset = (type, value) => {
+    if (Number.isNaN(value) || value.toString().length > 5) return null;
 
-    if (type == 'volume_btn' && !Number.isInteger(value)) return false; // volume steps are whole percent
+    if (type == 'volume_btn') value = Math.round(value); // volume steps are whole percent
 
     let limit = OFFSET_LIMITS.volume;
     if (type == 'time_btn') limit = OFFSET_LIMITS.time;
     else if (type == 'speed_btn') limit = OFFSET_LIMITS.speed;
 
-    return limit.min < value && value <= limit.max; // min excluded, max included
+    if (value <= limit.min) return null; // min excluded, so there is no nearest valid value
+    return Math.min(value, limit.max);
 }

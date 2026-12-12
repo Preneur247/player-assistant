@@ -46,9 +46,20 @@ With whole-percent offsets and whole-percent reads, every volume value the exten
 - Alternative: a new storage key. Rejected: leaves the old key behind and needs fallback reads in every script.
 - Alternative: handle the old value wherever the offset is read. Rejected: repeats the same check in four places.
 
+### 5. Popup input: clamp a number, restore anything else
+On `Enter` the popup turns the text into the offset to save, or into nothing:
+- not a number, more than 5 characters → nothing;
+- volume → rounded to a whole percent;
+- not above the minimum (0) → nothing, since an excluded minimum has no nearest valid value to clamp to;
+- above the maximum → the maximum.
+A result is shown in the button, saved and broadcast; nothing puts the stored offset (from `chrome.storage.local`, with defaults) back in the button. Both paths flash the button yellow, so every `Enter` gets feedback.
+- Alternative: clamp values at or below 0 to a small step such as 0.1. Rejected: it would invent a minimum that the offset rule does not have.
+- Alternative: reject fractional volume input as before. Rejected: rounding matches the "fix it to the nearest valid value" behavior used for the maximum.
+
 ## Risks / Trade-offs
 
 - [A tab loads in the moment between the update and the reset and reads 0.1] → its volume step is 0.1% until that tab reloads; the reset runs as soon as the worker starts after the update, so the window is very short.
+- [A yellow flash no longer means "saved"] → the button text shows what is in effect after every `Enter`, so the user can see whether the value changed.
 - [Users who changed the volume step lose it] → it goes back to 10%; the CHANGELOG entry tells them to set it again.
 - [Sites that set volume to values like 0.555] → read as 56%, so one step may differ from the old result by up to 0.5%.
 - [Regressions with no automated tests] → compare the new key handling with the previous commit in a node harness, and walk the changed scenarios by hand in Chrome.
