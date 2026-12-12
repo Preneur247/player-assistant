@@ -3,14 +3,14 @@
 ## MODIFIED Requirements
 
 ### Requirement: Page-context script injection
-On `https://*.netflix.com/*` the extension SHALL run `pa4nf.js` as a content script in the page's main world, so it can reach `netflix.appContext.state.playerApp.getAPI().videoPlayer`. The extension SHALL NOT expose any of its files as web-accessible resources.
+On `https://*.netflix.com/*` the extension SHALL run `content/netflix-page.js` as a content script in the page's main world, so it can reach `netflix.appContext.state.playerApp.getAPI().videoPlayer`. The extension SHALL NOT expose any of its files as web-accessible resources.
 
 #### Scenario: Netflix page load
 - **WHEN** any `netflix.com` page loads
-- **THEN** `pa4nf.js` runs in the page's own JavaScript context
+- **THEN** `netflix-page.js` runs in the page's own JavaScript context
 
 #### Scenario: Extension files not reachable from pages
-- **WHEN** a page requests `chrome-extension://<extension id>/js/pa4nf.js`
+- **WHEN** a page requests `chrome-extension://<extension id>/content/netflix-page.js`
 - **THEN** the request fails
 
 ### Requirement: Message relay

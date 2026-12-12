@@ -25,13 +25,20 @@
 - [x] 5.2 In `manifest.json`, point the isolated Netflix entry at `bridge.js`, add a `"world": "MAIN"` entry with the shared files and `pa4nf.js`, remove `web_accessible_resources` and set `minimum_chrome_version` to `"111"`; verify the JSON parses
 - [x] 5.3 In `pa4nf.js`, look up the Netflix video player on use instead of at load, and update its comments for the main-world entry; verify the old-vs-new node comparison still matches and `pa4nf.js` loads in node without a `netflix` global
 - [x] 5.4 Update the layout in `.claude/CLAUDE.md`; verify every listed path exists
+- [x] 5.5 Keep shared files out of the isolated Netflix entry (a file listed in both entries is injected only once per frame, which left the main world without `constants`): the bridge sends stored values and the page script fills in defaults; verify the two-world simulation still delivers stored values and defaults
 
-## 6. Verification
+## 6. Layout by execution context
 
-- [x] 6.1 Run `openspec validate optimize-internals --strict` and `node --check` on every file in `source/js/` and `source/js/shared/`; verify both pass and `grep` finds no `* 100` or `/ 100` volume conversions outside the `getVolumePercent`/`setVolumePercent` accessors
-- [ ] 6.2 Load `source/` unpacked, update over a copy that has an old fractional `volume_offset`, and walk the changed scenarios on a regular video site and Netflix, including a fresh Netflix load to check that offsets arrive; record which scenarios were run and which were not
+- [x] 6.1 Move files with `git mv` to `background/`, `content/` (`generic.js`, `netflix-bridge.js`, `netflix-page.js`), `popup/` and `shared/`, and move the popup's inline CSS to `popup/popup.css`; verify `git status` shows renames and `source/js/` no longer exists
+- [x] 6.2 Update every path in `manifest.json`, `popup.html` and `background.js`, the message targets and log prefixes to the new file names, and the file comments; verify the manifest parses, every path it lists exists, and `grep` finds no old file name or target in `source/`
+- [x] 6.3 Update the layout in `.claude/CLAUDE.md` and the file names in each spec's Purpose and in this change's `netflix-integration` delta; verify `openspec validate --all --strict` passes and every path in `CLAUDE.md` exists
+
+## 7. Verification
+
+- [x] 7.1 Run `openspec validate optimize-internals --strict` and `node --check` on every JS file under `source/`; verify both pass and `grep` finds no `* 100` or `/ 100` volume conversions outside the `getVolumePercent`/`setVolumePercent` accessors
+- [ ] 7.2 Load `source/` unpacked, update over a copy that has an old fractional `volume_offset`, and walk the changed scenarios on a regular video site and Netflix, including a fresh Netflix load to check that offsets arrive; record which scenarios were run and which were not
 
 ## Workflow follow-up
 
-- Archive the change after 6.2 passes.
+- Archive the change after 7.2 passes.
 - Bump `manifest.json` version and add a CHANGELOG entry (volume offset now in whole percent and reset to 10% on update; offsets accept their maximum; out-of-range offsets are clamped and invalid input restores the saved value) when this is released.

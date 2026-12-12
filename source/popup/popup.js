@@ -5,12 +5,12 @@ const { DEFAULT_OFFSETS, OFFSET_LIMITS } = globalThis.PlayerAssistant.constants;
 document.addEventListener("DOMContentLoaded", () => { // init pb & btn
     chrome.tabs.query({active: true, currentWindow: true}, (tabs) => {
         if (!/https:\/\/(www\.)netflix\.com\/.*/.test(tabs[0].url)) { // not netflix
-            chrome.tabs.sendMessage(tabs[0].id, {target: 'pa', msg: 'ask'}, (res) => {
+            chrome.tabs.sendMessage(tabs[0].id, {target: 'generic', msg: 'ask'}, (res) => {
                 initProgressBar(res);
             });
         }
         else {
-            chrome.tabs.sendMessage(tabs[0].id, {target: 'bridge', msg: 'ask'});
+            chrome.tabs.sendMessage(tabs[0].id, {target: 'netflix-bridge', msg: 'ask'});
             chrome.runtime.onMessage.addListener((req) => {
                 if (!req.target || req.target != 'popup') return;
 

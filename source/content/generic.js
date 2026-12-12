@@ -206,7 +206,7 @@ let play_pause_timer = null;
 
 // receive msg('ask'/'change offset') from popup
 chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
-    if (!req.target || (req.target != 'pa' && req.target != 'content')) return;
+    if (!req.target || (req.target != 'generic' && req.target != 'content')) return;
 
     if (req.msg == 'ask') {
         sendResponse({
@@ -223,7 +223,7 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
         else if (req.for == 'speed_btn') speed_offset = req.value;
         else volume_offset = req.value;
     }
-    else console.log('[Player Assistant]: PA received an unknown request.');
+    else console.log('[Player Assistant]: GENERIC received an unknown request.');
 })
 
 chrome.storage.local.get({

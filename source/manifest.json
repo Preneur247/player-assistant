@@ -16,22 +16,22 @@
         "default_title": "Player Assistant"
     },
     "background": {
-        "service_worker": "js/background.js"
+        "service_worker": "background/background.js"
     },
     "content_scripts": [
         {
             "all_frames": true,
             "matches": ["http://*/*", "https://*/*", "file:///*"],
             "exclude_matches": ["https://*.netflix.com/*"],
-            "js": ["js/shared/constants.js", "js/shared/shortcuts.js", "js/pa.js"]
+            "js": ["shared/constants.js", "shared/shortcuts.js", "content/generic.js"]
         },
         {
             "matches": ["https://*.netflix.com/*"],
-            "js": ["js/shared/constants.js", "js/bridge.js"]
+            "js": ["content/netflix-bridge.js"]
         },
         {
             "matches": ["https://*.netflix.com/*"],
-            "js": ["js/shared/constants.js", "js/shared/shortcuts.js", "js/pa4nf.js"],
+            "js": ["shared/constants.js", "shared/shortcuts.js", "content/netflix-page.js"],
             "world": "MAIN"
         }
     ],

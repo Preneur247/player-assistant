@@ -58,10 +58,25 @@ A result is shown in the button, saved and broadcast; nothing puts the stored of
 
 ### 6. Netflix page script in the main world from the manifest
 A second Netflix content-script entry lists `shared/constants.js`, `shared/shortcuts.js` and `pa4nf.js` with `"world": "MAIN"`; `web_accessible_resources` is removed and `minimum_chrome_version` is set to `"111"`. The isolated-world script no longer appends `<script>` tags, so it is renamed `bridge.js` and only relays. The message target `inject` becomes `bridge`.
+- The isolated entry lists only `netflix-bridge.js`. Chrome injects a given file once per frame, so a shared file listed in both Netflix entries runs only in the first one and is missing in the main world. The bridge therefore sends whatever is stored, and `netflix-page.js` fills in the defaults from `constants.js`.
 - The two entries run independently, so either may start first. `bridge.js` sends the stored offsets to the page when it starts, and `pa4nf.js` still asks with `init` when it starts; whichever happens second succeeds.
 - `pa4nf.js` looks up `netflix.appContext...videoPlayer` when a key is pressed or status is asked, not at load, so it does not fail if the `netflix` global is not ready yet.
 - `pa4nf.js` still captures and deletes the shared `PlayerAssistant` global, which is visible to Netflix's scripts in the main world.
 - Alternative: `chrome.scripting.executeScript({ world: 'MAIN' })` from the background. Rejected: needs the `scripting` permission and tab events for every navigation, which the manifest entry gives for free.
+
+### 7. Layout by execution context
+| Before | After | Runs in |
+|---|---|---|
+| `js/background.js` | `background/background.js` | service worker |
+| `js/pa.js` | `content/generic.js` | content script, isolated world, every frame of regular sites |
+| `js/bridge.js` | `content/netflix-bridge.js` | content script, isolated world, Netflix |
+| `js/pa4nf.js` | `content/netflix-page.js` | content script, main world, Netflix |
+| `popup.html`, `js/popup.js` | `popup/popup.html`, `popup/popup.js`, `popup/popup.css` | popup page |
+| `js/shared/*.js` | `shared/*.js` | loaded into each of the above |
+
+The folder says which APIs a file can use; `netflix-` names the pair that has to cooperate. `images/` and `manifest.json` stay at the root. Files are moved with `git mv`. Message targets match the file names (`generic`, `netflix-bridge`, `netflix-page`), and so do the unknown-request log prefixes. Earlier decisions and tasks in this document use the names from before this move.
+- `chrome.action.setIcon` paths in the background stay `../images/...`: the worker is still one folder below the root.
+- Alternative: keep `js/` and only rename files. Rejected: the popup's HTML, CSS and JS would still be split across folders, and the folder would not tell which context a file runs in.
 
 ## Risks / Trade-offs
 

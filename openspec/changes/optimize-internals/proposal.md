@@ -13,6 +13,7 @@ Internal value handling is inconsistent. Volume is typed and shown in percent bu
 - Playback limits stay inclusive: speed 0–16, volume 0–100%.
 - Run the Netflix page script from the manifest in the page's main world (`"world": "MAIN"`, Chrome 111+) instead of appending `<script>` tags, and stop exposing files as web-accessible resources.
 - Rename `inject.js` to `bridge.js`: it only relays messages now, and sends the stored offsets to the page script when it starts as well as on request.
+- Group `source/` by where each script runs: `background/`, `content/` (`generic.js`, `netflix-bridge.js`, `netflix-page.js`), `popup/` (with its CSS moved out of the HTML) and `shared/`. Message targets follow the new file names.
 
 Shortcut keys and the size of each step with default settings stay the same.
 
@@ -32,5 +33,6 @@ None.
 
 - Code: `source/js/shared/constants.js`, `source/js/shared/shortcuts.js`, `source/js/pa.js`, `source/js/pa4nf.js`, `source/js/popup.js`, `source/js/background.js`, `source/js/inject.js` → `source/js/bridge.js`, `source/manifest.json`.
 - Compatibility: `minimum_chrome_version` becomes 111.
+- Layout: every file under `source/js/` moves (see design.md, Decision 7); `source/popup.html` moves to `source/popup/` and gains `popup.css`.
 - Stored data: `volume_offset` changes unit; an old value is removed once on extension update.
 - No new permissions or dependencies, no build step.

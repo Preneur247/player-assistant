@@ -4,11 +4,13 @@ Chrome extension (Manifest V3) that adds unified keyboard shortcuts to HTML5 vid
 
 ## Layout
 - `source/manifest.json` — extension manifest (bump `version` for each release)
-- `source/js/pa.js` — content script for regular sites: click-to-activate a video, keyboard shortcuts
-- `source/js/bridge.js` + `source/js/pa4nf.js` — Netflix: isolated-world message relay + main-world script using Netflix's player API (both loaded by the manifest)
-- `source/js/shared/` — `constants.js` (default offsets, playback and offset limits; volume in whole percent) and `shortcuts.js` (key-to-action mapping, value helpers), loaded before the scripts above and by the popup
-- `source/js/background.js` — service worker: per-tab toolbar icon and popup
-- `source/popup.html` + `source/js/popup.js` — status bars and offset settings
+- Folders under `source/` follow where the code runs:
+  - `background/background.js` — service worker: per-tab toolbar icon and popup, one-time storage clean-up on update
+  - `content/generic.js` — content script for regular sites (isolated world, every frame): click-to-activate a video, keyboard shortcuts
+  - `content/netflix-bridge.js` + `content/netflix-page.js` — Netflix: isolated-world message relay + main-world script using Netflix's player API
+  - `popup/` — `popup.html`, `popup.css`, `popup.js`: status bars and offset settings
+  - `shared/` — `constants.js` (default offsets, playback and offset limits; volume in whole percent) and `shortcuts.js` (key-to-action mapping, value helpers), loaded before the content scripts and by the popup
+  - `images/` — extension and toolbar icons
 - `CHANGELOG.md`, `README.md` — user-facing docs; keep the shortcut table in README in sync with behavior
 
 ## Working on it
