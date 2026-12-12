@@ -1,4 +1,9 @@
 'use strict';
+// inject.js adds shared/constants.js and shared/shortcuts.js to the page right before this file;
+// keep them in this script's scope and remove the page-visible global
+const { constants: { PLAYBACK_LIMITS }, shortcuts: { getAction, nextSpeed, nextVolume } } = globalThis.PlayerAssistant;
+delete globalThis.PlayerAssistant;
+
 // for locationchange event
 history.pushState = (f => function pushState() {
     const ret = f.apply(this, arguments);
@@ -35,41 +40,43 @@ const keyboardAction = (event) => { // #functions = 7
     try {
         if (!/https:\/\/(www\.)?netflix\.com\/watch\/.*/.test(window.location.href)) return;
         else if (getSessionID() == -1) return;
-        else if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
         else;
+
+        const action = getAction(event);
+        if (!action) return;
 
         pa = vp.getVideoPlayerBySessionId(vp.getAllPlayerSessionIds()[getSessionID()]);
         video = document.getElementsByTagName('video')[0];
 
-        switch (event.code) {
+        switch (action.name) {
             /***** time forward/rewind *****/
-            case 'KeyD':
+            case 'seekForward':
                 pa.seek(pa.getCurrentTime() + time_offset);
                 break;
-            case 'KeyA':
+            case 'seekBackward':
                 pa.seek(pa.getCurrentTime() - time_offset);
                 break;
             /***** playback speed fast/slow/default *****/
-            case 'KeyE':
-                video.playbackRate = getValidValue('playbackrate', video.playbackRate + speed_offset);
+            case 'speedUp':
+                video.playbackRate = nextSpeed(video.playbackRate, speed_offset);
                 break;
-            case 'KeyQ':
-                video.playbackRate = getValidValue('playbackrate', video.playbackRate - speed_offset);
+            case 'speedDown':
+                video.playbackRate = nextSpeed(video.playbackRate, -speed_offset);
                 break;
-            case 'KeyR':
+            case 'speedReset':
                 video.playbackRate = 1;
                 break;
             /***** volume up/down *****/
-            case 'KeyW':
-                pa.setVolume(getValidValue('volume', Math.round((pa.getVolume() + volume_offset) * 100) / 100));
+            case 'volumeUp':
+                pa.setVolume(nextVolume(pa.getVolume(), volume_offset));
                 break;
-            case 'KeyS':
+            case 'volumeDown':
                 if (document.getElementsByClassName('skip-credits').length != 0) break; // skip intro
 
-                pa.setVolume(getValidValue('volume', Math.round((pa.getVolume() - volume_offset) * 100) / 100));
+                pa.setVolume(nextVolume(pa.getVolume(), -volume_offset));
                 break;
             /***** next episode *****/
-            case 'KeyN':
+            case 'nextEpisode':
                 try {
                     const next_btn = document.querySelector('[data-uia="control-next"]') || document.querySelector('[data-uia="next-episode-seamless-button"]') || document.querySelector('[data-uia="next-episode-seamless-button-draining"]');
                     next_btn.click();
@@ -79,7 +86,7 @@ const keyboardAction = (event) => { // #functions = 7
                 }
                 break;
             /***** switch text track *****/
-            case 'KeyC':
+            case 'toggleCaptions':
                 const lang_set = ['zh-Hant', 'en'];
                 const cur_track_bcp47 = pa.getTextTrack().bcp47;
                 for (let tmp_track of pa.getTextTrackList()) {
@@ -90,18 +97,17 @@ const keyboardAction = (event) => { // #functions = 7
                 }
                 break;
             /***** start/end *****/
-            case 'Home':
+            case 'jumpToStart':
                 pa.seek(0);
                 break;
-            case 'End':
+            case 'jumpToEnd':
                 pa.seek(pa.getDuration());
                 break;
-            default: break;
-        }
-
-        /***** jump *****/
-        if (['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(event.key)) {
-            pa.seek(pa.getDuration() * 0.1 * parseInt(event.key));
+            /***** jump *****/
+            case 'jumpToFraction':
+                pa.seek(pa.getDuration() * action.fraction);
+                break;
+            default: break; // actions for regular sites only
         }
     }
     catch (exception) { }
@@ -115,21 +121,6 @@ const getSessionID = () => {
     }
 
     return -1;
-}
-
-const getValidValue = (type, new_value) => {
-    let max = 0, min = 0;
-
-    if (type == 'playbackrate') min = 0, max = 16;
-    else min = 0, max = 1; // 'volume'
-
-    if (min <= new_value && new_value <= max) {
-        return new_value;
-    }
-    else {
-        if (new_value > max) return max;
-        else return min;
-    }
 }
 
 let vp = netflix.appContext.state.playerApp.getAPI().videoPlayer;
@@ -164,8 +155,8 @@ window.addEventListener("message", (event) => {
                 cur_speed: video.playbackRate,
                 cur_volume: pa.getVolume(),
                 duration: pa.getDuration() / 1000,
-                max_speed: 16,
-                max_volume: 1,
+                max_speed: PLAYBACK_LIMITS.speed.max,
+                max_volume: PLAYBACK_LIMITS.volume.max,
             }
         }, "*");
     }

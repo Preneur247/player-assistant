@@ -1,20 +1,24 @@
 'use strict';
-// create and append script tag
-let script = document.createElement('script');
-script.type = 'text/javascript';
-script.src = chrome.runtime.getURL('js/pa4nf.js');
-document.body.appendChild(script);
+// shared/constants.js is loaded before this file
+const { DEFAULT_OFFSETS } = globalThis.PlayerAssistant.constants;
+
+// run the shared scripts and pa4nf in the page's own context, in this order
+for (const file of ['js/shared/constants.js', 'js/shared/shortcuts.js', 'js/pa4nf.js']) {
+    const script = document.createElement('script');
+    script.type = 'text/javascript';
+    script.src = chrome.runtime.getURL(file);
+    script.async = false; // keep insertion order
+    document.body.appendChild(script);
+}
 
 // forward msg('init'/'ask'/'change offset') from pa4nf to pa4nf/popup/bg
 window.addEventListener("message", (event) => {
     if (!event.data.target || (event.data.target != 'inject' && event.data.target != 'content')) return;
 
     if (event.data.msg == "init") {
-        chrome.storage.local.get({ // get back saved/default value
-            time_offset: 5,
-            speed_offset: 0.25,
-            volume_offset: 0.10
-        }, (storage) => {
+        chrome.storage.local.get({
+            ...DEFAULT_OFFSETS
+        }, (storage) => { // get back saved/default value
             window.postMessage({
                 target: 'pa4nf',
                 msg: 'init',
@@ -24,7 +28,7 @@ window.addEventListener("message", (event) => {
                     volume_offset: storage.volume_offset
                 }
             }, "*");
-        });            
+        });
     }
     else if (event.data.msg == 'ask') {
         chrome.runtime.sendMessage({

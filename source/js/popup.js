@@ -1,4 +1,7 @@
 'use strict';
+// shared/constants.js is loaded before this file
+const { DEFAULT_OFFSETS, OFFSET_LIMITS } = globalThis.PlayerAssistant.constants;
+
 document.addEventListener("DOMContentLoaded", () => { // init pb & btn
     chrome.tabs.query({active: true, currentWindow: true}, (tabs) => {
         if (!/https:\/\/(www\.)netflix\.com\/.*/.test(tabs[0].url)) { // not netflix
@@ -60,11 +63,7 @@ const initButton = () => {
     const speed_btn = document.getElementById('speed_btn');
     const volume_btn = document.getElementById('volume_btn');
     // get back saved/default value
-    chrome.storage.local.get({
-        time_offset: 5,
-        speed_offset: 0.25,
-        volume_offset: 0.10
-    }, (storage) => {
+    chrome.storage.local.get({ ...DEFAULT_OFFSETS }, (storage) => {
         time_btn.innerHTML = storage.time_offset;
         speed_btn.innerHTML = storage.speed_offset;
         volume_btn.innerHTML = storage.volume_offset * 100;
@@ -110,15 +109,9 @@ const onEnter = (event) => {
 const isValidOffset = (type, value) => { // for changing offset
     if (Number.isNaN(value) || value.toString().length > 5) return false;
 
-    if (type == 'time_btn') {
-        if (value <= 0 || value >= 99999) return false;
-    }
-    else if (type == 'speed_btn') {
-        if (value <= 0 || value >= 16) return false;
-    }
-    else {
-        if (value <= 1 || value >= 100) return false;
-    }
+    let limit = OFFSET_LIMITS.volume;
+    if (type == 'time_btn') limit = OFFSET_LIMITS.time;
+    else if (type == 'speed_btn') limit = OFFSET_LIMITS.speed;
 
-    return true;
+    return limit.min < value && value < limit.max; // bounds excluded
 }

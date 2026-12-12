@@ -68,6 +68,23 @@ Apply these to code you write or change; do not reformat untouched files.
    // ✗ Switched to a timer after the YouTube double-toggle report.
    // ✓ Deferred so the site's own handler can run first.
    ```
+4. **Keep object literals consistent.** When an object literal is split
+   across lines, split the objects nested in it the same way, one property
+   per line.
+
+   ```js
+   // ✗
+   LIMITS: Object.freeze({
+       speed: Object.freeze({ min: 0, max: 16 })
+   })
+   // ✓
+   LIMITS: Object.freeze({
+       speed: Object.freeze({
+           min: 0,
+           max: 16
+       })
+   })
+   ```
 
 The repo's `.claude/CLAUDE.md` adds to these rules.
 

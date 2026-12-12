@@ -1,4 +1,8 @@
 'use strict';
+// shared/constants.js and shared/shortcuts.js are loaded before this file
+const { DEFAULT_OFFSETS, PLAYBACK_LIMITS } = globalThis.PlayerAssistant.constants;
+const { getAction, nextSpeed, nextVolume } = globalThis.PlayerAssistant.shortcuts;
+
 // event handler for 'fullscreenchange'/'webkitfullscreenchange'
 const detectFullscreenChange = () => {
     if (fullscreen_timer) {
@@ -34,60 +38,62 @@ const unstuck = () => {
 
 // event handler for 'keydown'
 const keyboardAction = (event) => { // #functions = 8
-    if (is_last_mouse_pos_not_within_video || isEditing(event.target) ||
-        event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
-    
-    switch (event.code) {
+    if (is_last_mouse_pos_not_within_video || isEditing(event.target)) return;
+
+    const action = getAction(event);
+    if (!action) return;
+
+    switch (action.name) {
         /***** time forward/rewind *****/
-        case 'KeyD':
+        case 'seekForward':
             pa.currentTime += time_offset;
             event.stopImmediatePropagation();
             break;
-        case 'KeyA':
+        case 'seekBackward':
             pa.currentTime -= time_offset;
             event.stopImmediatePropagation();
             break;
         /***** playback speed fast/slow/default *****/
-        case 'KeyE':
-            pa.playbackRate = getValidValue('playbackrate', pa.playbackRate + speed_offset);
+        case 'speedUp':
+            pa.playbackRate = nextSpeed(pa.playbackRate, speed_offset);
             event.stopImmediatePropagation();
             break;
-        case 'KeyQ':
-            pa.playbackRate = getValidValue('playbackrate', pa.playbackRate - speed_offset);
+        case 'speedDown':
+            pa.playbackRate = nextSpeed(pa.playbackRate, -speed_offset);
             event.stopImmediatePropagation();
             break;
-        case 'KeyR':
+        case 'speedReset':
             pa.playbackRate = 1;
             event.stopImmediatePropagation();
             break;
         /***** volume up/down *****/
-        case 'KeyW':
+        case 'volumeUp':
             if (pa.muted) pa.muted = false; // unmute when adjusting volume
 
-            pa.volume = getValidValue('volume', Math.round((pa.volume + volume_offset) * 100) / 100);
+            pa.volume = nextVolume(pa.volume, volume_offset);
             event.stopImmediatePropagation();
             break;
-        case 'KeyS':
+        case 'volumeDown':
             if (pa.muted) pa.muted = false; // unmute when adjusting volume
 
-            pa.volume = getValidValue('volume', Math.round((pa.volume - volume_offset) * 100) / 100);
+            pa.volume = nextVolume(pa.volume, -volume_offset);
             event.stopImmediatePropagation();
             break;
         /***** enter/exit fullscreen *****/
-        case 'KeyF':
+        case 'toggleFullscreen':
             fullscreen_timer = setTimeout(() => {
                 if (document.fullscreen) document.exitFullscreen();
                 else pa.requestFullscreen();
             }, timeout);
             break;
         /***** mute/unmute *****/
-        case 'KeyM':
+        case 'toggleMute':
             mute_timer = setTimeout(() => {
                 pa.muted = !pa.muted;
             }, timeout);
             break;
         /***** play/pause *****/
-        case 'Space':
+        case 'togglePlay':
             play_pause_timer = setTimeout(() => {
                 if (pa.paused) pa.play();
                 else pa.pause();
@@ -95,37 +101,21 @@ const keyboardAction = (event) => { // #functions = 8
             event.preventDefault(); // prevent from scrolling down
             break;
         /***** start/end *****/
-        case 'Home':
+        case 'jumpToStart':
             pa.currentTime = 0;
             event.preventDefault(); // prevent from scrolling to the top
             event.stopImmediatePropagation();
             break;
-        case 'End':
+        case 'jumpToEnd':
             pa.currentTime = pa.duration;
             event.preventDefault(); // prevent from scrolling to the bottom
             event.stopImmediatePropagation();
             break;
-        default: break;
-    }
-
-    /***** jump *****/
-    if (['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(event.key)) {
-        pa.currentTime = pa.duration * 0.1 * parseInt(event.key);
-    }
-}
-
-const getValidValue = (type, new_value) => {
-    let max = 0, min = 0;
-
-    if (type == 'playbackrate') min = 0, max = 16;
-    else min = 0, max = 1; // 'volume'
-
-    if (min <= new_value && new_value <= max) {
-        return new_value;
-    }
-    else {
-        if (new_value > max) return max;
-        else return min;
+        /***** jump *****/
+        case 'jumpToFraction':
+            pa.currentTime = pa.duration * action.fraction;
+            break;
+        default: break; // Netflix-only actions
     }
 }
 
@@ -220,8 +210,8 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
             cur_speed: pa.playbackRate,
             cur_volume: pa.volume,
             duration: pa.duration,
-            max_speed: 16,
-            max_volume: 1,
+            max_speed: PLAYBACK_LIMITS.speed.max,
+            max_volume: PLAYBACK_LIMITS.volume.max,
         });
     }
     else if (req.msg == 'change offset') {
@@ -232,11 +222,7 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
     else console.log('[Player Assistant]: PA received an unknown request.');
 })
 
-chrome.storage.local.get({ // init offset
-    time_offset: 5,
-    speed_offset: 0.25,
-    volume_offset: 0.10
-}, (storage) => {
+chrome.storage.local.get({ ...DEFAULT_OFFSETS }, (storage) => { // init offset
     time_offset = storage.time_offset;
     speed_offset = storage.speed_offset;
     volume_offset = storage.volume_offset;

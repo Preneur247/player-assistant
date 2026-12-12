@@ -22,16 +22,16 @@
             "all_frames": true,
             "matches": ["http://*/*", "https://*/*", "file:///*"],
             "exclude_matches": ["https://*.netflix.com/*"],
-            "js": ["js/pa.js"]
+            "js": ["js/shared/constants.js", "js/shared/shortcuts.js", "js/pa.js"]
         },
         {
             "matches": ["https://*.netflix.com/*"],
-            "js": ["js/inject.js"]
+            "js": ["js/shared/constants.js", "js/inject.js"]
         }
     ],
     "web_accessible_resources": [
         {
-          "resources": ["js/pa4nf.js"],
+          "resources": ["js/shared/constants.js", "js/shared/shortcuts.js", "js/pa4nf.js"],
           "matches": ["https://*.netflix.com/*"]
         }
     ],
