@@ -1,4 +1,10 @@
 'use strict';
+// Runs in the page's main world (see manifest) to reach Netflix's player API; no chrome.* APIs here,
+// so netflix-bridge.js relays its messages. The manifest loads shared/constants.js and shared/shortcuts.js
+// right before this file, where Netflix's scripts can see them: keep them in this scope and remove the global
+const { constants: { DEFAULT_OFFSETS, PLAYBACK_LIMITS }, shortcuts: { getAction, nextSpeed, nextVolume } } = globalThis.PlayerAssistant;
+delete globalThis.PlayerAssistant;
+
 // for locationchange event
 history.pushState = (f => function pushState() {
     const ret = f.apply(this, arguments);
@@ -18,13 +24,13 @@ window.addEventListener('popstate', () => {
 
 // event handler for 'locationchange'
 const init = () => {
-    window.postMessage({ target: 'inject', msg: 'action', value: 'off' }, "*");
+    window.postMessage({ target: 'netflix-bridge', msg: 'action', value: 'off' }, "*");
     if (!/https:\/\/(www\.)?netflix\.com\/watch\/.*/.test(window.location.href)) return; // not in the watch page
 
     let interval_id = setInterval(() => {
         video = document.getElementsByTagName('video')[0];
         if (video !== undefined) {
-            window.postMessage({ target: 'inject', msg: 'action', value: 'on' }, "*");
+            window.postMessage({ target: 'netflix-bridge', msg: 'action', value: 'on' }, "*");
             clearInterval(interval_id);
         }
     }, interval);
@@ -34,42 +40,45 @@ const init = () => {
 const keyboardAction = (event) => { // #functions = 7
     try {
         if (!/https:\/\/(www\.)?netflix\.com\/watch\/.*/.test(window.location.href)) return;
-        else if (getSessionID() == -1) return;
-        else if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
-        else;
+
+        vp = getVideoPlayerAPI();
+        if (getSessionID() == -1) return;
+
+        const action = getAction(event);
+        if (!action) return;
 
         pa = vp.getVideoPlayerBySessionId(vp.getAllPlayerSessionIds()[getSessionID()]);
         video = document.getElementsByTagName('video')[0];
 
-        switch (event.code) {
+        switch (action.name) {
             /***** time forward/rewind *****/
-            case 'KeyD':
+            case 'seekForward':
                 pa.seek(pa.getCurrentTime() + time_offset);
                 break;
-            case 'KeyA':
+            case 'seekBackward':
                 pa.seek(pa.getCurrentTime() - time_offset);
                 break;
             /***** playback speed fast/slow/default *****/
-            case 'KeyE':
-                video.playbackRate = getValidValue('playbackrate', video.playbackRate + speed_offset);
+            case 'speedUp':
+                video.playbackRate = nextSpeed(video.playbackRate, speed_offset);
                 break;
-            case 'KeyQ':
-                video.playbackRate = getValidValue('playbackrate', video.playbackRate - speed_offset);
+            case 'speedDown':
+                video.playbackRate = nextSpeed(video.playbackRate, -speed_offset);
                 break;
-            case 'KeyR':
+            case 'speedReset':
                 video.playbackRate = 1;
                 break;
             /***** volume up/down *****/
-            case 'KeyW':
-                pa.setVolume(getValidValue('volume', Math.round((pa.getVolume() + volume_offset) * 100) / 100));
+            case 'volumeUp':
+                setVolumePercent(nextVolume(getVolumePercent(), volume_offset));
                 break;
-            case 'KeyS':
+            case 'volumeDown':
                 if (document.getElementsByClassName('skip-credits').length != 0) break; // skip intro
 
-                pa.setVolume(getValidValue('volume', Math.round((pa.getVolume() - volume_offset) * 100) / 100));
+                setVolumePercent(nextVolume(getVolumePercent(), -volume_offset));
                 break;
             /***** next episode *****/
-            case 'KeyN':
+            case 'nextEpisode':
                 try {
                     const next_btn = document.querySelector('[data-uia="control-next"]') || document.querySelector('[data-uia="next-episode-seamless-button"]') || document.querySelector('[data-uia="next-episode-seamless-button-draining"]');
                     next_btn.click();
@@ -79,7 +88,7 @@ const keyboardAction = (event) => { // #functions = 7
                 }
                 break;
             /***** switch text track *****/
-            case 'KeyC':
+            case 'toggleCaptions':
                 const lang_set = ['zh-Hant', 'en'];
                 const cur_track_bcp47 = pa.getTextTrack().bcp47;
                 for (let tmp_track of pa.getTextTrackList()) {
@@ -90,22 +99,25 @@ const keyboardAction = (event) => { // #functions = 7
                 }
                 break;
             /***** start/end *****/
-            case 'Home':
+            case 'jumpToStart':
                 pa.seek(0);
                 break;
-            case 'End':
+            case 'jumpToEnd':
                 pa.seek(pa.getDuration());
                 break;
-            default: break;
-        }
-
-        /***** jump *****/
-        if (['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(event.key)) {
-            pa.seek(pa.getDuration() * 0.1 * parseInt(event.key));
+            /***** jump *****/
+            case 'jumpToFraction':
+                pa.seek(pa.getDuration() * action.fraction);
+                break;
+            default: break; // actions for regular sites only
         }
     }
     catch (exception) { }
 }
+
+// the only place that touches the Netflix player's volume (0-1); everything else uses whole percent
+const getVolumePercent = () => Math.round(pa.getVolume() * 100);
+const setVolumePercent = (percent) => pa.setVolume(percent / 100);
 
 const getSessionID = () => {
     for (let index in vp.getAllPlayerSessionIds()) {
@@ -117,22 +129,10 @@ const getSessionID = () => {
     return -1;
 }
 
-const getValidValue = (type, new_value) => {
-    let max = 0, min = 0;
+// looked up on use: the netflix global may not be ready when this script starts
+const getVideoPlayerAPI = () => netflix.appContext.state.playerApp.getAPI().videoPlayer;
 
-    if (type == 'playbackrate') min = 0, max = 16;
-    else min = 0, max = 1; // 'volume'
-
-    if (min <= new_value && new_value <= max) {
-        return new_value;
-    }
-    else {
-        if (new_value > max) return max;
-        else return min;
-    }
-}
-
-let vp = netflix.appContext.state.playerApp.getAPI().videoPlayer;
+let vp = null;
 let pa = null;
 let video = null;
 
@@ -142,30 +142,31 @@ let volume_offset = 0;
 
 const interval = 100;
 
-// receive msg('init'/'ask'/'change offset') from inject
+// receive msg('init'/'ask'/'change offset') from netflix-bridge
 window.addEventListener("message", (event) => {
-    if (!event.data.target || event.data.target != 'pa4nf') return;
+    if (!event.data.target || event.data.target != 'netflix-page') return;
 
     if (event.data.msg == "init") {
-        let storage = event.data.value;
+        const storage = { ...DEFAULT_OFFSETS, ...event.data.value }; // stored values, defaults for the rest
         time_offset = storage.time_offset * 1000;
         speed_offset = storage.speed_offset;
         volume_offset = storage.volume_offset;
     }
     else if (event.data.msg == "ask") {
+        vp = getVideoPlayerAPI();
         pa = vp.getVideoPlayerBySessionId(vp.getAllPlayerSessionIds()[getSessionID()]);
         video = document.getElementsByTagName('video')[0];
 
         window.postMessage({
-            target: 'inject',
+            target: 'netflix-bridge',
             msg: 'ask',
             value: {
                 cur_time: pa.getCurrentTime() / 1000,
                 cur_speed: video.playbackRate,
-                cur_volume: pa.getVolume(),
+                cur_volume: getVolumePercent(),
                 duration: pa.getDuration() / 1000,
-                max_speed: 16,
-                max_volume: 1,
+                max_speed: PLAYBACK_LIMITS.speed.max,
+                max_volume: PLAYBACK_LIMITS.volume.max,
             }
         }, "*");
     }
@@ -174,10 +175,10 @@ window.addEventListener("message", (event) => {
         else if (event.data.for == 'speed_btn') speed_offset = event.data.value;
         else volume_offset = event.data.value;
     }
-    else console.log('[Player Assistant]: PA4NF received an unknown request.');
+    else console.log('[Player Assistant]: NETFLIX-PAGE received an unknown request.');
 }, false);
 
-window.postMessage({ target: 'inject', msg: 'init' }, "*"); // init offset
+window.postMessage({ target: 'netflix-bridge', msg: 'init' }, "*"); // init offset
 window.addEventListener('keydown', keyboardAction, false);
 window.addEventListener('locationchange', init, false);
 

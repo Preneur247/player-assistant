@@ -1,0 +1,47 @@
+html {
+    width: 280px;
+}
+div {
+    position: relative;
+    height: 40px;
+}
+label {
+    position: absolute;
+    font-size: 2em;
+    font-weight: bold;
+}
+progress {
+    position: absolute;
+    left: 90px;
+    height: 32px;
+    border-radius: 0px;
+}
+progress:hover:after {
+    content: attr(data-label);
+    font-size: 1.5em;
+    font-weight: bold;
+    color: white;
+    position:absolute;
+    top: 5px;
+}
+progress::-webkit-progress-bar {
+    background-color: #aaa;
+}
+progress::-webkit-progress-value {
+    background-color: blue;
+}
+button {
+    position: absolute;
+    top: 7px;
+    left: 220px;
+    border-radius: 10px;
+}
+#time_pb:hover:after {
+    left: 25px;
+}
+#speed_pb:hover:after {
+    left: 50px
+}
+#volume_pb:hover:after {
+    left: 40px;
+}
