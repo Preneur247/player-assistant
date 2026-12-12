@@ -56,12 +56,20 @@ A result is shown in the button, saved and broadcast; nothing puts the stored of
 - Alternative: clamp values at or below 0 to a small step such as 0.1. Rejected: it would invent a minimum that the offset rule does not have.
 - Alternative: reject fractional volume input as before. Rejected: rounding matches the "fix it to the nearest valid value" behavior used for the maximum.
 
+### 6. Netflix page script in the main world from the manifest
+A second Netflix content-script entry lists `shared/constants.js`, `shared/shortcuts.js` and `pa4nf.js` with `"world": "MAIN"`; `web_accessible_resources` is removed and `minimum_chrome_version` is set to `"111"`. The isolated-world script no longer appends `<script>` tags, so it is renamed `bridge.js` and only relays. The message target `inject` becomes `bridge`.
+- The two entries run independently, so either may start first. `bridge.js` sends the stored offsets to the page when it starts, and `pa4nf.js` still asks with `init` when it starts; whichever happens second succeeds.
+- `pa4nf.js` looks up `netflix.appContext...videoPlayer` when a key is pressed or status is asked, not at load, so it does not fail if the `netflix` global is not ready yet.
+- `pa4nf.js` still captures and deletes the shared `PlayerAssistant` global, which is visible to Netflix's scripts in the main world.
+- Alternative: `chrome.scripting.executeScript({ world: 'MAIN' })` from the background. Rejected: needs the `scripting` permission and tab events for every navigation, which the manifest entry gives for free.
+
 ## Risks / Trade-offs
 
 - [A tab loads in the moment between the update and the reset and reads 0.1] → its volume step is 0.1% until that tab reloads; the reset runs as soon as the worker starts after the update, so the window is very short.
 - [A yellow flash no longer means "saved"] → the button text shows what is in effect after every `Enter`, so the user can see whether the value changed.
 - [Users who changed the volume step lose it] → it goes back to 10%; the CHANGELOG entry tells them to set it again.
 - [Sites that set volume to values like 0.555] → read as 56%, so one step may differ from the old result by up to 0.5%.
+- [Users on Chrome before 111 stop receiving updates] → Chrome 111 shipped in March 2023.
 - [Regressions with no automated tests] → compare the new key handling with the previous commit in a node harness, and walk the changed scenarios by hand in Chrome.
 
 ## Migration Plan

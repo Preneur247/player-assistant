@@ -1,6 +1,7 @@
 'use strict';
-// inject.js adds shared/constants.js and shared/shortcuts.js to the page right before this file;
-// keep them in this script's scope and remove the page-visible global
+// Runs in the page's main world (see manifest) to reach Netflix's player API; no chrome.* APIs here,
+// so bridge.js relays its messages. The manifest loads shared/constants.js and shared/shortcuts.js
+// right before this file, where Netflix's scripts can see them: keep them in this scope and remove the global
 const { constants: { PLAYBACK_LIMITS }, shortcuts: { getAction, nextSpeed, nextVolume } } = globalThis.PlayerAssistant;
 delete globalThis.PlayerAssistant;
 
@@ -23,13 +24,13 @@ window.addEventListener('popstate', () => {
 
 // event handler for 'locationchange'
 const init = () => {
-    window.postMessage({ target: 'inject', msg: 'action', value: 'off' }, "*");
+    window.postMessage({ target: 'bridge', msg: 'action', value: 'off' }, "*");
     if (!/https:\/\/(www\.)?netflix\.com\/watch\/.*/.test(window.location.href)) return; // not in the watch page
 
     let interval_id = setInterval(() => {
         video = document.getElementsByTagName('video')[0];
         if (video !== undefined) {
-            window.postMessage({ target: 'inject', msg: 'action', value: 'on' }, "*");
+            window.postMessage({ target: 'bridge', msg: 'action', value: 'on' }, "*");
             clearInterval(interval_id);
         }
     }, interval);
@@ -39,8 +40,9 @@ const init = () => {
 const keyboardAction = (event) => { // #functions = 7
     try {
         if (!/https:\/\/(www\.)?netflix\.com\/watch\/.*/.test(window.location.href)) return;
-        else if (getSessionID() == -1) return;
-        else;
+
+        vp = getVideoPlayerAPI();
+        if (getSessionID() == -1) return;
 
         const action = getAction(event);
         if (!action) return;
@@ -127,7 +129,10 @@ const getSessionID = () => {
     return -1;
 }
 
-let vp = netflix.appContext.state.playerApp.getAPI().videoPlayer;
+// looked up on use: the netflix global may not be ready when this script starts
+const getVideoPlayerAPI = () => netflix.appContext.state.playerApp.getAPI().videoPlayer;
+
+let vp = null;
 let pa = null;
 let video = null;
 
@@ -137,7 +142,7 @@ let volume_offset = 0;
 
 const interval = 100;
 
-// receive msg('init'/'ask'/'change offset') from inject
+// receive msg('init'/'ask'/'change offset') from bridge
 window.addEventListener("message", (event) => {
     if (!event.data.target || event.data.target != 'pa4nf') return;
 
@@ -148,11 +153,12 @@ window.addEventListener("message", (event) => {
         volume_offset = storage.volume_offset;
     }
     else if (event.data.msg == "ask") {
+        vp = getVideoPlayerAPI();
         pa = vp.getVideoPlayerBySessionId(vp.getAllPlayerSessionIds()[getSessionID()]);
         video = document.getElementsByTagName('video')[0];
 
         window.postMessage({
-            target: 'inject',
+            target: 'bridge',
             msg: 'ask',
             value: {
                 cur_time: pa.getCurrentTime() / 1000,
@@ -172,7 +178,7 @@ window.addEventListener("message", (event) => {
     else console.log('[Player Assistant]: PA4NF received an unknown request.');
 }, false);
 
-window.postMessage({ target: 'inject', msg: 'init' }, "*"); // init offset
+window.postMessage({ target: 'bridge', msg: 'init' }, "*"); // init offset
 window.addEventListener('keydown', keyboardAction, false);
 window.addEventListener('locationchange', init, false);
 

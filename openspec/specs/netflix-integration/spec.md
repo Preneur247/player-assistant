@@ -1,7 +1,7 @@
 # netflix-integration Specification
 
 ## Purpose
-Provide Player Assistant shortcuts on Netflix through Netflix's own in-page player API, while keeping Netflix's native shortcuts working. Implemented by `source/js/inject.js` (content script and message relay) and `source/js/pa4nf.js` (page-context script).
+Provide Player Assistant shortcuts on Netflix through Netflix's own in-page player API, while keeping Netflix's native shortcuts working. Implemented by `source/js/bridge.js` (isolated-world content script and message relay) and `source/js/pa4nf.js` (main-world content script).
 
 ## Requirements
 

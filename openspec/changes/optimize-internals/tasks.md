@@ -19,12 +19,19 @@
 
 - [x] 4.1 In `popup.js`, on `Enter` clamp a number above the maximum, round a volume offset to a whole percent, and put the stored offset back for text that is not a number, longer than 5 characters or not above 0; flash yellow in every case; verify every "Offset validation" and "Applying a new offset" scenario with a node snippet that mocks `chrome.storage` and the button
 
-## 5. Verification
+## 5. Netflix main world and bridge
 
-- [x] 5.1 Run `openspec validate optimize-internals --strict` and `node --check` on every file in `source/js/` and `source/js/shared/`; verify both pass and `grep` finds no `* 100` or `/ 100` volume conversions outside the `getVolumePercent`/`setVolumePercent` accessors
-- [ ] 5.2 Load `source/` unpacked, update over a copy that has an old fractional `volume_offset`, and walk the changed scenarios on a regular video site and Netflix; record which scenarios were run and which were not
+- [x] 5.1 Rename `inject.js` to `bridge.js` with `git mv`, remove the script-tag injection, send the stored offsets to the page on start as well as on `init`, and rename the `inject` message target to `bridge` in `bridge.js`, `pa4nf.js` and `popup.js`; verify `node --check` passes and `grep` finds no `inject` target left
+- [x] 5.2 In `manifest.json`, point the isolated Netflix entry at `bridge.js`, add a `"world": "MAIN"` entry with the shared files and `pa4nf.js`, remove `web_accessible_resources` and set `minimum_chrome_version` to `"111"`; verify the JSON parses
+- [x] 5.3 In `pa4nf.js`, look up the Netflix video player on use instead of at load, and update its comments for the main-world entry; verify the old-vs-new node comparison still matches and `pa4nf.js` loads in node without a `netflix` global
+- [x] 5.4 Update the layout in `.claude/CLAUDE.md`; verify every listed path exists
+
+## 6. Verification
+
+- [x] 6.1 Run `openspec validate optimize-internals --strict` and `node --check` on every file in `source/js/` and `source/js/shared/`; verify both pass and `grep` finds no `* 100` or `/ 100` volume conversions outside the `getVolumePercent`/`setVolumePercent` accessors
+- [ ] 6.2 Load `source/` unpacked, update over a copy that has an old fractional `volume_offset`, and walk the changed scenarios on a regular video site and Netflix, including a fresh Netflix load to check that offsets arrive; record which scenarios were run and which were not
 
 ## Workflow follow-up
 
-- Archive the change after 5.2 passes.
+- Archive the change after 6.2 passes.
 - Bump `manifest.json` version and add a CHANGELOG entry (volume offset now in whole percent and reset to 10% on update; offsets accept their maximum; out-of-range offsets are clamped and invalid input restores the saved value) when this is released.

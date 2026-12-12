@@ -1,5 +1,5 @@
 'use strict';
-// receive msg('action') from pa/inject
+// receive msg('action') from pa/bridge
 chrome.runtime.onMessage.addListener((req, sender) => {
     if (!req.target || req.target != 'bg') return;
 

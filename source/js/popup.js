@@ -10,7 +10,7 @@ document.addEventListener("DOMContentLoaded", () => { // init pb & btn
             });
         }
         else {
-            chrome.tabs.sendMessage(tabs[0].id, {target: 'inject', msg: 'ask'});
+            chrome.tabs.sendMessage(tabs[0].id, {target: 'bridge', msg: 'ask'});
             chrome.runtime.onMessage.addListener((req) => {
                 if (!req.target || req.target != 'popup') return;
 
