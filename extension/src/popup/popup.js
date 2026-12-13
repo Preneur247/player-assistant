@@ -1,9 +1,7 @@
-'use strict';
 // Popup.
 //   1. Status bars       the activated video's time, speed and volume, asked from the tab's content script
 //   2. Offset fields     typed offsets saved to storage; each field's id is its storage key
-// shared/constants.js is loaded before this file.
-const { DEFAULT_OFFSETS, OFFSET_LIMITS } = globalThis.PlayerAssistant.constants;
+import { DEFAULT_OFFSETS, OFFSET_LIMITS } from '../shared/constants.js';
 
 
 // ==== 1. Status bars ====

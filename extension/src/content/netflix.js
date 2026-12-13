@@ -1,15 +1,11 @@
-'use strict';
 // Isolated-world content script on Netflix, next to netflix-player.js in the main world.
 //   1. Player       Netflix's <video> in the shape shortcuts.js expects
 //   2. Activation   on while a watch page shows a <video>, reported to the background worker
 //   3. Shortcuts    keys control the player while on
 //   4. Messages     with the background worker, the popup and netflix-player.js
 //   5. Start        runs last, once every section above is defined
-// The shared files are loaded before this one; shared/storage.js keeps the offsets up to date.
-// netflix-player.js loads none: Chrome injects a file once per frame, so a file both scripts list would run in
-// only one of the two worlds.
-const { offsets } = globalThis.PlayerAssistant.storage;
-const { getAction, runPlayerAction, getStatus } = globalThis.PlayerAssistant.shortcuts;
+import { getAction, runPlayerAction, getStatus } from '../shared/shortcuts.js';
+import { offsets } from '../shared/storage.js'; // kept up to date with storage
 
 
 // ==== 1. Player ====

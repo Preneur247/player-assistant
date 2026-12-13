@@ -1,12 +1,10 @@
-'use strict';
 // Content script for regular sites, in every frame.
 //   1. Player       a <video> in the shape shortcuts.js expects
 //   2. Activation   a click on a video hands it to Player Assistant
 //   3. Shortcuts    keys control the activated video
 //   4. Messages     with the background worker and the popup
-// The shared files are loaded before this one; shared/storage.js keeps the offsets up to date.
-const { offsets } = globalThis.PlayerAssistant.storage;
-const { getAction, runPlayerAction, getStatus } = globalThis.PlayerAssistant.shortcuts;
+import { getAction, runPlayerAction, getStatus } from '../shared/shortcuts.js';
+import { offsets } from '../shared/storage.js'; // kept up to date with storage
 
 // ms to wait before acting on our own, so the site can handle a key or settle first (sections 2 and 3)
 const SITE_HANDLE_DELAY = 300;

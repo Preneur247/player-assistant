@@ -23,7 +23,7 @@
 ## 5. Verification
 
 - [x] 5.1 Run `openspec validate refactor-content-script-architecture --strict` and `node --check` on every file in `source/js/` and `source/js/shared/`; verify both pass and `grep` finds no remaining copies of the default offsets or of any playback or offset limit outside `constants.js`
-- [ ] 5.2 Load `source/` unpacked and walk every scenario in `openspec/specs/` on a regular video site, a page with an embedded iframe video and a Netflix watch page; record which scenarios were run and which were not
+- [ ] 5.2 Build and load `extension/dist/` unpacked and walk every scenario in `openspec/specs/` on a regular video site, a page with an embedded iframe video and a Netflix watch page; record which scenarios were run and which were not
 
 ## Workflow follow-up
 

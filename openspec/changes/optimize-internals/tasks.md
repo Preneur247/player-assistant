@@ -37,7 +37,7 @@
 ## 7. Verification
 
 - [x] 7.1 Run `openspec validate optimize-internals --strict` and `node --check` on every JS file under `source/`; verify both pass and `grep` finds no `* 100` or `/ 100` volume conversions outside the `getVolumePercent`/`setVolumePercent` accessors
-- [ ] 7.2 Load `source/` unpacked, update over a copy that has an old fractional `volume_offset`, and walk the changed scenarios on a regular video site and Netflix, including a fresh Netflix load to check that offsets arrive; record which scenarios were run and which were not
+- [ ] 7.2 Build and load `extension/dist/` unpacked, update over a copy that has an old fractional `volume_offset`, and walk the changed scenarios on a regular video site and Netflix, including a fresh Netflix load to check that offsets arrive; record which scenarios were run and which were not
 
 ## Workflow follow-up
 

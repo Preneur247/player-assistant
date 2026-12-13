@@ -40,14 +40,14 @@ propose → validate → apply → verify → archive
 | verify | `openspec validate <name> --strict`, then the checks below | There is no automated gate in this repo. |
 | archive | `/opsx:archive` | Only after verify passes. Merges the delta specs into `openspec/specs/`. |
 
-`/opsx:verify` is not installed, and the repo has no build step or automated
-tests. At the verify step:
+`/opsx:verify` is not installed, and the repo has no automated tests. At the verify step:
 
 1. Check the code against each requirement and scenario in the change's specs
    yourself.
-2. Load `source/` as an unpacked extension at `chrome://extensions` (reload it
-   after edits) and try the affected shortcuts on a regular video site. If
-   Netflix code changed, also try it on a `netflix.com/watch/...` page.
+2. Run `npm run build` in `extension/`, load `extension/dist/` as an unpacked
+   extension at `chrome://extensions` (reload it after each build) and try the
+   affected shortcuts on a regular video site. If Netflix code changed, also
+   try it on a `netflix.com/watch/...` page.
 3. Tell the user what you checked and what you did not. If you could not run
    the browser check, say so; never report it as passed.
 

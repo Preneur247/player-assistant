@@ -1,4 +1,3 @@
-'use strict';
 // Service worker.
 //   1. Toolbar icon      each tab's icon and popup follow whether Player Assistant is on in it
 //   2. Update clean-up   removes a stored value an older version saved in another unit

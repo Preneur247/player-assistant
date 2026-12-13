@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  Chrome extension (Manifest V3) in plain JavaScript under source/, loaded unpacked; no build step, bundler or automated tests.
+  Chrome extension (Manifest V3) in plain JavaScript under extension/src/, bundled by esbuild into extension/dist/, which is loaded unpacked; no automated tests.
   The Netflix integration depends on Netflix's undocumented in-page player API (netflix.appContext); changes there must be checked manually on netflix.com.
   Shortcut keys must keep working alongside each site's own player shortcuts.
 
