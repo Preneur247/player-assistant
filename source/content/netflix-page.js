@@ -5,37 +5,6 @@
 const { constants: { DEFAULT_OFFSETS, PLAYBACK_LIMITS }, shortcuts: { getAction, nextSpeed, nextVolume } } = globalThis.PlayerAssistant;
 delete globalThis.PlayerAssistant;
 
-// for locationchange event
-history.pushState = (f => function pushState() {
-    const ret = f.apply(this, arguments);
-    window.dispatchEvent(new Event('locationchange'));
-    return ret;
-})(history.pushState);
-
-history.replaceState = (f => function replaceState() {
-    const ret = f.apply(this, arguments);
-    window.dispatchEvent(new Event('locationchange'));
-    return ret;
-})(history.replaceState);
-
-window.addEventListener('popstate', () => {
-    window.dispatchEvent(new Event('locationchange'));
-}, false);
-
-// event handler for 'locationchange'
-const init = () => {
-    window.postMessage({ target: 'netflix-bridge', msg: 'action', value: 'off' }, "*");
-    if (!/https:\/\/(www\.)?netflix\.com\/watch\/.*/.test(window.location.href)) return; // not in the watch page
-
-    let interval_id = setInterval(() => {
-        video = document.getElementsByTagName('video')[0];
-        if (video !== undefined) {
-            window.postMessage({ target: 'netflix-bridge', msg: 'action', value: 'on' }, "*");
-            clearInterval(interval_id);
-        }
-    }, interval);
-}
-
 // event handler for 'keydown'
 const keyboardAction = (event) => { // #functions = 7
     try {
@@ -136,21 +105,31 @@ let vp = null;
 let pa = null;
 let video = null;
 
-let time_offset = 0;
+let time_offset = 0; // ms, as the player API uses
 let speed_offset = 0;
 let volume_offset = 0;
 
-const interval = 100;
+// stored values, defaults for the rest
+const applyOffsets = (stored) => {
+    const offsets = { ...DEFAULT_OFFSETS, ...stored };
+    time_offset = offsets.time_offset * 1000;
+    speed_offset = offsets.speed_offset;
+    volume_offset = offsets.volume_offset;
+}
 
-// receive msg('init'/'ask'/'change offset') from netflix-bridge
+// this script runs at document_start (see manifest), before netflix-bridge.js: use the defaults until
+// the bridge sends the stored offsets
+applyOffsets({});
+
+// messages with netflix-bridge.js carry this marker, so Netflix's own window messages are never mistaken for them
+const CHANNEL = 'player-assistant';
+
+// receive msg('offsets'/'ask') from netflix-bridge; only from this window, not from an iframe
 window.addEventListener("message", (event) => {
-    if (!event.data.target || event.data.target != 'netflix-page') return;
+    if (event.source !== window || event.data?.channel !== CHANNEL || event.data.target != 'netflix-page') return;
 
-    if (event.data.msg == "init") {
-        const storage = { ...DEFAULT_OFFSETS, ...event.data.value }; // stored values, defaults for the rest
-        time_offset = storage.time_offset * 1000;
-        speed_offset = storage.speed_offset;
-        volume_offset = storage.volume_offset;
+    if (event.data.msg == 'offsets') {
+        applyOffsets(event.data.value);
     }
     else if (event.data.msg == "ask") {
         vp = getVideoPlayerAPI();
@@ -158,6 +137,7 @@ window.addEventListener("message", (event) => {
         video = document.getElementsByTagName('video')[0];
 
         window.postMessage({
+            channel: CHANNEL,
             target: 'netflix-bridge',
             msg: 'ask',
             value: {
@@ -168,18 +148,9 @@ window.addEventListener("message", (event) => {
                 max_speed: PLAYBACK_LIMITS.speed.max,
                 max_volume: PLAYBACK_LIMITS.volume.max,
             }
-        }, "*");
-    }
-    else if (event.data.msg == 'change offset') {
-        if (event.data.for == 'time_btn') time_offset = event.data.value * 1000;
-        else if (event.data.for == 'speed_btn') speed_offset = event.data.value;
-        else volume_offset = event.data.value;
+        }, window.location.origin);
     }
     else console.log('[Player Assistant]: NETFLIX-PAGE received an unknown request.');
 }, false);
 
-window.postMessage({ target: 'netflix-bridge', msg: 'init' }, "*"); // init offset
 window.addEventListener('keydown', keyboardAction, false);
-window.addEventListener('locationchange', init, false);
-
-init();

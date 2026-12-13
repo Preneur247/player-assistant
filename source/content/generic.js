@@ -170,7 +170,7 @@ const disablePA = () => {
         pa.removeEventListener('pause', detectPlayPuaseChange, true);
         pa.removeEventListener('progress', unstuck, true);
 
-        chrome.runtime.sendMessage({ target: 'bg', msg: 'action', value: 'off' });
+        chrome.runtime.sendMessage({ msg: 'action', value: 'off' });
     }
 }
 
@@ -186,7 +186,7 @@ const enablePA = (video) => {
     pa.addEventListener('progress', unstuck, true);
 
     setTimeout(() => {
-        chrome.runtime.sendMessage({target: 'bg', msg: 'action', value: 'on'});
+        chrome.runtime.sendMessage({ msg: 'action', value: 'on' });
         console.log('[Player Assistant]: PA has been enabled/updated.');
     }, timeout);
 }
@@ -204,11 +204,10 @@ let fullscreen_timer = null;
 let mute_timer = null;
 let play_pause_timer = null;
 
-// receive msg('ask'/'change offset') from popup
+// receive msg('ask') from popup; this script runs in every frame, and only the frame with an activated video answers
 chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
-    if (!req.target || (req.target != 'generic' && req.target != 'content')) return;
-
     if (req.msg == 'ask') {
+        if (!pa) return;
         sendResponse({
             cur_time: pa.currentTime,
             cur_speed: pa.playbackRate,
@@ -218,21 +217,24 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
             max_volume: PLAYBACK_LIMITS.volume.max,
         });
     }
-    else if (req.msg == 'change offset') {
-        if (req.for == 'time_btn') time_offset = req.value;
-        else if (req.for == 'speed_btn') speed_offset = req.value;
-        else volume_offset = req.value;
-    }
     else console.log('[Player Assistant]: GENERIC received an unknown request.');
 })
 
-chrome.storage.local.get({
-    ...DEFAULT_OFFSETS
-}, (storage) => { // init offset
-    time_offset = storage.time_offset;
-    speed_offset = storage.speed_offset;
-    volume_offset = storage.volume_offset;
+// stored offsets, defaults for anything not stored; read on start and whenever storage changes
+const loadOffsets = () => {
+    chrome.storage.local.get({
+        ...DEFAULT_OFFSETS
+    }, (storage) => {
+        time_offset = storage.time_offset;
+        speed_offset = storage.speed_offset;
+        volume_offset = storage.volume_offset;
+    });
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area == 'local') loadOffsets();
 });
+loadOffsets();
 
 window.addEventListener('load', () => {
     window.addEventListener('click', checkClickedElement, true);

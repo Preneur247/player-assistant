@@ -33,7 +33,8 @@
         {
             "matches": ["https://*.netflix.com/*"],
             "js": ["shared/constants.js", "shared/shortcuts.js", "content/netflix-page.js"],
-            "world": "MAIN"
+            "world": "MAIN",
+            "run_at": "document_start"
         }
     ],
     "permissions": ["tabs", "storage"]

@@ -76,7 +76,7 @@ Rules:
 - **Background**: one or two sentences on why the change is made. No implementation detail.
   - When the change follows an OpenSpec change, an issue or a parent PR, a single line that links them is enough. Don't restate what they say.
   - Otherwise state the problem and its impact in plain words.
-- **Summary**: this section must be **as short as possible**. Plain text, one short sentence per bullet, usually 2–3 bullets and never more than 4.
+- **Summary**: this section must be **as short as possible**. Plain text, one short sentence per bullet, usually 2–3 bullets and never more than 5.
   - Each bullet is one key point that fits on a single line.
   - Before showing the draft, reread every bullet and cut whatever a reviewer could learn from the diff.
   - Describe what changed from the user's point of view, not how the code does it.

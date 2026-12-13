@@ -1,8 +1,6 @@
 'use strict';
-// receive msg('action') from generic/netflix-bridge
+// receive msg('action') from generic/netflix-bridge; the popup asks content scripts directly, so this is the only runtime message
 chrome.runtime.onMessage.addListener((req, sender) => {
-    if (!req.target || req.target != 'bg') return;
-
     if (req.msg == 'action') {
         if (req.value == 'on') {
             chrome.action.setPopup({popup: 'popup/popup.html', tabId: sender.tab.id});
