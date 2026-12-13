@@ -17,7 +17,12 @@
 - [x] 3.1 In `netflix-bridge.js`, decide the on/off state from the watch-page URL and a `<video>`, re-check on DOM changes at most every 100 ms, send `action` to the background worker only on a change, and stop relaying `action` from the page; verify in a node mock that browse → watch with video sends `on`, leaving sends `off`, a trailer on browse sends nothing, and watch → watch sends nothing
 - [x] 3.2 In `netflix-page.js`, remove the `history` wrappers, the `popstate` listener, `init` and the `action` messages; verify `node --check` passes, the old-vs-new key comparison still matches, and `grep` finds no `pushState` or `'action'` in `netflix-page.js`
 
-## 4. Verification
+## 4. One-way offsets on Netflix
 
-- [x] 4.1 Run `openspec validate optimize-message-passing --strict` and `openspec validate --all --strict`; run `node --check` on every JS file under `source/`; verify all pass and `grep` finds no `change offset` or `'content'` target under `source/`
-- [ ] 4.2 Load `source/` unpacked; on a regular video site and on Netflix, change each offset in the popup and check the next shortcut uses it without reloading the tab, and open the popup to check the status bars, including on `netflix.com` without `www.`; on Netflix, check the icon turns on when an episode starts, off on the browse page, and stays off while a trailer plays there
+- [x] 4.1 In `manifest.json`, add `"run_at": "document_start"` to the main-world Netflix entry; verify the manifest parses and only that entry has `run_at`
+- [x] 4.2 In `netflix-page.js`, start with the default offsets, handle `offsets` instead of `init`, and stop posting the `init` request; in `netflix-bridge.js`, send `offsets` and drop the `init` request handler; verify in a two-world node mock, loading the page first, that the page has the defaults before the bridge starts, the stored values after, and new values after a storage change, and that `grep` finds no `init` message in `source/`
+
+## 5. Verification
+
+- [x] 5.1 Run `openspec validate optimize-message-passing --strict` and `openspec validate --all --strict`; run `node --check` on every JS file under `source/`; verify all pass and `grep` finds no `change offset` or `'content'` target under `source/`
+- [ ] 5.2 Load `source/` unpacked; on a regular video site and on Netflix, change each offset in the popup and check the next shortcut uses it without reloading the tab, and open the popup to check the status bars, including on `netflix.com` without `www.`; on Netflix, check the icon turns on when an episode starts, off on the browse page, and stays off while a trailer plays there; with a non-default time offset saved, reload a Netflix watch page and check `d` uses it

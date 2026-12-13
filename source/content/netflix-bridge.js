@@ -6,26 +6,23 @@
 // sendResponse callbacks of popup 'ask' requests waiting for netflix-page.js to post the status
 const pending_asks = [];
 
-// netflix-page.js may start before or after this script, so offsets are sent on start and on request,
-// and again whenever storage changes; it fills in the defaults for anything not stored
+// netflix-page.js runs at document_start, so it is already listening when this script starts (document_idle).
+// Offsets are sent on start and whenever storage changes; the page fills in the defaults for anything not stored.
 const sendOffsetsToPage = () => {
     chrome.storage.local.get(null, (storage) => {
         window.postMessage({
             target: 'netflix-page',
-            msg: 'init',
+            msg: 'offsets',
             value: storage
         }, "*");
     });
 }
 
-// handle msg('init'/'ask') from netflix-page
+// handle msg('ask') from netflix-page
 window.addEventListener("message", (event) => {
     if (!event.data.target || event.data.target != 'netflix-bridge') return;
 
-    if (event.data.msg == "init") {
-        sendOffsetsToPage();
-    }
-    else if (event.data.msg == 'ask') { // status for the popup
+    if (event.data.msg == 'ask') { // status for the popup
         pending_asks.splice(0).forEach((sendResponse) => sendResponse(event.data.value));
     }
     else console.log('[Player Assistant]: NETFLIX-BRIDGE received an unknown request.');

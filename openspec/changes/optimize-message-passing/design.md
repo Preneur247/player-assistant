@@ -11,7 +11,6 @@ Offsets live in `chrome.storage.local`. Today `generic.js` reads them once on st
 - One code path for loading offsets on start and on change in each script.
 
 **Non-Goals:**
-- Changing the start-up handshake between the bridge and the page script, or renaming `init`.
 
 ## Decisions
 
@@ -21,7 +20,7 @@ Offsets live in `chrome.storage.local`. Today `generic.js` reads them once on st
 - Alternative: keep the popup broadcast. Rejected: it messages tabs and frames with no receiver and duplicates what storage already knows.
 
 ### 2. Reuse `init` for offset updates on Netflix
-On a storage change the bridge calls the function that already sends `init` with all stored offsets. `netflix-page.js` already fills in defaults and converts seconds to milliseconds there, so it only drops its `change offset` branch.
+On a storage change the bridge calls the function that already sends `init` with all stored offsets. `netflix-page.js` already fills in defaults and converts seconds to milliseconds there, so it only drops its `change offset` branch. (Decision 7 later renames `init` to `offsets` and removes the page's request.)
 
 ### 3. Remove the `content` target
 `content` was only used by the `change offset` broadcast. `generic.js` and the bridge now accept only their own targets.
@@ -43,11 +42,20 @@ The state only depends on the URL and the DOM, which the isolated world shares w
 - The page no longer posts `action`, so nothing is lost if it starts before the bridge, and a stale poll can no longer turn the icon on outside a watch page.
 - Alternative: Navigation API events in the bridge. Not chosen: unverified in the isolated world, and it would still need a check for the video appearing later.
 
+### 7. One-way offsets with a fixed start order
+The manifest entry for `netflix-page.js` gets `"run_at": "document_start"`; the bridge keeps the default `document_idle`. Chrome runs `document_start` scripts before `document_idle` ones, so the page is listening when the bridge starts.
+- `netflix-page.js` starts with `DEFAULT_OFFSETS` (time converted to milliseconds) instead of 0 and only listens for `offsets`; it no longer posts an `init` request.
+- `netflix-bridge.js` sends `offsets` with everything stored when it starts and on every storage change, and drops its `init` request handler.
+- Until the bridge starts, the page uses the defaults. Netflix's player does not exist yet at that point, so no shortcut runs with them in practice.
+- Running earlier is safe for the page script: at load it only adds `message` and `keydown` listeners, and it looks up the player and the `<video>` when a key is pressed.
+- Alternative: keep the two-way handshake. Rejected: two meanings for one message name, and code in both scripts to cover a start order the manifest can fix.
+
 ## Risks / Trade-offs
 
 - [A storage change in another key also triggers a reload] → Only offsets are stored; a reload is cheap.
 - [A frame keeps its video after another frame is activated] → `disablePA` only runs inside the same frame, so a frame activated earlier still answers `ask`, and the first answer wins. Fixing it needs the background worker to track the active frame per tab; left for a later item.
 - [Netflix page script never answers, e.g. no player yet] → The popup's request stays open until the popup closes and the bars stay empty, as before.
 - [The observer runs on every DOM change on Netflix] → The callback only schedules a timer; the check itself (a regex and one `querySelector`) runs at most every 100 ms.
+- [The start-order guarantee is wrong or changes] → The page would keep the default offsets until the next storage change. Check a fresh Netflix load in Chrome with a non-default offset.
 - [Archive order] → `optimize-internals` modifies the same popup and Netflix requirements; archive it first so this change's versions win.
 - [No automated tests] → Compare with node scripts and check manually in Chrome on a regular site and on Netflix.

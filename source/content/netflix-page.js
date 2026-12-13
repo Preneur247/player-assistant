@@ -105,19 +105,28 @@ let vp = null;
 let pa = null;
 let video = null;
 
-let time_offset = 0;
+let time_offset = 0; // ms, as the player API uses
 let speed_offset = 0;
 let volume_offset = 0;
 
-// receive msg('init'/'ask') from netflix-bridge
+// stored values, defaults for the rest
+const applyOffsets = (stored) => {
+    const offsets = { ...DEFAULT_OFFSETS, ...stored };
+    time_offset = offsets.time_offset * 1000;
+    speed_offset = offsets.speed_offset;
+    volume_offset = offsets.volume_offset;
+}
+
+// this script runs at document_start (see manifest), before netflix-bridge.js: use the defaults until
+// the bridge sends the stored offsets
+applyOffsets({});
+
+// receive msg('offsets'/'ask') from netflix-bridge
 window.addEventListener("message", (event) => {
     if (!event.data.target || event.data.target != 'netflix-page') return;
 
-    if (event.data.msg == "init") {
-        const storage = { ...DEFAULT_OFFSETS, ...event.data.value }; // stored values, defaults for the rest
-        time_offset = storage.time_offset * 1000;
-        speed_offset = storage.speed_offset;
-        volume_offset = storage.volume_offset;
+    if (event.data.msg == 'offsets') {
+        applyOffsets(event.data.value);
     }
     else if (event.data.msg == "ask") {
         vp = getVideoPlayerAPI();
@@ -140,5 +149,4 @@ window.addEventListener("message", (event) => {
     else console.log('[Player Assistant]: NETFLIX-PAGE received an unknown request.');
 }, false);
 
-window.postMessage({ target: 'netflix-bridge', msg: 'init' }, "*"); // init offset
 window.addEventListener('keydown', keyboardAction, false);
