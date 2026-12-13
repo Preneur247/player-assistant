@@ -18,10 +18,8 @@ let time_offset = 0;
 let speed_offset = 0;
 let volume_offset = 0;
 
-// pending toggles, cleared when the site handles the key itself
-let fullscreen_timer = null;
-let mute_timer = null;
-let play_pause_timer = null;
+// listeners of the activated video; abort() removes them all at once
+let video_listeners = null;
 
 // ---- helpers ----
 
@@ -55,26 +53,20 @@ const loadOffsets = () => {
     });
 }
 
-// ---- site already handled the key: cancel our pending toggle ----
-
-const onFullscreenChange = () => {
-    if (fullscreen_timer) {
-        clearTimeout(fullscreen_timer);
-        fullscreen_timer = null;
-    }
-}
-
-const onVolumeChange = () => {
-    if (mute_timer) {
-        clearTimeout(mute_timer);
-        mute_timer = null;
-    }
-}
-
-const onPlayPauseChange = () => {
-    if (play_pause_timer) {
-        clearTimeout(play_pause_timer);
-        play_pause_timer = null;
+// Runs `toggle` after SITE_HANDLE_DELAY unless the site handles the key itself first, which shows as one of
+// `event_names` firing on `target` (the toggle's own effect fires them too, which only clears a spent timer).
+// A toggle still pending when another video is activated is dropped.
+const toggleUnlessSiteDoes = (target, event_names, toggle) => {
+    const { signal } = video_listeners;
+    const timer = setTimeout(() => {
+        if (!signal.aborted) toggle();
+    }, SITE_HANDLE_DELAY);
+    for (const name of event_names) {
+        target.addEventListener(name, () => clearTimeout(timer), {
+            capture: true,
+            once: true,
+            signal
+        });
     }
 }
 
@@ -133,23 +125,23 @@ const onKeydown = (event) => {
             break;
         /***** enter/exit fullscreen *****/
         case 'toggleFullscreen':
-            fullscreen_timer = setTimeout(() => {
+            toggleUnlessSiteDoes(document, ['fullscreenchange', 'webkitfullscreenchange'], () => {
                 if (document.fullscreen) document.exitFullscreen();
                 else video.requestFullscreen();
-            }, SITE_HANDLE_DELAY);
+            });
             break;
         /***** mute/unmute *****/
         case 'toggleMute':
-            mute_timer = setTimeout(() => {
+            toggleUnlessSiteDoes(video, ['volumechange'], () => {
                 video.muted = !video.muted;
-            }, SITE_HANDLE_DELAY);
+            });
             break;
         /***** play/pause *****/
         case 'togglePlay':
-            play_pause_timer = setTimeout(() => {
+            toggleUnlessSiteDoes(video, ['play', 'pause'], () => {
                 if (video.paused) video.play();
                 else video.pause();
-            }, SITE_HANDLE_DELAY);
+            });
             event.preventDefault(); // prevent from scrolling down
             break;
         /***** start/end *****/
@@ -175,28 +167,21 @@ const onKeydown = (event) => {
 
 const deactivateVideo = () => {
     if (video) {
-        window.removeEventListener('keydown', onKeydown, true);
-        document.removeEventListener('fullscreenchange', onFullscreenChange, true);
-        document.removeEventListener('webkitfullscreenchange', onFullscreenChange, true);
-        video.removeEventListener('volumechange', onVolumeChange, true);
-        video.removeEventListener('play', onPlayPauseChange, true);
-        video.removeEventListener('pause', onPlayPauseChange, true);
-        video.removeEventListener('progress', unstickPlayback, true);
-
+        video_listeners.abort(); // also drops listeners of toggles still pending
         chrome.runtime.sendMessage({ msg: 'action', value: 'off' });
     }
 }
 
 const activateVideo = (clicked_video) => {
     video = clicked_video;
+    video_listeners = new AbortController();
+    const options = {
+        capture: true,
+        signal: video_listeners.signal
+    };
 
-    window.addEventListener('keydown', onKeydown, true);
-    document.addEventListener('fullscreenchange', onFullscreenChange, true);
-    document.addEventListener('webkitfullscreenchange', onFullscreenChange, true);
-    video.addEventListener('volumechange', onVolumeChange, true);
-    video.addEventListener('play', onPlayPauseChange, true);
-    video.addEventListener('pause', onPlayPauseChange, true);
-    video.addEventListener('progress', unstickPlayback, true);
+    window.addEventListener('keydown', onKeydown, options);
+    video.addEventListener('progress', unstickPlayback, options);
 
     setTimeout(() => {
         chrome.runtime.sendMessage({ msg: 'action', value: 'on' });
