@@ -1,169 +1,127 @@
 'use strict';
-// Runs in the page's main world (see manifest) to reach Netflix's player API; no chrome.* APIs here,
-// so netflix-bridge.js relays its messages. The manifest loads shared/constants.js and shared/shortcuts.js
-// right before this file, where Netflix's scripts can see them: keep them in this scope and remove the global
-const { constants: { DEFAULT_OFFSETS, PLAYBACK_LIMITS }, shortcuts: { getAction, nextSpeed, nextVolume } } = globalThis.PlayerAssistant;
+// Main-world script on Netflix (see manifest), where Netflix's player API is reachable; it has no chrome.* APIs,
+// so netflix-bridge.js relays its messages. The shared files are loaded right before it, where Netflix's scripts
+// can see them: keep what is needed in this scope and remove the global.
+const { constants: { DEFAULT_OFFSETS }, shortcuts: { getAction, runPlayerAction, getStatus } } = globalThis.PlayerAssistant;
 delete globalThis.PlayerAssistant;
 
-// messages with netflix-bridge.js carry this marker, so Netflix's own window messages are never mistaken for them
+// marks our messages on the page's window, which Netflix's own scripts use too
 const CHANNEL = 'player-assistant';
+
+const WATCH_PAGE = /^https:\/\/(www\.)?netflix\.com\/watch\//;
 
 // subtitle languages the captions shortcut switches between
 const CAPTION_LANGUAGES = ['zh-Hant', 'en'];
 
+// the next-episode button, in the order they are tried
+const NEXT_EPISODE_BUTTONS = [
+    '[data-uia="control-next"]',
+    '[data-uia="next-episode-seamless-button"]',
+    '[data-uia="next-episode-seamless-button-draining"]'
+];
+
 // ---- state ----
 
-// looked up on every key press and status request: Netflix replaces them when the episode changes
-let player_api = null; // Netflix's video player API
-let player = null; // the player of the episode being watched
-let video = null; // its <video>, used for the playback rate
+// time in seconds, volume in whole percent; the defaults apply until the bridge sends the stored offsets,
+// since this script runs at document_start, before the bridge
+let offsets = { ...DEFAULT_OFFSETS };
 
-// time in ms, as the player API uses; volume in whole percent
-let time_offset = 0;
-let speed_offset = 0;
-let volume_offset = 0;
+// ---- player adapter ----
 
-// ---- helpers ----
+// Netflix's player of the episode being watched and its <video>, or null when nothing is being watched.
+// Looked up on every use: Netflix replaces the player when the episode changes.
+const getWatched = () => {
+    const player_api = netflix.appContext.state.playerApp.getAPI().videoPlayer;
+    const session_id = player_api.getAllPlayerSessionIds().find((id) => id.split('-')[0] == 'watch');
+    if (session_id === undefined) return null;
 
-// looked up on use: the netflix global may not be ready when this script starts
-const getPlayerApi = () => netflix.appContext.state.playerApp.getAPI().videoPlayer;
+    return {
+        player: player_api.getVideoPlayerBySessionId(session_id),
+        video: document.getElementsByTagName('video')[0]
+    };
+};
 
-// index of the watch session among the player's sessions, or -1 when nothing is being watched
-const getWatchSessionIndex = () => {
-    for (let index in player_api.getAllPlayerSessionIds()) {
-        if (player_api.getAllPlayerSessionIds()[index].split('-')[0] == 'watch') {
-            return index;
-        }
-    }
-
-    return -1;
-}
-
-// the only place that touches the Netflix player's volume (0-1); everything else uses whole percent
-const getVolumePercent = () => Math.round(player.getVolume() * 100);
-const setVolumePercent = (percent) => player.setVolume(percent / 100);
-
-// stored values, defaults for the rest
-const applyOffsets = (stored) => {
-    const offsets = { ...DEFAULT_OFFSETS, ...stored };
-    time_offset = offsets.time_offset * 1000;
-    speed_offset = offsets.speed_offset;
-    volume_offset = offsets.volume_offset;
-}
+// Netflix's player in the shape shortcuts.js expects: time in seconds (the API uses ms), volume in whole percent.
+// The playback rate is set on the <video>.
+const netflixPlayer = ({ player, video }) => ({
+    getTime: () => player.getCurrentTime() / 1000,
+    seek: (seconds) => player.seek(seconds * 1000),
+    getDuration: () => player.getDuration() / 1000,
+    getSpeed: () => video.playbackRate,
+    setSpeed: (speed) => { video.playbackRate = speed; },
+    getVolume: () => Math.round(player.getVolume() * 100),
+    setVolume: (percent) => player.setVolume(percent / 100)
+});
 
 // ---- shortcuts ----
 
+// keys only Netflix has, handled here instead of through runPlayerAction
+const NETFLIX_ACTIONS = Object.freeze({
+    nextEpisode: () => {
+        const button = NEXT_EPISODE_BUTTONS.map((selector) => document.querySelector(selector)).find(Boolean);
+        if (button) button.click();
+        else console.log('[Player Assistant]: No next episode or button has not been loaded.');
+    },
+    toggleCaptions: ({ player }) => {
+        const current_language = player.getTextTrack().bcp47;
+        const next_track = Array.from(player.getTextTrackList())
+            .find((track) => track.bcp47 != current_language && CAPTION_LANGUAGES.includes(track.bcp47));
+        if (next_track) player.setTextTrack(next_track);
+    }
+});
+
+// while the skip-intro button shows, S is left to Netflix, which uses it to skip the intro
+const isSkipIntroShown = () => document.getElementsByClassName('skip-credits').length != 0;
+
 const onKeydown = (event) => {
     try {
-        if (!/https:\/\/(www\.)?netflix\.com\/watch\/.*/.test(window.location.href)) return;
+        if (!WATCH_PAGE.test(window.location.href)) return;
 
-        player_api = getPlayerApi();
-        if (getWatchSessionIndex() == -1) return;
+        const watched = getWatched();
+        if (!watched) return;
 
         const action = getAction(event);
         if (!action) return;
+        if (action.name == 'volumeDown' && isSkipIntroShown()) return;
 
-        player = player_api.getVideoPlayerBySessionId(player_api.getAllPlayerSessionIds()[getWatchSessionIndex()]);
-        video = document.getElementsByTagName('video')[0];
-
-        switch (action.name) {
-            /***** time forward/rewind *****/
-            case 'seekForward':
-                player.seek(player.getCurrentTime() + time_offset);
-                break;
-            case 'seekBackward':
-                player.seek(player.getCurrentTime() - time_offset);
-                break;
-            /***** playback speed fast/slow/default *****/
-            case 'speedUp':
-                video.playbackRate = nextSpeed(video.playbackRate, speed_offset);
-                break;
-            case 'speedDown':
-                video.playbackRate = nextSpeed(video.playbackRate, -speed_offset);
-                break;
-            case 'speedReset':
-                video.playbackRate = 1;
-                break;
-            /***** volume up/down *****/
-            case 'volumeUp':
-                setVolumePercent(nextVolume(getVolumePercent(), volume_offset));
-                break;
-            case 'volumeDown':
-                // while the skip-intro button shows, leave S to Netflix, which uses it to skip the intro
-                if (document.getElementsByClassName('skip-credits').length != 0) break;
-
-                setVolumePercent(nextVolume(getVolumePercent(), -volume_offset));
-                break;
-            /***** next episode *****/
-            case 'nextEpisode':
-                try {
-                    const next_button = document.querySelector('[data-uia="control-next"]') || document.querySelector('[data-uia="next-episode-seamless-button"]') || document.querySelector('[data-uia="next-episode-seamless-button-draining"]');
-                    next_button.click();
-                }
-                catch (exception) {
-                    console.log('[Player Assistant]: No next episode or button has not been loaded.');
-                }
-                break;
-            /***** switch text track *****/
-            case 'toggleCaptions':
-                const current_language = player.getTextTrack().bcp47;
-                for (let track of player.getTextTrackList()) {
-                    if (track.bcp47 != current_language && CAPTION_LANGUAGES.includes(track.bcp47)) {
-                        player.setTextTrack(track);
-                        break;
-                    }
-                }
-                break;
-            /***** start/end *****/
-            case 'jumpToStart':
-                player.seek(0);
-                break;
-            case 'jumpToEnd':
-                player.seek(player.getDuration());
-                break;
-            /***** jump *****/
-            case 'jumpToFraction':
-                player.seek(player.getDuration() * action.fraction);
-                break;
-            default: break; // actions for regular sites only
-        }
+        if (Object.hasOwn(NETFLIX_ACTIONS, action.name)) NETFLIX_ACTIONS[action.name](watched);
+        else runPlayerAction(action, netflixPlayer(watched), offsets); // the toggles are left to Netflix
     }
-    catch (exception) { }
-}
+    catch {
+        // Netflix's player API is not ready yet or has changed; the key is left to Netflix
+    }
+};
+
+// ---- messages with netflix-bridge.js ----
+
+const postToBridge = (msg, value) => {
+    window.postMessage({
+        channel: CHANNEL,
+        target: 'netflix-bridge',
+        msg,
+        value
+    }, window.location.origin);
+};
+
+// only from this window, not from an iframe
+const isFromBridge = (event) => event.source === window && event.data?.channel === CHANNEL && event.data.target == 'netflix-page';
+
+const BRIDGE_MESSAGES = Object.freeze({
+    // stored values, defaults for the rest
+    offsets: (stored) => {
+        offsets = { ...DEFAULT_OFFSETS, ...stored };
+    },
+    // status for the popup; no answer while nothing is being watched
+    ask: () => {
+        const watched = getWatched();
+        if (watched) postToBridge('ask', getStatus(netflixPlayer(watched)));
+    }
+});
 
 // ---- start ----
 
-// this script runs at document_start (see manifest), before netflix-bridge.js: use the defaults until
-// the bridge sends the stored offsets
-applyOffsets({});
+window.addEventListener('message', (event) => {
+    if (isFromBridge(event) && Object.hasOwn(BRIDGE_MESSAGES, event.data.msg)) BRIDGE_MESSAGES[event.data.msg](event.data.value);
+});
 
-// receive msg('offsets'/'ask') from netflix-bridge; only from this window, not from an iframe
-window.addEventListener("message", (event) => {
-    if (event.source !== window || event.data?.channel !== CHANNEL || event.data.target != 'netflix-page') return;
-
-    if (event.data.msg == 'offsets') {
-        applyOffsets(event.data.value);
-    }
-    else if (event.data.msg == "ask") {
-        player_api = getPlayerApi();
-        player = player_api.getVideoPlayerBySessionId(player_api.getAllPlayerSessionIds()[getWatchSessionIndex()]);
-        video = document.getElementsByTagName('video')[0];
-
-        window.postMessage({
-            channel: CHANNEL,
-            target: 'netflix-bridge',
-            msg: 'ask',
-            value: {
-                cur_time: player.getCurrentTime() / 1000,
-                cur_speed: video.playbackRate,
-                cur_volume: getVolumePercent(),
-                duration: player.getDuration() / 1000,
-                max_speed: PLAYBACK_LIMITS.speed.max,
-                max_volume: PLAYBACK_LIMITS.volume.max,
-            }
-        }, window.location.origin);
-    }
-    else console.log('[Player Assistant]: NETFLIX-PAGE received an unknown request.');
-}, false);
-
-window.addEventListener('keydown', onKeydown, false);
+window.addEventListener('keydown', onKeydown);

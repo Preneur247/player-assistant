@@ -9,7 +9,7 @@ Chrome extension (Manifest V3) that adds unified keyboard shortcuts to HTML5 vid
   - `content/generic.js` — content script for regular sites (isolated world, every frame): click-to-activate a video, keyboard shortcuts
   - `content/netflix-bridge.js` + `content/netflix-page.js` — Netflix: isolated-world message relay + main-world script using Netflix's player API
   - `popup/` — `popup.html`, `popup.css`, `popup.js`: status bars and offset settings
-  - `shared/` — `constants.js` (default offsets, playback and offset limits; volume in whole percent) and `shortcuts.js` (key-to-action mapping, value helpers), loaded before the content scripts and by the popup
+  - `shared/` — `constants.js` (default offsets, playback and offset limits; volume in whole percent) and `shortcuts.js` (key-to-action mapping, and the playback actions and popup status built on a player adapter that each site script provides), loaded before the content scripts; the popup loads only `constants.js`
   - `assets/` — extension and toolbar icons
 - `CHANGELOG.md`, `README.md` — user-facing docs; keep the shortcut table in README in sync with behavior
 

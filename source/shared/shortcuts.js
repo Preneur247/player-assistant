@@ -1,5 +1,5 @@
 'use strict';
-// Key-to-action mapping and value helpers shared by the site scripts; needs constants.js.
+// Key-to-action mapping and the playback actions shared by the site scripts; needs constants.js.
 (() => {
     const PA = globalThis.PlayerAssistant = globalThis.PlayerAssistant || {};
     const { PLAYBACK_LIMITS } = PA.constants;
@@ -42,5 +42,39 @@
     // volume in whole percent (0-100)
     const nextVolume = (current, delta) => clamp(current + delta, PLAYBACK_LIMITS.volume);
 
-    PA.shortcuts = Object.freeze({ getAction, clamp, nextSpeed, nextVolume });
+    // Actions every site does the same way, on a player adapter that each site script builds:
+    // { getTime, seek, getDuration, getSpeed, setSpeed, getVolume, setVolume }, time in seconds,
+    // volume in whole percent. `offsets` holds the stored offsets in the same units.
+    const PLAYER_ACTIONS = Object.freeze({
+        seekForward: (player, offsets) => player.seek(player.getTime() + offsets.time_offset),
+        seekBackward: (player, offsets) => player.seek(player.getTime() - offsets.time_offset),
+        speedUp: (player, offsets) => player.setSpeed(nextSpeed(player.getSpeed(), offsets.speed_offset)),
+        speedDown: (player, offsets) => player.setSpeed(nextSpeed(player.getSpeed(), -offsets.speed_offset)),
+        speedReset: (player) => player.setSpeed(1),
+        volumeUp: (player, offsets) => player.setVolume(nextVolume(player.getVolume(), offsets.volume_offset)),
+        volumeDown: (player, offsets) => player.setVolume(nextVolume(player.getVolume(), -offsets.volume_offset)),
+        jumpToStart: (player) => player.seek(0),
+        jumpToEnd: (player) => player.seek(player.getDuration()),
+        jumpToFraction: (player, offsets, action) => player.seek(player.getDuration() * action.fraction)
+    });
+
+    // runs `action` on `player`; returns false for an action the site has to handle itself, such as the toggles
+    const runPlayerAction = (action, player, offsets) => {
+        if (!Object.hasOwn(PLAYER_ACTIONS, action.name)) return false;
+
+        PLAYER_ACTIONS[action.name](player, offsets, action);
+        return true;
+    };
+
+    // the popup's status bars
+    const getStatus = (player) => ({
+        cur_time: player.getTime(),
+        cur_speed: player.getSpeed(),
+        cur_volume: player.getVolume(),
+        duration: player.getDuration(),
+        max_speed: PLAYBACK_LIMITS.speed.max,
+        max_volume: PLAYBACK_LIMITS.volume.max
+    });
+
+    PA.shortcuts = Object.freeze({ getAction, clamp, nextSpeed, nextVolume, runPlayerAction, getStatus });
 })();
