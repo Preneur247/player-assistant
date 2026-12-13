@@ -4,20 +4,12 @@ const { DEFAULT_OFFSETS, OFFSET_LIMITS } = globalThis.PlayerAssistant.constants;
 
 document.addEventListener("DOMContentLoaded", () => { // init pb & btn
     chrome.tabs.query({active: true, currentWindow: true}, (tabs) => {
-        if (!/https:\/\/(www\.)netflix\.com\/.*/.test(tabs[0].url)) { // not netflix
-            chrome.tabs.sendMessage(tabs[0].id, {target: 'generic', msg: 'ask'}, (res) => {
-                initProgressBar(res);
-            });
-        }
-        else {
-            chrome.tabs.sendMessage(tabs[0].id, {target: 'netflix-bridge', msg: 'ask'});
-            chrome.runtime.onMessage.addListener((req) => {
-                if (!req.target || req.target != 'popup') return;
-
-                if (req.msg == 'ask') initProgressBar(req.value);
-                else console.log('[Player Assistant]: POPUP received an unknown request.');
-            });
-        }
+        // the manifest decides which content script runs in the tab (generic.js or netflix-bridge.js);
+        // whichever it is answers this request
+        chrome.tabs.sendMessage(tabs[0].id, {msg: 'ask'}, (res) => {
+            if (chrome.runtime.lastError || !res) return; // no frame with an activated video answered
+            initProgressBar(res);
+        });
     });
 
     initButton();

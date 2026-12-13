@@ -3,6 +3,9 @@
 // Loads no shared files: Chrome injects a file once per frame, so a file listed here too would be
 // skipped in the main-world entry.
 
+// sendResponse callbacks of popup 'ask' requests waiting for netflix-page.js to post the status
+const pending_asks = [];
+
 // netflix-page.js may start before or after this script, so offsets are sent on start and on request,
 // and again whenever storage changes; it fills in the defaults for anything not stored
 const sendOffsetsToPage = () => {
@@ -15,19 +18,15 @@ const sendOffsetsToPage = () => {
     });
 }
 
-// forward msg('init'/'ask'/'action') from netflix-page to netflix-page/popup/bg
+// handle msg('init'/'ask'/'action') from netflix-page
 window.addEventListener("message", (event) => {
     if (!event.data.target || event.data.target != 'netflix-bridge') return;
 
     if (event.data.msg == "init") {
         sendOffsetsToPage();
     }
-    else if (event.data.msg == 'ask') {
-        chrome.runtime.sendMessage({
-            target: 'popup',
-            msg: event.data.msg,
-            value: event.data.value
-        });
+    else if (event.data.msg == 'ask') { // status for the popup
+        pending_asks.splice(0).forEach((sendResponse) => sendResponse(event.data.value));
     }
     else if (event.data.msg == 'action') {
         chrome.runtime.sendMessage({
@@ -39,12 +38,12 @@ window.addEventListener("message", (event) => {
     else console.log('[Player Assistant]: NETFLIX-BRIDGE received an unknown request.');
 }, false);
 
-// forward msg('ask') from popup to netflix-page
-chrome.runtime.onMessage.addListener((req) => {
-    if (!req.target || req.target != 'netflix-bridge') return;
-
+// forward msg('ask') from popup to netflix-page and answer once it posts the status back
+chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
     if (req.msg == 'ask') {
-        window.postMessage({target: 'netflix-page', msg: req.msg}, "*");
+        pending_asks.push(sendResponse);
+        window.postMessage({target: 'netflix-page', msg: 'ask'}, "*");
+        return true; // keep the request open until the status arrives
     }
     else console.log('[Player Assistant]: NETFLIX-BRIDGE received an unknown request.');
 })

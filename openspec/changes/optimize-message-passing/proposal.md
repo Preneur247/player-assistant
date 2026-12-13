@@ -2,13 +2,15 @@
 
 ## Why
 
-When the user saves an offset, the popup sends a `change offset` message to every open tab. Tabs without a content script, such as `chrome://` pages, have no receiver, every frame of every tab gets a copy, and the Netflix bridge has to forward a second kind of offset message to the page script. Each content script can watch storage itself instead. This change collects clean-ups of the extension's internal messaging; more items may be added to it later.
+When the user saves an offset, the popup sends a `change offset` message to every open tab. Tabs without a content script, such as `chrome://` pages, have no receiver, every frame of every tab gets a copy, and the Netflix bridge has to forward a second kind of offset message to the page script. Each content script can watch storage itself instead. Asking for playback status also works two ways: a regular site answers the popup's request directly, while the Netflix bridge sends a separate message back, so the popup has to guess the site from the URL first, and that check misses `netflix.com` without `www.`. This change collects clean-ups of the extension's internal messaging; more items may be added to it later.
 
 ## What Changes
 
 - The popup only saves an offset to storage and no longer messages any tab.
 - `generic.js` and `netflix-bridge.js` read the offsets on start and again whenever `chrome.storage.local` changes, with defaults for anything not stored.
 - The bridge sends the offsets to the page script with the existing `init` message on start, on request and on every storage change. The `change offset` message and the shared `content` message target are removed.
+
+- The popup sends one `ask` to the active tab and reads the reply to that request on every site, with no URL check. The Netflix bridge keeps the request open until the page script reports the status. A frame that has no activated video does not answer.
 
 Shortcut behavior and the popup's input handling stay the same.
 
@@ -20,8 +22,8 @@ None.
 
 ### Modified Capabilities
 
-- `popup-settings`: an accepted offset is saved to storage only; content scripts pick it up from storage changes.
-- `netflix-integration`: the relay sends offsets on start, on request and on storage changes, and no longer relays `change offset`.
+- `popup-settings`: an accepted offset is saved to storage only; content scripts pick it up from storage changes. The popup gets the status the same way on every site.
+- `netflix-integration`: the relay sends offsets on start, on request and on storage changes, no longer relays `change offset`, and answers `ask` in reply to the popup's request.
 - `keyboard-shortcuts`: shortcuts use the stored offsets, read on start and on every storage change, with defaults for anything not stored.
 
 ## Impact

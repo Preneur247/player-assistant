@@ -11,7 +11,7 @@ Offsets live in `chrome.storage.local`. Today `generic.js` reads them once on st
 - One code path for loading offsets on start and on change in each script.
 
 **Non-Goals:**
-- Changing how `ask` is answered or how `action` reaches the background worker.
+- Changing how `action` reaches the background worker.
 - Changing the start-up handshake between the bridge and the page script, or renaming `init`.
 
 ## Decisions
@@ -27,8 +27,20 @@ On a storage change the bridge calls the function that already sends `init` with
 ### 3. Remove the `content` target
 `content` was only used by the `change offset` broadcast. `generic.js` and the bridge now accept only their own targets.
 
+### 4. Answer `ask` with `sendResponse` on every site
+The popup sends `{ msg: 'ask' }` to the active tab with a callback and drops its URL check and its `runtime.onMessage` listener. The manifest already decides which content script runs in a tab, so the popup does not need to know.
+- `generic.js` answers at once as before.
+- `netflix-bridge.js` keeps each pending `sendResponse` and returns `true` from its listener, so Chrome keeps the request open, then answers every pending request when the page script posts the status back.
+- The `ask` message has no `target`: `tabs.sendMessage` only reaches content scripts in that tab, and only one kind runs in each tab.
+- Alternative: keep the separate `runtime.sendMessage` reply. Rejected: it needs the URL check, a second listener in the popup, and also reaches the background worker.
+
+### 5. Silent frames without an activated video
+`generic.js` runs in every frame. A frame where no video was clicked has no player and now ignores `ask` instead of throwing.
+
 ## Risks / Trade-offs
 
 - [A storage change in another key also triggers a reload] → Only offsets are stored; a reload is cheap.
+- [A frame keeps its video after another frame is activated] → `disablePA` only runs inside the same frame, so a frame activated earlier still answers `ask`, and the first answer wins. Fixing it needs the background worker to track the active frame per tab; left for a later item.
+- [Netflix page script never answers, e.g. no player yet] → The popup's request stays open until the popup closes and the bars stay empty, as before.
 - [Archive order] → `optimize-internals` modifies the same popup and Netflix requirements; archive it first so this change's versions win.
 - [No automated tests] → Compare with node scripts and check manually in Chrome on a regular site and on Netflix.

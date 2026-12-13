@@ -204,11 +204,10 @@ let fullscreen_timer = null;
 let mute_timer = null;
 let play_pause_timer = null;
 
-// receive msg('ask') from popup
+// receive msg('ask') from popup; this script runs in every frame, and only the frame with an activated video answers
 chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
-    if (!req.target || req.target != 'generic') return;
-
     if (req.msg == 'ask') {
+        if (!pa) return;
         sendResponse({
             cur_time: pa.currentTime,
             cur_speed: pa.playbackRate,
