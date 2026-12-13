@@ -5,37 +5,6 @@
 const { constants: { DEFAULT_OFFSETS, PLAYBACK_LIMITS }, shortcuts: { getAction, nextSpeed, nextVolume } } = globalThis.PlayerAssistant;
 delete globalThis.PlayerAssistant;
 
-// for locationchange event
-history.pushState = (f => function pushState() {
-    const ret = f.apply(this, arguments);
-    window.dispatchEvent(new Event('locationchange'));
-    return ret;
-})(history.pushState);
-
-history.replaceState = (f => function replaceState() {
-    const ret = f.apply(this, arguments);
-    window.dispatchEvent(new Event('locationchange'));
-    return ret;
-})(history.replaceState);
-
-window.addEventListener('popstate', () => {
-    window.dispatchEvent(new Event('locationchange'));
-}, false);
-
-// event handler for 'locationchange'
-const init = () => {
-    window.postMessage({ target: 'netflix-bridge', msg: 'action', value: 'off' }, "*");
-    if (!/https:\/\/(www\.)?netflix\.com\/watch\/.*/.test(window.location.href)) return; // not in the watch page
-
-    let interval_id = setInterval(() => {
-        video = document.getElementsByTagName('video')[0];
-        if (video !== undefined) {
-            window.postMessage({ target: 'netflix-bridge', msg: 'action', value: 'on' }, "*");
-            clearInterval(interval_id);
-        }
-    }, interval);
-}
-
 // event handler for 'keydown'
 const keyboardAction = (event) => { // #functions = 7
     try {
@@ -140,8 +109,6 @@ let time_offset = 0;
 let speed_offset = 0;
 let volume_offset = 0;
 
-const interval = 100;
-
 // receive msg('init'/'ask') from netflix-bridge
 window.addEventListener("message", (event) => {
     if (!event.data.target || event.data.target != 'netflix-page') return;
@@ -175,6 +142,3 @@ window.addEventListener("message", (event) => {
 
 window.postMessage({ target: 'netflix-bridge', msg: 'init' }, "*"); // init offset
 window.addEventListener('keydown', keyboardAction, false);
-window.addEventListener('locationchange', init, false);
-
-init();

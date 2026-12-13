@@ -2,7 +2,7 @@
 
 ## Why
 
-When the user saves an offset, the popup sends a `change offset` message to every open tab. Tabs without a content script, such as `chrome://` pages, have no receiver, every frame of every tab gets a copy, and the Netflix bridge has to forward a second kind of offset message to the page script. Each content script can watch storage itself instead. Asking for playback status also works two ways: a regular site answers the popup's request directly, while the Netflix bridge sends a separate message back, so the popup has to guess the site from the URL first, and that check misses `netflix.com` without `www.`. This change collects clean-ups of the extension's internal messaging; more items may be added to it later.
+When the user saves an offset, the popup sends a `change offset` message to every open tab. Tabs without a content script, such as `chrome://` pages, have no receiver, every frame of every tab gets a copy, and the Netflix bridge has to forward a second kind of offset message to the page script. Each content script can watch storage itself instead. Asking for playback status also works two ways: a regular site answers the popup's request directly, while the Netflix bridge sends a separate message back, so the popup has to guess the site from the URL first, and that check misses `netflix.com` without `www.`. On Netflix the page script also decides when Player Assistant turns on by wrapping the site's `history` functions and polling for a `<video>`, then asks the bridge to tell the background worker; that message can be lost if the bridge is not running yet, and a poll left running after leaving a watch page can turn the icon on for a trailer on the browse page. This change collects clean-ups of the extension's internal messaging; more items may be added to it later.
 
 ## What Changes
 
@@ -11,6 +11,7 @@ When the user saves an offset, the popup sends a `change offset` message to ever
 - The bridge sends the offsets to the page script with the existing `init` message on start, on request and on every storage change. The `change offset` message and the shared `content` message target are removed.
 
 - The popup sends one `ask` to the active tab and reads the reply to that request on every site, with no URL check. The Netflix bridge keeps the request open until the page script reports the status. A frame that has no activated video does not answer.
+- On Netflix the bridge decides on its own when Player Assistant is on: a watch-page URL and a `<video>` on the page, checked when the DOM changes. It reports to the background worker directly, only when the state changes. The page script no longer wraps `history` or polls for the video.
 
 Shortcut behavior and the popup's input handling stay the same.
 
@@ -23,7 +24,7 @@ None.
 ### Modified Capabilities
 
 - `popup-settings`: an accepted offset is saved to storage only; content scripts pick it up from storage changes. The popup gets the status the same way on every site.
-- `netflix-integration`: the relay sends offsets on start, on request and on storage changes, no longer relays `change offset`, and answers `ask` in reply to the popup's request.
+- `netflix-integration`: the relay sends offsets on start, on request and on storage changes, no longer relays `change offset` or `action`, and answers `ask` in reply to the popup's request; activation on watch pages is decided by the content script from the URL and DOM.
 - `keyboard-shortcuts`: shortcuts use the stored offsets, read on start and on every storage change, with defaults for anything not stored.
 
 ## Impact

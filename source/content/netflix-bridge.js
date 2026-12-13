@@ -18,7 +18,7 @@ const sendOffsetsToPage = () => {
     });
 }
 
-// handle msg('init'/'ask'/'action') from netflix-page
+// handle msg('init'/'ask') from netflix-page
 window.addEventListener("message", (event) => {
     if (!event.data.target || event.data.target != 'netflix-bridge') return;
 
@@ -27,13 +27,6 @@ window.addEventListener("message", (event) => {
     }
     else if (event.data.msg == 'ask') { // status for the popup
         pending_asks.splice(0).forEach((sendResponse) => sendResponse(event.data.value));
-    }
-    else if (event.data.msg == 'action') {
-        chrome.runtime.sendMessage({
-            target: 'bg',
-            msg: event.data.msg,
-            value: event.data.value
-        });
     }
     else console.log('[Player Assistant]: NETFLIX-BRIDGE received an unknown request.');
 }, false);
@@ -52,3 +45,26 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (area == 'local') sendOffsetsToPage();
 });
 sendOffsetsToPage();
+
+// Player Assistant is on while a watch page shows a <video>. The URL and the DOM are shared with the page,
+// so this script decides on its own and tells the background worker whenever the state changes.
+const isWatching = () => /^https:\/\/(www\.)?netflix\.com\/watch\//.test(location.href) && document.querySelector('video') !== null;
+const CHECK_DELAY = 100; // ms; Netflix changes the DOM constantly, so checks are coalesced
+
+let watching = null; // last state sent to the background worker
+let check_timer = null;
+
+const updateAction = () => {
+    check_timer = null;
+    const now = isWatching();
+    if (now === watching) return;
+
+    watching = now;
+    chrome.runtime.sendMessage({ target: 'bg', msg: 'action', value: now ? 'on' : 'off' });
+}
+
+// in-app navigation always adds or removes the player, so DOM changes also cover URL changes
+new MutationObserver(() => {
+    if (!check_timer) check_timer = setTimeout(updateAction, CHECK_DELAY);
+}).observe(document.documentElement, { childList: true, subtree: true });
+updateAction();
