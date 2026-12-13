@@ -10,8 +10,12 @@
             speed_offset: 0.25,
             volume_offset: 10
         }),
-        // range of the video's playback rate and volume (percent), bounds included
+        // range of the video's time (seconds), playback rate and volume (percent), bounds included
         PLAYBACK_LIMITS: Object.freeze({
+            time: Object.freeze({
+                min: 0,
+                max: Infinity
+            }),
             speed: Object.freeze({
                 min: 0,
                 max: 16

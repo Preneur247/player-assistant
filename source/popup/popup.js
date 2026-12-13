@@ -1,9 +1,14 @@
 'use strict';
-// Popup: status bars of the activated video, and the offset fields. Each field's id is its storage key.
+// Popup.
+//   1. Status bars       the activated video's time, speed and volume, asked from the tab's content script
+//   2. Offset fields     typed offsets saved to storage; each field's id is its storage key
 // shared/constants.js is loaded before this file.
 const { DEFAULT_OFFSETS, OFFSET_LIMITS } = globalThis.PlayerAssistant.constants;
 
-// each status bar: its current value and the value that fills it, from the content script's status
+
+// ==== 1. Status bars ====
+
+// each bar's current value and the value that fills it
 const BARS = Object.freeze({
     time: (status) => [status.cur_time, status.duration],
     speed: (status) => [status.cur_speed, status.max_speed],
@@ -17,14 +22,6 @@ const LABELS = Object.freeze({
     volume: (percent) => Math.round(percent) + '%'
 });
 
-const OFFSET_LIMIT_BY_KEY = Object.freeze({
-    time_offset: OFFSET_LIMITS.time,
-    speed_offset: OFFSET_LIMITS.speed,
-    volume_offset: OFFSET_LIMITS.volume
-});
-
-// ---- status bars ----
-
 const showStatus = (status) => {
     for (const [type, getValues] of Object.entries(BARS)) {
         const [current, full] = getValues(status);
@@ -34,16 +31,38 @@ const showStatus = (status) => {
     }
 };
 
-// ---- offset fields ----
+// no answer means no activated video, and the bars stay empty
+const askStatus = () => {
+    chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+        chrome.tabs.sendMessage(tab.id, { msg: 'ask' }, (status) => {
+            if (!chrome.runtime.lastError && status) showStatus(status);
+        });
+    });
+};
 
-// the offset to save, clamped to its maximum, or null when the input cannot be used
-const toOffset = (key, value) => {
-    if (Number.isNaN(value) || value.toString().length > 5) return null;
-    if (key == 'volume_offset') value = Math.round(value); // volume steps are whole percent
+document.addEventListener('DOMContentLoaded', askStatus);
 
-    const limit = OFFSET_LIMIT_BY_KEY[key];
-    if (value <= limit.min) return null; // min excluded, so there is no nearest valid value
+
+// ==== 2. Offset fields ====
+
+const OFFSET_LIMIT_BY_KEY = Object.freeze({
+    time_offset: OFFSET_LIMITS.time,
+    speed_offset: OFFSET_LIMITS.speed,
+    volume_offset: OFFSET_LIMITS.volume
+});
+
+// min excluded, so a value at or below it, or NaN, has no nearest valid offset and gives null;
+// a value above max gives max
+const clampOffset = (value, limit) => {
+    if (!(value > limit.min)) return null;
     return Math.min(value, limit.max);
+};
+
+// the offset to save, or null when the input cannot be used
+const toOffset = (key, value) => {
+    if (value.toString().length > 5) return null;
+    if (key == 'volume_offset') value = Math.round(value); // volume steps are whole percent
+    return clampOffset(value, OFFSET_LIMIT_BY_KEY[key]);
 };
 
 const flash = (field) => {
@@ -80,15 +99,4 @@ const initOffsetFields = () => {
     for (const key of Object.keys(OFFSET_LIMIT_BY_KEY)) document.getElementById(key).addEventListener('keyup', onOffsetKeyup);
 };
 
-// ---- start ----
-
-document.addEventListener('DOMContentLoaded', () => {
-    // whichever content script the manifest put in the tab answers; no answer means no activated video
-    chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
-        chrome.tabs.sendMessage(tab.id, { msg: 'ask' }, (status) => {
-            if (!chrome.runtime.lastError && status) showStatus(status);
-        });
-    });
-
-    initOffsetFields();
-});
+document.addEventListener('DOMContentLoaded', initOffsetFields);

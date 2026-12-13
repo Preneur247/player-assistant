@@ -1,35 +1,34 @@
 'use strict';
-// Service worker: the toolbar icon and popup of each tab, and a one-time storage clean-up on update.
+// Service worker.
+//   1. Toolbar icon      each tab's icon and popup follow whether Player Assistant is on in it
+//   2. Update clean-up   removes a stored value an older version saved in another unit
 
-// toolbar popup and icon while Player Assistant is on or off in a tab
-const ACTION_STATES = Object.freeze({
-    on: Object.freeze({
-        popup: 'popup/popup.html',
-        icon: '../assets/action_on.png'
-    }),
-    off: Object.freeze({
-        popup: '',
-        icon: '../assets/action_off.png'
-    })
-});
+// ==== 1. Toolbar icon ====
 
-// 'action' from generic.js or netflix-bridge.js, the only runtime message sent to this worker
-chrome.runtime.onMessage.addListener((request, sender) => {
-    if (request.msg != 'action' || !Object.hasOwn(ACTION_STATES, request.value)) return;
+const ICON_ON = '../assets/action_on.png';
+const ICON_OFF = '../assets/action_off.png';
+const POPUP = 'popup/popup.html';
 
-    const { popup, icon } = ACTION_STATES[request.value];
+// 'action' from generic.js or netflix.js; the popup only opens while Player Assistant is on
+chrome.runtime.onMessage.addListener((message, sender) => {
+    if (message.msg != 'action' || (message.value != 'on' && message.value != 'off')) return;
+
+    const on = message.value == 'on';
     const tabId = sender.tab.id;
     chrome.action.setPopup({
-        popup,
+        popup: on ? POPUP : '',
         tabId
     });
     chrome.action.setIcon({
         path: {
-            16: icon
+            16: on ? ICON_ON : ICON_OFF
         },
         tabId
     });
 });
+
+
+// ==== 2. Update clean-up ====
 
 // volume_offset is stored in whole percent (1 or more); a value below 1 is a 0-1 fraction saved by an older
 // version, removed so the default applies

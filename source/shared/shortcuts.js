@@ -32,22 +32,25 @@
     };
 
     // out-of-range values, including NaN, fall back to the nearest bound (NaN to min)
-    const clamp = (value, limit) => {
+    const clampPlayback = (value, limit) => {
         if (limit.min <= value && value <= limit.max) return value;
         return value > limit.max ? limit.max : limit.min;
     };
 
-    const nextSpeed = (current, delta) => clamp(current + delta, PLAYBACK_LIMITS.speed);
+    // time in seconds, never before the start
+    const nextTime = (current, delta) => clampPlayback(current + delta, PLAYBACK_LIMITS.time);
+
+    const nextSpeed = (current, delta) => clampPlayback(current + delta, PLAYBACK_LIMITS.speed);
 
     // volume in whole percent (0-100)
-    const nextVolume = (current, delta) => clamp(current + delta, PLAYBACK_LIMITS.volume);
+    const nextVolume = (current, delta) => clampPlayback(current + delta, PLAYBACK_LIMITS.volume);
 
     // Actions every site does the same way, on a player adapter that each site script builds:
     // { getTime, seek, getDuration, getSpeed, setSpeed, getVolume, setVolume }, time in seconds,
     // volume in whole percent. `offsets` holds the stored offsets in the same units.
     const PLAYER_ACTIONS = Object.freeze({
-        seekForward: (player, offsets) => player.seek(player.getTime() + offsets.time_offset),
-        seekBackward: (player, offsets) => player.seek(player.getTime() - offsets.time_offset),
+        seekForward: (player, offsets) => player.seek(nextTime(player.getTime(), offsets.time_offset)),
+        seekBackward: (player, offsets) => player.seek(nextTime(player.getTime(), -offsets.time_offset)),
         speedUp: (player, offsets) => player.setSpeed(nextSpeed(player.getSpeed(), offsets.speed_offset)),
         speedDown: (player, offsets) => player.setSpeed(nextSpeed(player.getSpeed(), -offsets.speed_offset)),
         speedReset: (player) => player.setSpeed(1),
@@ -76,5 +79,5 @@
         max_volume: PLAYBACK_LIMITS.volume.max
     });
 
-    PA.shortcuts = Object.freeze({ getAction, clamp, nextSpeed, nextVolume, runPlayerAction, getStatus });
+    PA.shortcuts = Object.freeze({ getAction, clampPlayback, nextTime, nextSpeed, nextVolume, runPlayerAction, getStatus });
 })();
