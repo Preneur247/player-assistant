@@ -24,11 +24,11 @@
             "all_frames": true,
             "matches": ["http://*/*", "https://*/*", "file:///*"],
             "exclude_matches": ["https://*.netflix.com/*"],
-            "js": ["shared/constants.js", "shared/shortcuts.js", "shared/storage.js", "content/generic.js"]
+            "js": ["content/generic.js"]
         },
         {
             "matches": ["https://*.netflix.com/*"],
-            "js": ["shared/constants.js", "shared/shortcuts.js", "shared/storage.js", "content/netflix.js"]
+            "js": ["content/netflix.js"]
         },
         {
             "matches": ["https://*.netflix.com/*"],

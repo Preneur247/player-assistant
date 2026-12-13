@@ -1,4 +1,3 @@
-'use strict';
 // Main-world script on Netflix (see manifest), where Netflix's player API is reachable.
 //   1. Player     the commands netflix.js sends, run on the player of the episode being watched
 //   2. Messages   commands from netflix.js

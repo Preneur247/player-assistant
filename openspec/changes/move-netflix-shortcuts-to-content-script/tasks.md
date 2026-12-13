@@ -10,5 +10,5 @@
 
 - [x] 2.1 Run `openspec validate move-netflix-shortcuts-to-content-script --strict` and `openspec validate --all --strict`, and `node --check` on every JS file under `source/`; verify `grep` finds no `offsets`, `ask` or `status` window message in the Netflix scripts
 - [x] 2.2 Rename `netflix-bridge.js` to `netflix.js` and `netflix-page.js` to `netflix-player.js`, and update the manifest, comments and `.claude/CLAUDE.md`; verify `grep` finds neither old name under `source/` or `.claude/`
-- [ ] 2.3 Load `source/` unpacked; on a Netflix watch page check `d`/`a`, `0`–`9`, `e`/`q`/`r`, `w`/`s` (and `s` with the skip-intro button), `n`, `c` and the popup bars, and that `d` does nothing on `/browse`
-- [ ] 2.4 When archiving, change `netflix-bridge.js` to `netflix.js` and `netflix-page.js` to `netflix-player.js` in the Purpose of `openspec/specs/netflix-integration/spec.md`, which a delta cannot change
+- [ ] 2.3 Build and load `extension/dist/` unpacked; on a Netflix watch page check `d`/`a`, `0`–`9`, `e`/`q`/`r`, `w`/`s` (and `s` with the skip-intro button), `n`, `c` and the popup bars, and that `d` does nothing on `/browse`
+- [x] 2.4 When archiving, change `netflix-bridge.js` to `netflix.js` and `netflix-page.js` to `netflix-player.js` in the Purpose of `openspec/specs/netflix-integration/spec.md`, which a delta cannot change
