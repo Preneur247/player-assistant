@@ -61,7 +61,7 @@ Every message between `netflix-page.js` and `netflix-bridge.js` carries `channel
 ## Risks / Trade-offs
 
 - [A storage change in another key also triggers a reload] → Only offsets are stored; a reload is cheap.
-- [A frame keeps its video after another frame is activated] → `disablePA` only runs inside the same frame, so a frame activated earlier still answers `ask`, and the first answer wins. Fixing it needs the background worker to track the active frame per tab; left for a later item.
+- [A frame keeps its video after another frame is activated] → `deactivateVideo` only runs inside the same frame, so a frame activated earlier still answers `ask`, and the first answer wins. Fixing it needs the background worker to track the active frame per tab; left for a later item.
 - [Netflix page script never answers, e.g. no player yet] → The popup's request stays open until the popup closes and the bars stay empty, as before.
 - [The observer runs on every DOM change on Netflix] → The callback only schedules a timer; the check itself (a regex and one `querySelector`) runs at most every 100 ms.
 - [The start-order guarantee is wrong or changes] → The page would keep the default offsets until the next storage change. Check a fresh Netflix load in Chrome with a non-default offset.

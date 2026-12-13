@@ -36,12 +36,12 @@ button {
     left: 220px;
     border-radius: 10px;
 }
-#time_pb:hover:after {
+#time_bar:hover:after {
     left: 25px;
 }
-#speed_pb:hover:after {
+#speed_bar:hover:after {
     left: 50px
 }
-#volume_pb:hover:after {
+#volume_bar:hover:after {
     left: 40px;
 }
