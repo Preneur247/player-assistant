@@ -8,7 +8,7 @@ When the user saves an offset, the popup sends a `change offset` message to ever
 
 - The popup only saves an offset to storage and no longer messages any tab.
 - `generic.js` and `netflix-bridge.js` read the offsets on start and again whenever `chrome.storage.local` changes, with defaults for anything not stored.
-- The bridge sends the offsets to the page script with the existing `init` message on start, on request and on every storage change. The `change offset` message and the shared `content` message target are removed.
+- The bridge sends the offsets to the page script whenever storage changes. The `change offset` message and the shared `content` message target are removed.
 
 - The popup sends one `ask` to the active tab and reads the reply to that request on every site, with no URL check. The Netflix bridge keeps the request open until the page script reports the status. A frame that has no activated video does not answer.
 - On Netflix the bridge decides on its own when Player Assistant is on: a watch-page URL and a `<video>` on the page, checked when the DOM changes. It reports to the background worker directly, only when the state changes. The page script no longer wraps `history` or polls for the video.
@@ -26,7 +26,7 @@ None.
 ### Modified Capabilities
 
 - `popup-settings`: an accepted offset is saved to storage only; content scripts pick it up from storage changes. The popup gets the status the same way on every site.
-- `netflix-integration`: the relay sends offsets on start, on request and on storage changes, no longer relays `change offset` or `action`, and answers `ask` in reply to the popup's request; activation on watch pages is decided by the content script from the URL and DOM; the page script runs at `document_start` and receives offsets in one direction as `offsets`; page messages are limited to the same window and marked as Player Assistant's.
+- `netflix-integration`: the relay sends offsets on start and on storage changes, no longer relays `change offset` or `action`, and answers `ask` in reply to the popup's request; activation on watch pages is decided by the content script from the URL and DOM; the page script runs at `document_start` and receives offsets in one direction as `offsets`; page messages are limited to the same window and marked as Player Assistant's.
 - `keyboard-shortcuts`: shortcuts use the stored offsets, read on start and on every storage change, with defaults for anything not stored.
 
 ## Impact
