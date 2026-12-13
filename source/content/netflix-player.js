@@ -1,0 +1,52 @@
+'use strict';
+// Main-world script on Netflix (see manifest), where Netflix's player API is reachable.
+//   1. Player     the commands netflix.js sends, run on the player of the episode being watched
+//   2. Messages   commands from netflix.js
+// netflix.js handles the shortcuts; this script only does what needs the player API.
+
+
+// ==== 1. Player ====
+
+// subtitle languages the captions command switches between
+const CAPTION_LANGUAGES = ['zh-Hant', 'en'];
+
+// Netflix's player of the episode being watched, or null when nothing is being watched.
+// Looked up on every command: Netflix replaces the player when the episode changes.
+const getWatchedPlayer = () => {
+    const player_api = netflix.appContext.state.playerApp.getAPI().videoPlayer;
+    const session_id = player_api.getAllPlayerSessionIds().find((id) => id.split('-')[0] == 'watch');
+    return session_id === undefined ? null : player_api.getVideoPlayerBySessionId(session_id);
+};
+
+// time in ms, volume 0-1
+const COMMANDS = Object.freeze({
+    seek: (player, ms) => player.seek(ms),
+    setVolume: (player, volume) => player.setVolume(volume),
+    toggleCaptions: (player) => {
+        const current_language = player.getTextTrack().bcp47;
+        const next_track = Array.from(player.getTextTrackList())
+            .find((track) => track.bcp47 != current_language && CAPTION_LANGUAGES.includes(track.bcp47));
+        if (next_track) player.setTextTrack(next_track);
+    }
+});
+
+const runCommand = (command, value) => {
+    try {
+        const player = getWatchedPlayer();
+        if (player) COMMANDS[command](player, value);
+    }
+    catch {
+        // Netflix's player API is not ready yet or has changed
+    }
+};
+
+
+// ==== 2. Messages ====
+
+const CHANNEL = 'player-assistant'; // marks our messages on the window, which Netflix's own scripts use too
+
+// only from this window, not from an iframe, and only with our marker
+window.addEventListener('message', (event) => {
+    if (event.source !== window || event.data?.channel !== CHANNEL) return;
+    if (Object.hasOwn(COMMANDS, event.data.command)) runCommand(event.data.command, event.data.value);
+});

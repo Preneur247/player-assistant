@@ -1,241 +1,171 @@
 'use strict';
-// shared/constants.js and shared/shortcuts.js are loaded before this file
-const { DEFAULT_OFFSETS, PLAYBACK_LIMITS } = globalThis.PlayerAssistant.constants;
-const { getAction, nextSpeed, nextVolume } = globalThis.PlayerAssistant.shortcuts;
+// Content script for regular sites, in every frame.
+//   1. Player       a <video> in the shape shortcuts.js expects
+//   2. Activation   a click on a video hands it to Player Assistant
+//   3. Shortcuts    keys control the activated video
+//   4. Messages     with the background worker and the popup
+// The shared files are loaded before this one; shared/storage.js keeps the offsets up to date.
+const { offsets } = globalThis.PlayerAssistant.storage;
+const { getAction, runPlayerAction, getStatus } = globalThis.PlayerAssistant.shortcuts;
 
-// event handler for 'fullscreenchange'/'webkitfullscreenchange'
-const detectFullscreenChange = () => {
-    if (fullscreen_timer) {
-        clearTimeout(fullscreen_timer);
-        fullscreen_timer = null;
+// ms to wait before acting on our own, so the site can handle a key or settle first (sections 2 and 3)
+const SITE_HANDLE_DELAY = 300;
+
+
+// ==== 1. Player ====
+
+// time in seconds, volume in whole percent; changing the volume also unmutes the video
+const html5Player = (video) => ({
+    getTime: () => video.currentTime,
+    seek: (seconds) => { video.currentTime = seconds; },
+    getDuration: () => video.duration,
+    getSpeed: () => video.playbackRate,
+    setSpeed: (speed) => { video.playbackRate = speed; },
+    getVolume: () => Math.round(video.volume * 100),
+    setVolume: (percent) => {
+        if (video.muted) video.muted = false;
+        video.volume = percent / 100;
     }
-}
+});
 
-// event handler for 'volumechange'
-const detectVolumeChange = () => {
-    if (mute_timer) {
-        clearTimeout(mute_timer);
-        mute_timer = null;
+
+// ==== 2. Activation ====
+
+// the activated video: { video, player, listeners }, where listeners is the AbortController every listener
+// for it is registered with; null until a video is clicked
+let active = null;
+let clicked_outside_video = true; // shortcuts are ignored after a click outside the video
+
+const isWithin = (x, y, rect) => rect.left <= x && x <= rect.right && rect.top <= y && y <= rect.bottom;
+
+// the clicked <video>, also when the click lands on an element holding exactly one video; null if none
+const findClickedVideo = (event) => {
+    for (const element of event.target.ownerDocument.elementsFromPoint(event.clientX, event.clientY)) {
+        const videos = element.tagName == 'VIDEO' ? [element] : element.getElementsByTagName('video');
+        if (videos.length == 1 && isWithin(event.clientX, event.clientY, videos[0].getBoundingClientRect())) return videos[0];
     }
-}
+    return null;
+};
 
-// event handler for 'play/pause'
-const detectPlayPuaseChange = () => {
-    if (play_pause_timer) {
-        clearTimeout(play_pause_timer);
-        play_pause_timer = null;
+// a video stuck before its buffered range is nudged by seeking away and back
+const unstickPlayback = ({ target: video }) => {
+    if (video.buffered.length > 0 && video.buffered.start(0) > video.currentTime) {
+        const current_time = video.currentTime;
+        video.currentTime = video.buffered.start(0);
+        video.currentTime = current_time;
     }
-}
+};
 
-// event handler for 'progress'
-const unstuck = () => {
-    if (pa.buffered.length > 0 && pa.buffered.start(0) > pa.currentTime) {
-        const temp = pa.currentTime;
-        pa.currentTime = pa.buffered.start(0);
-        pa.currentTime = temp;
+const activateVideo = (video) => {
+    if (active) {
+        active.listeners.abort();
+        reportActive(false);
     }
-}
 
-// event handler for 'keydown'
-const keyboardAction = (event) => { // #functions = 8
-    if (is_last_mouse_pos_not_within_video || isEditing(event.target)) return;
+    active = {
+        video,
+        player: html5Player(video),
+        listeners: new AbortController()
+    };
+    const options = {
+        capture: true,
+        signal: active.listeners.signal
+    };
+    window.addEventListener('keydown', onKeydown, options);
+    video.addEventListener('progress', unstickPlayback, options);
+
+    setTimeout(() => reportActive(true), SITE_HANDLE_DELAY);
+};
+
+const onClick = (event) => {
+    const clicked_video = findClickedVideo(event);
+    clicked_outside_video = clicked_video === null;
+    if (clicked_video && clicked_video !== active?.video) activateVideo(clicked_video);
+};
+
+window.addEventListener('load', () => {
+    window.addEventListener('click', onClick, true);
+});
+
+
+// ==== 3. Shortcuts ====
+// onKeydown is registered for each activated video in section 2
+
+// keys whose browser default, scrolling the page, must not run
+const PREVENT_SCROLLING = new Set(['togglePlay', 'jumpToStart', 'jumpToEnd']);
+
+// keys the site must not handle as well; the toggles and number keys are left to it
+const STOP_SITE_HANDLING = new Set([
+    'seekForward',
+    'seekBackward',
+    'speedUp',
+    'speedDown',
+    'speedReset',
+    'volumeUp',
+    'volumeDown',
+    'jumpToStart',
+    'jumpToEnd'
+]);
+
+// Runs `toggle` after SITE_HANDLE_DELAY unless one of `event_names` fires on `target` first, which means the site
+// handled the key itself. Dropped if another video is activated meanwhile.
+const toggleUnlessSiteDoes = (target, event_names, toggle) => {
+    const { signal } = active.listeners;
+    const timer = setTimeout(() => {
+        if (!signal.aborted) toggle();
+    }, SITE_HANDLE_DELAY);
+
+    for (const name of event_names) {
+        target.addEventListener(name, () => clearTimeout(timer), {
+            capture: true,
+            once: true,
+            signal
+        });
+    }
+};
+
+// keys this script handles itself instead of through runPlayerAction
+const TOGGLES = Object.freeze({
+    toggleFullscreen: ({ video }) => toggleUnlessSiteDoes(document, ['fullscreenchange', 'webkitfullscreenchange'], () => {
+        if (document.fullscreen) document.exitFullscreen();
+        else video.requestFullscreen();
+    }),
+    toggleMute: ({ video }) => toggleUnlessSiteDoes(video, ['volumechange'], () => {
+        video.muted = !video.muted;
+    }),
+    togglePlay: ({ video }) => toggleUnlessSiteDoes(video, ['play', 'pause'], () => {
+        if (video.paused) video.play();
+        else video.pause();
+    })
+});
+
+const isEditing = (element) => element.nodeName == 'INPUT' || element.contentEditable == 'true';
+
+const onKeydown = (event) => {
+    if (clicked_outside_video || isEditing(event.target)) return;
 
     const action = getAction(event);
     if (!action) return;
 
-    switch (action.name) {
-        /***** time forward/rewind *****/
-        case 'seekForward':
-            pa.currentTime += time_offset;
-            event.stopImmediatePropagation();
-            break;
-        case 'seekBackward':
-            pa.currentTime -= time_offset;
-            event.stopImmediatePropagation();
-            break;
-        /***** playback speed fast/slow/default *****/
-        case 'speedUp':
-            pa.playbackRate = nextSpeed(pa.playbackRate, speed_offset);
-            event.stopImmediatePropagation();
-            break;
-        case 'speedDown':
-            pa.playbackRate = nextSpeed(pa.playbackRate, -speed_offset);
-            event.stopImmediatePropagation();
-            break;
-        case 'speedReset':
-            pa.playbackRate = 1;
-            event.stopImmediatePropagation();
-            break;
-        /***** volume up/down *****/
-        case 'volumeUp':
-            if (pa.muted) pa.muted = false; // unmute when adjusting volume
+    if (Object.hasOwn(TOGGLES, action.name)) TOGGLES[action.name](active);
+    else if (!runPlayerAction(action, active.player, offsets)) return; // Netflix-only actions
 
-            setVolumePercent(nextVolume(getVolumePercent(), volume_offset));
-            event.stopImmediatePropagation();
-            break;
-        case 'volumeDown':
-            if (pa.muted) pa.muted = false; // unmute when adjusting volume
+    if (PREVENT_SCROLLING.has(action.name)) event.preventDefault();
+    if (STOP_SITE_HANDLING.has(action.name)) event.stopImmediatePropagation();
+};
 
-            setVolumePercent(nextVolume(getVolumePercent(), -volume_offset));
-            event.stopImmediatePropagation();
-            break;
-        /***** enter/exit fullscreen *****/
-        case 'toggleFullscreen':
-            fullscreen_timer = setTimeout(() => {
-                if (document.fullscreen) document.exitFullscreen();
-                else pa.requestFullscreen();
-            }, timeout);
-            break;
-        /***** mute/unmute *****/
-        case 'toggleMute':
-            mute_timer = setTimeout(() => {
-                pa.muted = !pa.muted;
-            }, timeout);
-            break;
-        /***** play/pause *****/
-        case 'togglePlay':
-            play_pause_timer = setTimeout(() => {
-                if (pa.paused) pa.play();
-                else pa.pause();
-            }, timeout);
-            event.preventDefault(); // prevent from scrolling down
-            break;
-        /***** start/end *****/
-        case 'jumpToStart':
-            pa.currentTime = 0;
-            event.preventDefault(); // prevent from scrolling to the top
-            event.stopImmediatePropagation();
-            break;
-        case 'jumpToEnd':
-            pa.currentTime = pa.duration;
-            event.preventDefault(); // prevent from scrolling to the bottom
-            event.stopImmediatePropagation();
-            break;
-        /***** jump *****/
-        case 'jumpToFraction':
-            pa.currentTime = pa.duration * action.fraction;
-            break;
-        default: break; // Netflix-only actions
-    }
-}
 
-// the only place that touches <video>.volume (0-1); everything else uses whole percent
-const getVolumePercent = () => Math.round(pa.volume * 100);
-const setVolumePercent = (percent) => { pa.volume = percent / 100; };
+// ==== 4. Messages ====
 
-const isEditing = (target) => {
-    if (target.nodeName == 'INPUT' || target.contentEditable == 'true') {
-        return true;
-    }
-    else return false;
-}
-
-// event handler for 'click'
-const checkClickedElement = (event) => {
-    for (let elem of event.target.ownerDocument.elementsFromPoint(event.clientX, event.clientY)) {
-        let video = null;
-
-        if (elem.tagName == 'VIDEO') video = elem;
-        else if (elem.getElementsByTagName('video').length == 1) video = elem.getElementsByTagName('video')[0];
-        else ;
-
-        if (video && isClickWithinVideo({x: event.clientX, y: event.clientY}, video.getBoundingClientRect())) {
-            is_last_mouse_pos_not_within_video = false;
-            if (pa != video) { // enable/update pa
-                disablePA();
-                enablePA(video);
-            }
-            else console.log('[Player Assistant]: Clicked element is within video scope.');
-            break;
-        }
-        else is_last_mouse_pos_not_within_video = true;
-    }
-}
-
-const isClickWithinVideo = (click_coord, video_rect) => {
-    if ((video_rect.left <= click_coord.x && click_coord.x <= video_rect.right) &&
-        (video_rect.top  <= click_coord.y && click_coord.y <= video_rect.bottom)) {
-        return true;
-    }
-    else return false;
-}
-
-const disablePA = () => {
-    if (pa) {
-        window.removeEventListener('keydown', keyboardAction, true);
-        document.removeEventListener('fullscreenchange', detectFullscreenChange, true);
-        document.removeEventListener('webkitfullscreenchange', detectFullscreenChange, true);
-        pa.removeEventListener('volumechange', detectVolumeChange, true);
-        pa.removeEventListener('play', detectPlayPuaseChange, true);
-        pa.removeEventListener('pause', detectPlayPuaseChange, true);
-        pa.removeEventListener('progress', unstuck, true);
-
-        chrome.runtime.sendMessage({ msg: 'action', value: 'off' });
-    }
-}
-
-const enablePA = (video) => {
-    pa = video;
-
-    window.addEventListener('keydown', keyboardAction, true);
-    document.addEventListener('fullscreenchange', detectFullscreenChange, true);
-    document.addEventListener('webkitfullscreenchange', detectFullscreenChange, true);
-    pa.addEventListener('volumechange', detectVolumeChange, true);
-    pa.addEventListener('play', detectPlayPuaseChange, true);
-    pa.addEventListener('pause', detectPlayPuaseChange, true);
-    pa.addEventListener('progress', unstuck, true);
-
-    setTimeout(() => {
-        chrome.runtime.sendMessage({ msg: 'action', value: 'on' });
-        console.log('[Player Assistant]: PA has been enabled/updated.');
-    }, timeout);
-}
-
-let pa = null;
-
-let is_last_mouse_pos_not_within_video = true;
-
-let time_offset = 0;
-let speed_offset = 0;
-let volume_offset = 0;
-
-const timeout = 300;
-let fullscreen_timer = null;
-let mute_timer = null;
-let play_pause_timer = null;
-
-// receive msg('ask') from popup; this script runs in every frame, and only the frame with an activated video answers
-chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
-    if (req.msg == 'ask') {
-        if (!pa) return;
-        sendResponse({
-            cur_time: pa.currentTime,
-            cur_speed: pa.playbackRate,
-            cur_volume: getVolumePercent(),
-            duration: pa.duration,
-            max_speed: PLAYBACK_LIMITS.speed.max,
-            max_volume: PLAYBACK_LIMITS.volume.max,
-        });
-    }
-    else console.log('[Player Assistant]: GENERIC received an unknown request.');
-})
-
-// stored offsets, defaults for anything not stored; read on start and whenever storage changes
-const loadOffsets = () => {
-    chrome.storage.local.get({
-        ...DEFAULT_OFFSETS
-    }, (storage) => {
-        time_offset = storage.time_offset;
-        speed_offset = storage.speed_offset;
-        volume_offset = storage.volume_offset;
+// background worker: Player Assistant turned on or off in this tab, which switches the toolbar icon
+const reportActive = (on) => {
+    chrome.runtime.sendMessage({
+        msg: 'action',
+        value: on ? 'on' : 'off'
     });
-}
+};
 
-chrome.storage.onChanged.addListener((changes, area) => {
-    if (area == 'local') loadOffsets();
-});
-loadOffsets();
-
-window.addEventListener('load', () => {
-    window.addEventListener('click', checkClickedElement, true);
+// popup: the popup asks every frame; a frame without an activated video stays silent
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message.msg == 'ask' && active) sendResponse(getStatus(active.player));
 });

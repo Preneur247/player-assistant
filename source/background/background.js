@@ -1,22 +1,37 @@
 'use strict';
-// receive msg('action') from generic/netflix-bridge; the popup asks content scripts directly, so this is the only runtime message
-chrome.runtime.onMessage.addListener((req, sender) => {
-    if (req.msg == 'action') {
-        if (req.value == 'on') {
-            chrome.action.setPopup({popup: 'popup/popup.html', tabId: sender.tab.id});
-            chrome.action.setIcon({path: {"16": "../assets/action_on.png"}, tabId: sender.tab.id});
-        }
-        else if (req.value == 'off') {
-            chrome.action.setPopup({popup: '', tabId: sender.tab.id});
-            chrome.action.setIcon({path: {"16": "../assets/action_off.png"}, tabId: sender.tab.id})
-        }
-        else console.log('[Player Assistant]: BG received an unknown action request.');
-    }
-    else console.log('[Player Assistant]: BG received an unknown request.');
-})
+// Service worker.
+//   1. Toolbar icon      each tab's icon and popup follow whether Player Assistant is on in it
+//   2. Update clean-up   removes a stored value an older version saved in another unit
 
-// volume_offset is stored in whole percent (1 or more); a value below 1 is a 0-1 fraction saved by an older version,
-// removed so the default applies
+// ==== 1. Toolbar icon ====
+
+const ICON_ON = '../assets/action_on.png';
+const ICON_OFF = '../assets/action_off.png';
+const POPUP = 'popup/popup.html';
+
+// 'action' from generic.js or netflix.js; the popup only opens while Player Assistant is on
+chrome.runtime.onMessage.addListener((message, sender) => {
+    if (message.msg != 'action' || (message.value != 'on' && message.value != 'off')) return;
+
+    const on = message.value == 'on';
+    const tabId = sender.tab.id;
+    chrome.action.setPopup({
+        popup: on ? POPUP : '',
+        tabId
+    });
+    chrome.action.setIcon({
+        path: {
+            16: on ? ICON_ON : ICON_OFF
+        },
+        tabId
+    });
+});
+
+
+// ==== 2. Update clean-up ====
+
+// volume_offset is stored in whole percent (1 or more); a value below 1 is a 0-1 fraction saved by an older
+// version, removed so the default applies
 chrome.runtime.onInstalled.addListener(({ reason }) => {
     if (reason != 'update') return;
 

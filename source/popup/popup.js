@@ -1,108 +1,102 @@
 'use strict';
-// shared/constants.js is loaded before this file
+// Popup.
+//   1. Status bars       the activated video's time, speed and volume, asked from the tab's content script
+//   2. Offset fields     typed offsets saved to storage; each field's id is its storage key
+// shared/constants.js is loaded before this file.
 const { DEFAULT_OFFSETS, OFFSET_LIMITS } = globalThis.PlayerAssistant.constants;
 
-document.addEventListener("DOMContentLoaded", () => { // init pb & btn
-    chrome.tabs.query({active: true, currentWindow: true}, (tabs) => {
-        // the manifest decides which content script runs in the tab (generic.js or netflix-bridge.js);
-        // whichever it is answers this request
-        chrome.tabs.sendMessage(tabs[0].id, {msg: 'ask'}, (res) => {
-            if (chrome.runtime.lastError || !res) return; // no frame with an activated video answered
-            initProgressBar(res);
+
+// ==== 1. Status bars ====
+
+// each bar's current value and the value that fills it
+const BARS = Object.freeze({
+    time: (status) => [status.cur_time, status.duration],
+    speed: (status) => [status.cur_speed, status.max_speed],
+    volume: (status) => [status.cur_volume, status.max_volume]
+});
+
+// text shown when hovering a bar
+const LABELS = Object.freeze({
+    time: (seconds) => new Date(seconds * 1000).toISOString().slice(11, 19),
+    speed: (speed) => speed + 'x',
+    volume: (percent) => Math.round(percent) + '%'
+});
+
+const showStatus = (status) => {
+    for (const [type, getValues] of Object.entries(BARS)) {
+        const [current, full] = getValues(status);
+        const bar = document.getElementById(type + '_bar');
+        bar.setAttribute('value', Math.round((current / full) * 100));
+        bar.setAttribute('data-label', LABELS[type](current));
+    }
+};
+
+// no answer means no activated video, and the bars stay empty
+const askStatus = () => {
+    chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+        chrome.tabs.sendMessage(tab.id, { msg: 'ask' }, (status) => {
+            if (!chrome.runtime.lastError && status) showStatus(status);
         });
     });
+};
 
-    initButton();
+document.addEventListener('DOMContentLoaded', askStatus);
+
+
+// ==== 2. Offset fields ====
+
+const OFFSET_LIMIT_BY_KEY = Object.freeze({
+    time_offset: OFFSET_LIMITS.time,
+    speed_offset: OFFSET_LIMITS.speed,
+    volume_offset: OFFSET_LIMITS.volume
 });
 
-// functions 4 pb
-const initProgressBar = (info) => {
-    const time_pb = document.getElementById('time_pb');
-    const speed_pb = document.getElementById('speed_pb');
-    const volume_pb = document.getElementById('volume_pb');
-    // set value
-    const time_percentage = Math.round((info.cur_time / info.duration) * 100);
-    const speed_percentage = Math.round((info.cur_speed / info.max_speed) * 100);
-    const volume_percentage = Math.round((info.cur_volume / info.max_volume) * 100);
-    time_pb.setAttribute('value', time_percentage);
-    speed_pb.setAttribute('value', speed_percentage);
-    volume_pb.setAttribute('value', volume_percentage);
-    // set data-label
-    time_pb.setAttribute('data-label', getValidValue('time', info.cur_time));
-    speed_pb.setAttribute('data-label', getValidValue('speed', info.cur_speed));
-    volume_pb.setAttribute('data-label', getValidValue('volume', info.cur_volume));
-}
-
-const getValidValue = (type, value) => { // for progree bar
-    if (type == 'time') {
-        value = parseFloat(value);
-        return new Date(value * 1000).toISOString().substr(11, 8);
-    }
-    else if (type == 'speed') {
-        return value + 'x';
-    }
-    else { // type == 'volume', in percent
-        return Math.round(value) + '%';
-    }
-}
-
-// functions 4 button
-const initButton = () => {
-    const time_btn = document.getElementById('time_btn');
-    const speed_btn = document.getElementById('speed_btn');
-    const volume_btn = document.getElementById('volume_btn');
-    // get back saved/default value
-    chrome.storage.local.get({ ...DEFAULT_OFFSETS }, (storage) => {
-        time_btn.innerHTML = storage.time_offset;
-        speed_btn.innerHTML = storage.speed_offset;
-        volume_btn.innerHTML = storage.volume_offset;
-    });
-    // adding listener
-    time_btn.addEventListener('keyup', onEnter);
-    speed_btn.addEventListener('keyup', onEnter);
-    volume_btn.addEventListener('keyup', onEnter);
-}
-
-const OFFSET_KEY_BY_BUTTON = Object.freeze({
-    time_btn: 'time_offset',
-    speed_btn: 'speed_offset',
-    volume_btn: 'volume_offset'
-});
-
-const onEnter = (event) => {
-    if (event.key == 'Enter') {
-        const button = event.target;
-        const type = button.id;
-        const key = OFFSET_KEY_BY_BUTTON[type];
-        const value = toOffset(type, parseFloat(button.innerHTML));
-
-        if (value === null) { // put the stored offset back
-            chrome.storage.local.get({ ...DEFAULT_OFFSETS }, (storage) => {
-                button.innerHTML = storage[key];
-            });
-        }
-        else {
-            button.innerHTML = value;
-            chrome.storage.local.set({ [key]: value }); // content scripts pick it up from storage.onChanged
-        }
-
-        button.style.background = 'yellow';
-        setTimeout(() => {
-            button.style.background = '';
-        }, 500);
-    }
-}
-
-// returns the offset to save, clamped to its maximum, or null when the input cannot be used
-const toOffset = (type, value) => {
-    if (Number.isNaN(value) || value.toString().length > 5) return null;
-
-    if (type == 'volume_btn') value = Math.round(value); // volume steps are whole percent
-
-    let limit = OFFSET_LIMITS.volume;
-    if (type == 'time_btn') limit = OFFSET_LIMITS.time;
-    else if (type == 'speed_btn') limit = OFFSET_LIMITS.speed;
-
-    if (value <= limit.min) return null; // min excluded, so there is no nearest valid value
+// min excluded, so a value at or below it, or NaN, has no nearest valid offset and gives null;
+// a value above max gives max
+const clampOffset = (value, limit) => {
+    if (!(value > limit.min)) return null;
     return Math.min(value, limit.max);
-}
+};
+
+// the offset to save, or null when the input cannot be used
+const toOffset = (key, value) => {
+    if (value.toString().length > 5) return null;
+    if (key == 'volume_offset') value = Math.round(value); // volume steps are whole percent
+    return clampOffset(value, OFFSET_LIMIT_BY_KEY[key]);
+};
+
+const flash = (field) => {
+    field.style.background = 'yellow';
+    setTimeout(() => {
+        field.style.background = '';
+    }, 500);
+};
+
+// Enter saves the typed offset, or puts the stored one back when the input cannot be used
+const onOffsetKeyup = (event) => {
+    if (event.key != 'Enter') return;
+
+    const field = event.target;
+    const key = field.id;
+    const value = toOffset(key, parseFloat(field.textContent));
+
+    if (value === null) {
+        chrome.storage.local.get({ ...DEFAULT_OFFSETS }, (stored) => {
+            field.textContent = stored[key];
+        });
+    }
+    else {
+        field.textContent = value;
+        chrome.storage.local.set({ [key]: value }); // content scripts pick it up from storage.onChanged
+    }
+    flash(field);
+};
+
+const initOffsetFields = () => {
+    chrome.storage.local.get({ ...DEFAULT_OFFSETS }, (stored) => {
+        for (const key of Object.keys(OFFSET_LIMIT_BY_KEY)) document.getElementById(key).textContent = stored[key];
+    });
+    for (const key of Object.keys(OFFSET_LIMIT_BY_KEY)) document.getElementById(key).addEventListener('keyup', onOffsetKeyup);
+};
+
+document.addEventListener('DOMContentLoaded', initOffsetFields);
