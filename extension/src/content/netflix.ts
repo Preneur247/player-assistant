@@ -4,8 +4,9 @@
 //   3. Shortcuts    keys control the player while on
 //   4. Messages     with the background worker, the popup and netflix-player.js
 //   5. Start        runs last, once every section above is defined
-import { getAction, runPlayerAction, getStatus } from '../shared/shortcuts.js';
-import { offsets } from '../shared/storage.js'; // kept up to date with storage
+import { getAction, runPlayerAction, getStatus } from '../shared/shortcuts.ts';
+import { offsets } from '../shared/storage.ts'; // kept up to date with storage
+import type { ActionName, Player, PlayerCommand, RuntimeMessage } from '../shared/types.ts';
 
 
 // ==== 1. Player ====
@@ -15,7 +16,7 @@ const getVideo = () => document.querySelector('video');
 
 // Time in seconds, volume in whole percent. Netflix's playback breaks if currentTime is set, so seeking and the
 // volume go through its player API in netflix-player.js.
-const netflixPlayer = (video) => ({
+const netflixPlayer = (video: HTMLVideoElement): Player => ({
     getTime: () => video.currentTime,
     seek: (seconds) => postToPlayer('seek', seconds * 1000),
     getDuration: () => video.duration,
@@ -31,8 +32,8 @@ const netflixPlayer = (video) => ({
 const WATCH_PAGE = /^https:\/\/(www\.)?netflix\.com\/watch\//;
 const CHECK_DELAY = 100; // ms; Netflix changes the DOM constantly, so checks are coalesced
 
-let watching = null; // last state reported
-let check_timer = null;
+let watching: boolean | null = null; // last state reported
+let check_timer: number | null = null;
 
 const reportWatchingState = () => {
     check_timer = null;
@@ -62,9 +63,11 @@ const NEXT_EPISODE_BUTTONS = [
 ];
 
 // keys only Netflix has, handled here instead of through runPlayerAction
-const NETFLIX_ACTIONS = Object.freeze({
+const NETFLIX_ACTIONS: Readonly<Partial<Record<ActionName, () => void>>> = Object.freeze({
     nextEpisode: () => {
-        const button = NEXT_EPISODE_BUTTONS.map((selector) => document.querySelector(selector)).find(Boolean);
+        const button = NEXT_EPISODE_BUTTONS
+            .map((selector) => document.querySelector<HTMLElement>(selector))
+            .find(Boolean);
         if (button) button.click();
         else console.log('[Player Assistant]: No next episode or button has not been loaded.');
     },
@@ -75,7 +78,7 @@ const NETFLIX_ACTIONS = Object.freeze({
 const isSkipIntroShown = () => document.getElementsByClassName('skip-credits').length != 0;
 
 // bubble phase and no stopPropagation, so Netflix's own keys keep working
-const onKeydown = (event) => {
+const onKeydown = (event: KeyboardEvent) => {
     const video = getVideo();
     if (!watching || !video) return;
 
@@ -83,7 +86,8 @@ const onKeydown = (event) => {
     if (!action) return;
     if (action.name == 'volumeDown' && isSkipIntroShown()) return;
 
-    if (Object.hasOwn(NETFLIX_ACTIONS, action.name)) NETFLIX_ACTIONS[action.name]();
+    const netflixAction = NETFLIX_ACTIONS[action.name];
+    if (netflixAction) netflixAction();
     else runPlayerAction(action, netflixPlayer(video), offsets); // the toggles are left to Netflix
 };
 
@@ -93,15 +97,15 @@ window.addEventListener('keydown', onKeydown);
 // ==== 4. Messages ====
 
 // background worker: Player Assistant turned on or off in this tab, which switches the toolbar icon
-const reportActive = (on) => {
-    chrome.runtime.sendMessage({
+const reportActive = (on: boolean) => {
+    chrome.runtime.sendMessage<RuntimeMessage>({
         msg: 'action',
         value: on ? 'on' : 'off'
     });
 };
 
 // popup: answered while an episode plays; otherwise the popup gets no answer
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendResponse) => {
     const video = getVideo();
     if (message.msg == 'ask' && watching && video) sendResponse(getStatus(netflixPlayer(video)));
 });
@@ -109,7 +113,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // netflix-player.js: commands that need Netflix's player API, which only the main world can reach
 const CHANNEL = 'player-assistant'; // marks our messages on the window, which Netflix's own scripts use too
 
-const postToPlayer = (command, value) => {
+const postToPlayer = (command: PlayerCommand, value?: number) => {
     console.log(`[Player Assistant]: Sending command ${command} with value ${value} to netflix-player.js`);
     window.postMessage({
         channel: CHANNEL,

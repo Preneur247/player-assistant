@@ -1,6 +1,7 @@
 // Service worker.
 //   1. Toolbar icon      each tab's icon and popup follow whether Player Assistant is on in it
 //   2. Update clean-up   removes a stored value an older version saved in another unit
+import type { Offsets, RuntimeMessage } from '../shared/types.ts';
 
 // ==== 1. Toolbar icon ====
 
@@ -9,11 +10,11 @@ const ICON_OFF = '../assets/action_off.png';
 const POPUP = 'popup/popup.html';
 
 // 'action' from generic.js or netflix.js; the popup only opens while Player Assistant is on
-chrome.runtime.onMessage.addListener((message, sender) => {
-    if (message.msg != 'action' || (message.value != 'on' && message.value != 'off')) return;
+chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender) => {
+    const tabId = sender.tab?.id;
+    if (message.msg != 'action' || (message.value != 'on' && message.value != 'off') || tabId === undefined) return;
 
     const on = message.value == 'on';
-    const tabId = sender.tab.id;
     chrome.action.setPopup({
         popup: on ? POPUP : '',
         tabId
@@ -34,7 +35,7 @@ chrome.runtime.onMessage.addListener((message, sender) => {
 chrome.runtime.onInstalled.addListener(({ reason }) => {
     if (reason != 'update') return;
 
-    chrome.storage.local.get('volume_offset', ({ volume_offset }) => {
-        if (volume_offset < 1) chrome.storage.local.remove('volume_offset');
+    chrome.storage.local.get<Partial<Offsets>>('volume_offset', ({ volume_offset }) => {
+        if (volume_offset !== undefined && volume_offset < 1) chrome.storage.local.remove('volume_offset');
     });
 });

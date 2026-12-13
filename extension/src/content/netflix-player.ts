@@ -1,10 +1,39 @@
 // Main-world script on Netflix (see manifest), where Netflix's player API is reachable.
-//   1. Player     the commands netflix.js sends, run on the player of the episode being watched
-//   2. Messages   commands from netflix.js
-// netflix.js handles the shortcuts; this script only does what needs the player API.
+//   1. Player     the commands netflix.ts sends, run on the player of the episode being watched
+//   2. Messages   commands from netflix.ts
+// netflix.ts handles the shortcuts; this script only does what needs the player API.
+import type { PlayerCommand } from '../shared/types.ts';
 
 
 // ==== 1. Player ====
+
+// the parts of Netflix's undocumented player API this script uses
+interface NetflixTextTrack {
+    bcp47: string; // language tag
+}
+
+interface NetflixPlayer {
+    seek(ms: number): void;
+    setVolume(volume: number): void; // 0-1
+    getTextTrack(): NetflixTextTrack;
+    getTextTrackList(): ArrayLike<NetflixTextTrack>;
+    setTextTrack(track: NetflixTextTrack): void;
+}
+
+declare const netflix: {
+    appContext: {
+        state: {
+            playerApp: {
+                getAPI(): {
+                    videoPlayer: {
+                        getAllPlayerSessionIds(): string[];
+                        getVideoPlayerBySessionId(id: string): NetflixPlayer;
+                    };
+                };
+            };
+        };
+    };
+};
 
 // subtitle languages the captions command switches between
 const CAPTION_LANGUAGES = ['zh-Hant', 'en'];
@@ -18,7 +47,7 @@ const getWatchedPlayer = () => {
 };
 
 // time in ms, volume 0-1
-const COMMANDS = Object.freeze({
+const COMMANDS: Readonly<Record<PlayerCommand, (player: NetflixPlayer, value: number) => void>> = Object.freeze({
     seek: (player, ms) => player.seek(ms),
     setVolume: (player, volume) => player.setVolume(volume),
     toggleCaptions: (player) => {
@@ -29,7 +58,7 @@ const COMMANDS = Object.freeze({
     }
 });
 
-const runCommand = (command, value) => {
+const runCommand = (command: PlayerCommand, value: number) => {
     try {
         const player = getWatchedPlayer();
         if (player) COMMANDS[command](player, value);

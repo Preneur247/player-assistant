@@ -1,7 +1,8 @@
 // Values shared by every Player Assistant script.
+import type { Offsets } from './types.ts';
 
 // storage keys and defaults; time in seconds, volume in whole percent
-export const DEFAULT_OFFSETS = Object.freeze({
+export const DEFAULT_OFFSETS: Readonly<Offsets> = Object.freeze({
     time_offset: 5,
     speed_offset: 0.25,
     volume_offset: 10

@@ -1,7 +1,7 @@
 # keyboard-shortcuts Specification
 
 ## Purpose
-Give every HTML5 video player the same set of keyboard shortcuts. Applies to the active video on regular (non-Netflix) pages and is implemented by `extension/src/content/generic.js`. Netflix behaves differently and is described in the `netflix-integration` spec.
+Give every HTML5 video player the same set of keyboard shortcuts. Applies to the active video on regular (non-Netflix) pages and is implemented by `extension/src/content/generic.ts`. Netflix behaves differently and is described in the `netflix-integration` spec.
 
 ## Requirements
 
