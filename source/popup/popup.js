@@ -91,18 +91,7 @@ const onEnter = (event) => {
         }
         else {
             button.innerHTML = value;
-            chrome.storage.local.set({ [key]: value });
-
-            chrome.tabs.query({}, (tabs) => {
-                for (let i = 0; i < tabs.length; ++i) {
-                    chrome.tabs.sendMessage(tabs[i].id, {
-                        target: 'content',
-                        msg: 'change offset',
-                        for: type,
-                        value: value
-                    });
-                }
-            });
+            chrome.storage.local.set({ [key]: value }); // content scripts pick it up from storage.onChanged
         }
 
         button.style.background = 'yellow';

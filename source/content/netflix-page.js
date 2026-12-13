@@ -142,7 +142,7 @@ let volume_offset = 0;
 
 const interval = 100;
 
-// receive msg('init'/'ask'/'change offset') from netflix-bridge
+// receive msg('init'/'ask') from netflix-bridge
 window.addEventListener("message", (event) => {
     if (!event.data.target || event.data.target != 'netflix-page') return;
 
@@ -169,11 +169,6 @@ window.addEventListener("message", (event) => {
                 max_volume: PLAYBACK_LIMITS.volume.max,
             }
         }, "*");
-    }
-    else if (event.data.msg == 'change offset') {
-        if (event.data.for == 'time_btn') time_offset = event.data.value * 1000;
-        else if (event.data.for == 'speed_btn') speed_offset = event.data.value;
-        else volume_offset = event.data.value;
     }
     else console.log('[Player Assistant]: NETFLIX-PAGE received an unknown request.');
 }, false);

@@ -204,9 +204,9 @@ let fullscreen_timer = null;
 let mute_timer = null;
 let play_pause_timer = null;
 
-// receive msg('ask'/'change offset') from popup
+// receive msg('ask') from popup
 chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
-    if (!req.target || (req.target != 'generic' && req.target != 'content')) return;
+    if (!req.target || req.target != 'generic') return;
 
     if (req.msg == 'ask') {
         sendResponse({
@@ -218,21 +218,24 @@ chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
             max_volume: PLAYBACK_LIMITS.volume.max,
         });
     }
-    else if (req.msg == 'change offset') {
-        if (req.for == 'time_btn') time_offset = req.value;
-        else if (req.for == 'speed_btn') speed_offset = req.value;
-        else volume_offset = req.value;
-    }
     else console.log('[Player Assistant]: GENERIC received an unknown request.');
 })
 
-chrome.storage.local.get({
-    ...DEFAULT_OFFSETS
-}, (storage) => { // init offset
-    time_offset = storage.time_offset;
-    speed_offset = storage.speed_offset;
-    volume_offset = storage.volume_offset;
+// stored offsets, defaults for anything not stored; read on start and whenever storage changes
+const loadOffsets = () => {
+    chrome.storage.local.get({
+        ...DEFAULT_OFFSETS
+    }, (storage) => {
+        time_offset = storage.time_offset;
+        speed_offset = storage.speed_offset;
+        volume_offset = storage.volume_offset;
+    });
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area == 'local') loadOffsets();
 });
+loadOffsets();
 
 window.addEventListener('load', () => {
     window.addEventListener('click', checkClickedElement, true);
