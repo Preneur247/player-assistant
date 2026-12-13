@@ -46,3 +46,16 @@ The content script SHALL relay messages between the page script (`window.postMes
 #### Scenario: Status asked from the popup
 - **WHEN** the popup sends `ask` to a Netflix tab
 - **THEN** the content script forwards it to the page script and answers the popup's request with the status the page script posts back
+
+## ADDED Requirements
+
+### Requirement: Page message channel
+Messages between the page script and the content script SHALL carry a Player Assistant channel marker and SHALL be posted to the page's own origin. Each side SHALL ignore a message that comes from another window, such as an iframe, or that lacks the marker.
+
+#### Scenario: Message from an iframe
+- **WHEN** an iframe on a Netflix page posts a message shaped like Player Assistant's `offsets` to the top window
+- **THEN** the page script ignores it and keeps its offsets
+
+#### Scenario: Netflix's own messages
+- **WHEN** Netflix's scripts post messages on the same window without the marker
+- **THEN** neither the page script nor the content script reacts to them

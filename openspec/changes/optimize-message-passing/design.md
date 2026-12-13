@@ -50,6 +50,14 @@ The manifest entry for `netflix-page.js` gets `"run_at": "document_start"`; the 
 - Running earlier is safe for the page script: at load it only adds `message` and `keydown` listeners, and it looks up the player and the `<video>` when a key is pressed.
 - Alternative: keep the two-way handshake. Rejected: two meanings for one message name, and code in both scripts to cover a start order the manifest can fix.
 
+### 8. A marked, same-window channel between page and bridge
+Every message between `netflix-page.js` and `netflix-bridge.js` carries `channel: 'player-assistant'` next to `target`, and is posted with `window.location.origin` instead of `*`. A listener handles a message only if `event.source === window`, the channel matches and the target is its own; `event.data` is read with optional chaining, since Netflix also posts strings and `null`.
+- `target` stays: every listener on the window, including the sender, receives each message, so the direction still has to be named.
+- Alternative: `CustomEvent` on `document`. Not chosen: it has the same visibility to page scripts and needs serialized details.
+
+### 9. Drop the `bg` target
+`action` is the only runtime message left, and the background worker is its only listener since the popup no longer listens. `generic.js` and the bridge send `{ msg: 'action', value }`, and the background checks `msg`.
+
 ## Risks / Trade-offs
 
 - [A storage change in another key also triggers a reload] → Only offsets are stored; a reload is cheap.

@@ -22,7 +22,12 @@
 - [x] 4.1 In `manifest.json`, add `"run_at": "document_start"` to the main-world Netflix entry; verify the manifest parses and only that entry has `run_at`
 - [x] 4.2 In `netflix-page.js`, start with the default offsets, handle `offsets` instead of `init`, and stop posting the `init` request; in `netflix-bridge.js`, send `offsets` and drop the `init` request handler; verify in a two-world node mock, loading the page first, that the page has the defaults before the bridge starts, the stored values after, and new values after a storage change, and that `grep` finds no `init` message in `source/`
 
-## 5. Verification
+## 5. Message channel and targets
 
-- [x] 5.1 Run `openspec validate optimize-message-passing --strict` and `openspec validate --all --strict`; run `node --check` on every JS file under `source/`; verify all pass and `grep` finds no `change offset` or `'content'` target under `source/`
-- [ ] 5.2 Load `source/` unpacked; on a regular video site and on Netflix, change each offset in the popup and check the next shortcut uses it without reloading the tab, and open the popup to check the status bars, including on `netflix.com` without `www.`; on Netflix, check the icon turns on when an episode starts, off on the browse page, and stays off while a trailer plays there; with a non-default time offset saved, reload a Netflix watch page and check `d` uses it
+- [x] 5.1 In `netflix-page.js` and `netflix-bridge.js`, add the `channel` marker to every posted message, post to `window.location.origin`, and accept only same-window messages with the marker and their own target; verify in a two-world node mock that offsets and `ask` still work and that messages from another window or without the marker are ignored
+- [x] 5.2 In `generic.js`, `netflix-bridge.js` and `background.js`, send and handle `action` without the `bg` target; verify `node --check` passes, `grep` finds no `'bg'` or `"*"` target under `source/`, and the background still switches the icon in a node mock
+
+## 6. Verification
+
+- [x] 6.1 Run `openspec validate optimize-message-passing --strict` and `openspec validate --all --strict`; run `node --check` on every JS file under `source/`; verify all pass and `grep` finds no `change offset` or `'content'` target under `source/`
+- [ ] 6.2 Load `source/` unpacked; on a regular video site and on Netflix, change each offset in the popup and check the next shortcut uses it without reloading the tab, and open the popup to check the status bars, including on `netflix.com` without `www.`; on Netflix, check the icon turns on when an episode starts, off on the browse page, and stays off while a trailer plays there; with a non-default time offset saved, reload a Netflix watch page and check `d` uses it

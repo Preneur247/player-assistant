@@ -3,6 +3,9 @@
 // Loads no shared files: Chrome injects a file once per frame, so a file listed here too would be
 // skipped in the main-world entry.
 
+// messages with netflix-page.js carry this marker, so Netflix's own window messages are never mistaken for them
+const CHANNEL = 'player-assistant';
+
 // sendResponse callbacks of popup 'ask' requests waiting for netflix-page.js to post the status
 const pending_asks = [];
 
@@ -11,16 +14,17 @@ const pending_asks = [];
 const sendOffsetsToPage = () => {
     chrome.storage.local.get(null, (storage) => {
         window.postMessage({
+            channel: CHANNEL,
             target: 'netflix-page',
             msg: 'offsets',
             value: storage
-        }, "*");
+        }, window.location.origin);
     });
 }
 
-// handle msg('ask') from netflix-page
+// handle msg('ask') from netflix-page; only from this window, not from an iframe
 window.addEventListener("message", (event) => {
-    if (!event.data.target || event.data.target != 'netflix-bridge') return;
+    if (event.source !== window || event.data?.channel !== CHANNEL || event.data.target != 'netflix-bridge') return;
 
     if (event.data.msg == 'ask') { // status for the popup
         pending_asks.splice(0).forEach((sendResponse) => sendResponse(event.data.value));
@@ -32,7 +36,11 @@ window.addEventListener("message", (event) => {
 chrome.runtime.onMessage.addListener((req, sender, sendResponse) => {
     if (req.msg == 'ask') {
         pending_asks.push(sendResponse);
-        window.postMessage({target: 'netflix-page', msg: 'ask'}, "*");
+        window.postMessage({
+            channel: CHANNEL,
+            target: 'netflix-page',
+            msg: 'ask'
+        }, window.location.origin);
         return true; // keep the request open until the status arrives
     }
     else console.log('[Player Assistant]: NETFLIX-BRIDGE received an unknown request.');
@@ -57,7 +65,7 @@ const updateAction = () => {
     if (now === watching) return;
 
     watching = now;
-    chrome.runtime.sendMessage({ target: 'bg', msg: 'action', value: now ? 'on' : 'off' });
+    chrome.runtime.sendMessage({ msg: 'action', value: now ? 'on' : 'off' });
 }
 
 // in-app navigation always adds or removes the player, so DOM changes also cover URL changes

@@ -170,7 +170,7 @@ const disablePA = () => {
         pa.removeEventListener('pause', detectPlayPuaseChange, true);
         pa.removeEventListener('progress', unstuck, true);
 
-        chrome.runtime.sendMessage({ target: 'bg', msg: 'action', value: 'off' });
+        chrome.runtime.sendMessage({ msg: 'action', value: 'off' });
     }
 }
 
@@ -186,7 +186,7 @@ const enablePA = (video) => {
     pa.addEventListener('progress', unstuck, true);
 
     setTimeout(() => {
-        chrome.runtime.sendMessage({target: 'bg', msg: 'action', value: 'on'});
+        chrome.runtime.sendMessage({ msg: 'action', value: 'on' });
         console.log('[Player Assistant]: PA has been enabled/updated.');
     }, timeout);
 }

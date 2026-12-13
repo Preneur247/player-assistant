@@ -121,9 +121,12 @@ const applyOffsets = (stored) => {
 // the bridge sends the stored offsets
 applyOffsets({});
 
-// receive msg('offsets'/'ask') from netflix-bridge
+// messages with netflix-bridge.js carry this marker, so Netflix's own window messages are never mistaken for them
+const CHANNEL = 'player-assistant';
+
+// receive msg('offsets'/'ask') from netflix-bridge; only from this window, not from an iframe
 window.addEventListener("message", (event) => {
-    if (!event.data.target || event.data.target != 'netflix-page') return;
+    if (event.source !== window || event.data?.channel !== CHANNEL || event.data.target != 'netflix-page') return;
 
     if (event.data.msg == 'offsets') {
         applyOffsets(event.data.value);
@@ -134,6 +137,7 @@ window.addEventListener("message", (event) => {
         video = document.getElementsByTagName('video')[0];
 
         window.postMessage({
+            channel: CHANNEL,
             target: 'netflix-bridge',
             msg: 'ask',
             value: {
@@ -144,7 +148,7 @@ window.addEventListener("message", (event) => {
                 max_speed: PLAYBACK_LIMITS.speed.max,
                 max_volume: PLAYBACK_LIMITS.volume.max,
             }
-        }, "*");
+        }, window.location.origin);
     }
     else console.log('[Player Assistant]: NETFLIX-PAGE received an unknown request.');
 }, false);
