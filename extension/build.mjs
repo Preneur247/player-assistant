@@ -10,13 +10,14 @@ const SOURCE = `${import.meta.dirname}/src`;
 const OUT = `${import.meta.dirname}/dist`;
 
 // Scripts Chrome runs, each bundled with what it imports into one classic script: content scripts cannot load
-// modules. Paths are kept, so the manifest points at the same names in dist/.
+// modules. esbuild drops the types without checking them (npm run typecheck does). Paths are kept with a .js
+// extension, so the manifest points at the same names in dist/.
 const ENTRIES = [
-    'background/background.js',
-    'content/generic.js',
-    'content/netflix.js',
-    'content/netflix-player.js',
-    'popup/popup.js'
+    'background/background.ts',
+    'content/generic.ts',
+    'content/netflix.ts',
+    'content/netflix-player.ts',
+    'popup/popup.ts'
 ];
 
 // files copied to dist/ as they are
