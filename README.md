@@ -3,7 +3,7 @@ Player Assistant is a **Chrome extension** which acts as an auxiliary tool for *
 
 # Installation
 ### Install through Chrome Web Store
-[![install-on-chrome-web-store](./media/install-on-chrome-web-store.png)](https://chrome.google.com/webstore/detail/player-assistant/igdagoipdgdcidbkflnildofndcbnfff?hl=zh-TW&authuser=1)
+[![install-on-chrome-web-store](./.github/assets/install-on-chrome-web-store.png)](https://chrome.google.com/webstore/detail/player-assistant/igdagoipdgdcidbkflnildofndcbnfff?hl=zh-TW&authuser=1)
 
 # Usage
 ### Enable Player Assistant
@@ -41,17 +41,17 @@ When Player Assistant is enabled and the video is selected, you can use followin
 
 ### Popup window
 + When Player Assistant is enabled, you can hover over the progress bars **for the current time/speed/volume**.
-    <kbd>![bars](./media/github_bars.gif?raw=true)</kbd>
+    <kbd>![bars](./.github/assets/github_bars.gif)</kbd>
 + When Player Assistant is enabled, you can click the rightmost buttons, enter the value, and press <kbd>enter</kbd> to **edit time/speed/volume offset**. If the edit is valid, you will see the background color of the button change to yellow for a second, that means the offset has been changed successfully and it will immediately affect every website that Player Assistant is currently enabled.
-    <kbd>![buttons](./media/github_buttons.gif?raw=true)</kbd>
+    <kbd>![buttons](./.github/assets/github_buttons.gif)</kbd>
 
 ### Pin the extension
 Pin the extension on Chrome to check the current status by the icon.
 
 | Icon                                               | Description                                                             |
 |----------------------------------------------------|-------------------------------------------------------------------------|
-|![action_on](./media/github_on.png?raw=true)        |Indicates that Player Assistant has been enabled on the current page     |
-|![action_off](./media/github_off.png?raw=true)      |Indicates that Player Assistant has NOT been enabled on the current page |
+|![action_on](./.github/assets/github_on.png)        |Indicates that Player Assistant has been enabled on the current page     |
+|![action_off](./.github/assets/github_off.png)      |Indicates that Player Assistant has NOT been enabled on the current page |
 
 # License
 This project is under the [MIT License](./LICENSE).
