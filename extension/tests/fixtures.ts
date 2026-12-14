@@ -173,7 +173,8 @@ export const activate = async (page: Page, background: Worker, video = page.loca
     }).toPass();
 };
 
-// the extension popup, in a background tab next to `page` so that the popup's "active tab" is still `page`
+// the extension popup, in a background tab next to `page` so that the popup's "active tab" is still `page`, once
+// it has filled the offset fields from storage: an offset typed before that would be overwritten
 export const openPopup = async (context: BrowserContext, background: Worker, extensionId: string, page: Page) => {
     const popup_url = `chrome-extension://${extensionId}/popup/popup.html`;
     const opened = context.waitForEvent('page', (opened_page) => opened_page.url() == popup_url);
@@ -183,6 +184,7 @@ export const openPopup = async (context: BrowserContext, background: Worker, ext
     }, { url: page.url(), popup_url });
     const popup = await opened;
     await popup.waitForLoadState('domcontentloaded');
+    await expect(popup.locator('#time_offset')).not.toBeEmpty(); // the fields are filled together
     return popup;
 };
 
