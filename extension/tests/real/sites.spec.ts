@@ -20,14 +20,18 @@ interface RealSite {
 }
 
 // waits until `video` plays the film rather than an ad, which plays in the same <video>, skipping the ad once
-// YouTube offers to; the film runs over 10 minutes
+// YouTube offers to; the film runs over 10 minutes. YouTube may instead ask to confirm the visitor is not a bot,
+// as it does for cloud servers such as GitHub's, which skips the test.
 const waitForYouTubeFilm = async (page: Page, video: Locator) => {
+    const bot_check = page.getByText(/not a bot/i);
     const skip_button = page.locator('.ytp-skip-ad-button, .ytp-ad-skip-button-modern');
     await expect(async () => {
+        if (await bot_check.isVisible()) return;
         if (await skip_button.isVisible()) await skip_button.click();
         await expect(page.locator('#movie_player')).not.toHaveClass(/ad-showing/, { timeout: 1000 });
         expect(await video.evaluate((video: HTMLVideoElement) => video.duration)).toBeGreaterThan(600);
     }).toPass({ timeout: 60_000 });
+    test.skip(await bot_check.isVisible(), 'YouTube asked to confirm this is not a bot');
 };
 
 const SITES: RealSite[] = [
@@ -36,9 +40,7 @@ const SITES: RealSite[] = [
         url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', // Big Buck Bunny, from the Blender Foundation
         findVideo: async (page) => {
             const video = page.locator('#movie_player video');
-            const bot_check = page.getByText(/confirm you.re not a bot/i);
-            await expect(video.or(bot_check).first()).toBeAttached({ timeout: 30_000 });
-            test.skip(await bot_check.isVisible(), 'YouTube asked to confirm this is not a bot');
+            await expect(video).toBeAttached({ timeout: 30_000 });
             await waitForYouTubeFilm(page, video);
             return video;
         }
