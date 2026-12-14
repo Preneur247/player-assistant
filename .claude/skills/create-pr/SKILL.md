@@ -113,7 +113,20 @@ Replace Summary with:
 
 Keep each PR's bullets to the key points; skip technical detail.
 
-## 5. Get approval
+## 5. Run the tests
+
+Run the tests on the branch as it will be pushed, before showing the draft:
+
+```bash
+cd extension && npm test
+```
+
+- `npm test` type-checks, builds and runs both the stand-in and the real-site tests.
+- If anything fails, do not push or open the PR. Tell the user what failed and why: the step or test, the error, and whether the cause is the change itself, a real site that changed, or the network. Then stop and wait for the user.
+- Go on only when everything passes. Also report real-site tests that were skipped, as not checked, and tests that passed only on a retry, as flaky.
+- Never open a PR around a failure, even when the user asked to open it.
+
+## 6. Get approval
 
 - Show the title and the full description to the user. Put the description in a fenced `markdown` block so it can be copied.
 - Also list the commits the PR will contain.
@@ -121,7 +134,7 @@ Keep each PR's bullets to the key points; skip technical detail.
 - If the user edits the text or supplies their own title or description, use it **exactly as given**.
 - Don't re-add anything the user removed.
 
-## 6. Push, open
+## 7. Push, open
 
 Only after the user explicitly approves:
 
