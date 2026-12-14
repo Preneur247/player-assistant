@@ -25,86 +25,26 @@ const ACTIONS_BY_CODE = Object.freeze({
     KeyC: { name: 'toggleCaptions' },
     Home: { name: 'jumpToStart' },
     End: { name: 'jumpToEnd' },
-    Digit0: {
-        name: 'jumpToFraction',
-        fraction: 0
-    },
-    Digit1: {
-        name: 'jumpToFraction',
-        fraction: 0.1
-    },
-    Digit2: {
-        name: 'jumpToFraction',
-        fraction: 0.2
-    },
-    Digit3: {
-        name: 'jumpToFraction',
-        fraction: 0.3
-    },
-    Digit4: {
-        name: 'jumpToFraction',
-        fraction: 0.4
-    },
-    Digit5: {
-        name: 'jumpToFraction',
-        fraction: 0.5
-    },
-    Digit6: {
-        name: 'jumpToFraction',
-        fraction: 0.6
-    },
-    Digit7: {
-        name: 'jumpToFraction',
-        fraction: 0.7
-    },
-    Digit8: {
-        name: 'jumpToFraction',
-        fraction: 0.8
-    },
-    Digit9: {
-        name: 'jumpToFraction',
-        fraction: 0.9
-    },
-    Numpad0: {
-        name: 'jumpToFraction',
-        fraction: 0
-    },
-    Numpad1: {
-        name: 'jumpToFraction',
-        fraction: 0.1
-    },
-    Numpad2: {
-        name: 'jumpToFraction',
-        fraction: 0.2
-    },
-    Numpad3: {
-        name: 'jumpToFraction',
-        fraction: 0.3
-    },
-    Numpad4: {
-        name: 'jumpToFraction',
-        fraction: 0.4
-    },
-    Numpad5: {
-        name: 'jumpToFraction',
-        fraction: 0.5
-    },
-    Numpad6: {
-        name: 'jumpToFraction',
-        fraction: 0.6
-    },
-    Numpad7: {
-        name: 'jumpToFraction',
-        fraction: 0.7
-    },
-    Numpad8: {
-        name: 'jumpToFraction',
-        fraction: 0.8
-    },
-    Numpad9: {
-        name: 'jumpToFraction',
-        fraction: 0.9
-    }
+    Digit0: { name: 'jumpToFraction', fraction: 0 },
+    Digit1: { name: 'jumpToFraction', fraction: 0.1 },
+    Digit2: { name: 'jumpToFraction', fraction: 0.2 },
+    Digit3: { name: 'jumpToFraction', fraction: 0.3 },
+    Digit4: { name: 'jumpToFraction', fraction: 0.4 },
+    Digit5: { name: 'jumpToFraction', fraction: 0.5 },
+    Digit6: { name: 'jumpToFraction', fraction: 0.6 },
+    Digit7: { name: 'jumpToFraction', fraction: 0.7 },
+    Digit8: { name: 'jumpToFraction', fraction: 0.8 },
+    Digit9: { name: 'jumpToFraction', fraction: 0.9 },
+    Numpad0: { name: 'jumpToFraction', fraction: 0 },
+    Numpad1: { name: 'jumpToFraction', fraction: 0.1 },
+    Numpad2: { name: 'jumpToFraction', fraction: 0.2 },
+    Numpad3: { name: 'jumpToFraction', fraction: 0.3 },
+    Numpad4: { name: 'jumpToFraction', fraction: 0.4 },
+    Numpad5: { name: 'jumpToFraction', fraction: 0.5 },
+    Numpad6: { name: 'jumpToFraction', fraction: 0.6 },
+    Numpad7: { name: 'jumpToFraction', fraction: 0.7 },
+    Numpad8: { name: 'jumpToFraction', fraction: 0.8 },
+    Numpad9: { name: 'jumpToFraction', fraction: 0.9 }
 } as const);
 
 type KeyCode = keyof typeof ACTIONS_BY_CODE;
