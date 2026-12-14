@@ -16,7 +16,7 @@ Chrome extension (Manifest V3) that adds unified keyboard shortcuts to HTML5 vid
   - `playwright.config.ts` — the two projects below, mock and real; `tsconfig.json` type-checks the tests
   - `fixtures.ts` — shared: a browser with the extension, the stand-in sites, helpers
   - `mock/` — stand-in sites served from `mock/pages/`, offline and covering every behavior: one spec each for regular sites, Netflix (a stand-in watch page with a fake player API), the popup, the background worker and the messages between scripts
-  - `real/` — real sites over the network (`sites.spec.ts`: YouTube, MDN, w3schools): activation, the keys and the toggles on players we did not write; a site that cannot be reached or asks for a human check is skipped
+  - `real/` — real sites over the network (`sites.spec.ts`: YouTube, MDN, w3schools): activation, the keys and the toggles on players we did not write; a site that cannot be reached or asks for a human check is skipped, and YouTube, which treats cloud servers as bots, is skipped on CI (`CI` set) and runs locally
 - `.github/` — `assets/` (README images) and `workflows/test.yml`, which runs `npm test` on every pull request to main and keeps the failed tests' screenshots and traces as an artifact
 - `CHANGELOG.md`, `README.md` — user-facing docs; keep the shortcut table in README in sync with behavior
 
