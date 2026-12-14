@@ -21,6 +21,8 @@ declare global {
         siteKeys: { code: string; prevented: boolean }[];
         calls: [string, ...unknown[]][];
         netflixKeys: string[];
+        textTracks: { bcp47: string }[];
+        textTrack: { bcp47: string };
     }
 }
 
