@@ -117,6 +117,18 @@ test.describe('shortcuts', () => {
         expect((await getVideo(page)).time).toBe(0);
     });
 
+    test('the keypad\'s number keys jump too, and so do the top-row keys on a layout where they type symbols', async ({ page }) => {
+        await page.keyboard.press('Numpad7');
+        expect((await getVideo(page)).time).toBe(MEDIA_SECONDS * 0.7);
+
+        // on a French AZERTY keyboard, the 3 key types " without Shift
+        await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', {
+            code: 'Digit3',
+            key: '"'
+        })));
+        expect((await getVideo(page)).time).toBe(MEDIA_SECONDS * 0.3);
+    });
+
     test('M mutes and unmutes', async ({ page }) => {
         await page.keyboard.press('m');
         await expect.poll(async () => (await getVideo(page)).muted).toBe(true);

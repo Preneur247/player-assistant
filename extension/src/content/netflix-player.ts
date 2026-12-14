@@ -1,13 +1,12 @@
-// Main-world script on Netflix (see manifest), where Netflix's player API is reachable.
-//   1. Player     the commands netflix.ts sends, run on the player of the episode being watched
-//   2. Messages   commands from netflix.ts
-// netflix.ts handles the shortcuts; this script only does what needs the player API.
-import type { PlayerCommand } from '../shared/types.ts';
+// Main-world script on Netflix (see manifest), where Netflix's player API is reachable. netflix.ts handles the
+// shortcuts; this script only runs the commands that need the player API.
+//   1. Netflix's player   the parts of its undocumented API this script uses, and the player being watched
+//   2. Commands           what netflix.ts can ask for, run on that player
+//   3. Messages           commands from netflix.ts
 
 
-// ==== 1. Player ====
+// ==== 1. Netflix's player ====
 
-// the parts of Netflix's undocumented player API this script uses
 interface NetflixTextTrack {
     bcp47: string; // language tag
 }
@@ -20,43 +19,40 @@ interface NetflixPlayer {
     setTextTrack(track: NetflixTextTrack): void;
 }
 
-declare const netflix: {
-    appContext: {
-        state: {
-            playerApp: {
-                getAPI(): {
-                    videoPlayer: {
-                        getAllPlayerSessionIds(): string[];
-                        getVideoPlayerBySessionId(id: string): NetflixPlayer;
-                    };
-                };
-            };
-        };
-    };
+interface NetflixVideoPlayers {
+    getAllPlayerSessionIds(): string[];
+    getVideoPlayerBySessionId(id: string): NetflixPlayer;
+}
+
+declare const netflix: { appContext: { state: { playerApp: { getAPI(): { videoPlayer: NetflixVideoPlayers } } } } };
+
+// The player of the episode being watched, or null when nothing is being watched. Looked up on every command:
+// Netflix replaces the player when the episode changes.
+const getWatchedPlayer = () => {
+    const players = netflix.appContext.state.playerApp.getAPI().videoPlayer;
+    const session_id = players.getAllPlayerSessionIds().find((id) => id.split('-')[0] == 'watch');
+    return session_id === undefined ? null : players.getVideoPlayerBySessionId(session_id);
 };
+
+
+// ==== 2. Commands ====
 
 // subtitle languages the captions command switches between
 const CAPTION_LANGUAGES = ['zh-Hant', 'en'];
 
-// Netflix's player of the episode being watched, or null when nothing is being watched.
-// Looked up on every command: Netflix replaces the player when the episode changes.
-const getWatchedPlayer = () => {
-    const player_api = netflix.appContext.state.playerApp.getAPI().videoPlayer;
-    const session_id = player_api.getAllPlayerSessionIds().find((id) => id.split('-')[0] == 'watch');
-    return session_id === undefined ? null : player_api.getVideoPlayerBySessionId(session_id);
-};
-
-// time in ms, volume 0-1
-const COMMANDS: Readonly<Record<PlayerCommand, (player: NetflixPlayer, value: number) => void>> = Object.freeze({
-    seek: (player, ms) => player.seek(ms),
-    setVolume: (player, volume) => player.setVolume(volume),
-    toggleCaptions: (player) => {
+const COMMANDS = Object.freeze({
+    seek: (player: NetflixPlayer, ms: number) => player.seek(ms),
+    setVolume: (player: NetflixPlayer, volume: number) => player.setVolume(volume), // 0-1
+    toggleCaptions: (player: NetflixPlayer) => {
         const current_language = player.getTextTrack().bcp47;
         const next_track = Array.from(player.getTextTrackList())
             .find((track) => track.bcp47 != current_language && CAPTION_LANGUAGES.includes(track.bcp47));
         if (next_track) player.setTextTrack(next_track);
     }
 });
+
+// what netflix.ts sends over window messages
+export type PlayerCommand = keyof typeof COMMANDS;
 
 const runCommand = (command: PlayerCommand, value: number) => {
     try {
@@ -69,7 +65,7 @@ const runCommand = (command: PlayerCommand, value: number) => {
 };
 
 
-// ==== 2. Messages ====
+// ==== 3. Messages ====
 
 const CHANNEL = 'player-assistant'; // marks our messages on the window, which Netflix's own scripts use too
 

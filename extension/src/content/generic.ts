@@ -1,34 +1,20 @@
 // Content script for regular sites, in every frame.
-//   1. Player       a <video> in the shape shortcuts.js expects
-//   2. Activation   a click on a video hands it to Player Assistant
-//   3. Shortcuts    keys control the activated video
-//   4. Messages     with the background worker and the popup
-import { getAction, runPlayerAction, getStatus } from '../shared/shortcuts.ts';
-import { offsets } from '../shared/storage.ts'; // kept up to date with storage
-import type { ActionName, Player, RuntimeMessage } from '../shared/types.ts';
+//   1. Activation   a click on a video hands it to Player Assistant
+//   2. Shortcuts    the activated <video> as a Player, controlled by the keys
+//   3. Messages     with the background worker and the popup
+//   4. Init         runs last, once every section above is defined
+import { getAction, runPlayerAction } from '../shared/shortcuts.ts';
+import { getStatus } from '../shared/status.ts';
+import { offsets, keepOffsetsUpToDate } from '../shared/offsets.ts';
+import type { Player } from '../shared/shortcuts.ts';
+import type { ActiveMessage } from '../background/background.ts';
+import type { AskMessage } from '../popup/popup.ts';
 
-// ms to wait before acting on our own, so the site can handle a key or settle first (sections 2 and 3)
+// ms to wait before acting on our own, so the site can handle a key or settle first (sections 1 and 2)
 const SITE_HANDLE_DELAY = 300;
 
 
-// ==== 1. Player ====
-
-// time in seconds, volume in whole percent; changing the volume also unmutes the video
-const html5Player = (video: HTMLVideoElement): Player => ({
-    getTime: () => video.currentTime,
-    seek: (seconds) => { video.currentTime = seconds; },
-    getDuration: () => video.duration,
-    getSpeed: () => video.playbackRate,
-    setSpeed: (speed) => { video.playbackRate = speed; },
-    getVolume: () => Math.round(video.volume * 100),
-    setVolume: (percent) => {
-        if (video.muted) video.muted = false;
-        video.volume = percent / 100;
-    }
-});
-
-
-// ==== 2. Activation ====
+// ==== 1. Activation ====
 
 interface ActiveVideo {
     video: HTMLVideoElement;
@@ -70,10 +56,11 @@ const activateVideo = (video: HTMLVideoElement) => {
         reportActive(false);
     }
 
+    const listeners = new AbortController();
     active = {
         video,
-        player: html5Player(video),
-        listeners: new AbortController()
+        player: html5Player(video, listeners.signal),
+        listeners
     };
     const options = {
         capture: true,
@@ -96,13 +83,60 @@ window.addEventListener('load', () => {
 });
 
 
-// ==== 3. Shortcuts ====
-// onKeydown is registered for each activated video in section 2
+// ==== 2. Shortcuts ====
 
-// keys whose browser default, scrolling the page, must not run
-const PREVENT_SCROLLING = new Set(['togglePlay', 'jumpToStart', 'jumpToEnd']);
+// Time in seconds, volume in whole percent; changing the volume also unmutes the video. The toggles wait for the
+// site's own shortcut first; `signal` is the activated video's.
+const html5Player = (video: HTMLVideoElement, signal: AbortSignal): Player => ({
+    getTime: () => video.currentTime,
+    seek: (seconds) => { video.currentTime = seconds; },
+    getDuration: () => video.duration,
+    getSpeed: () => video.playbackRate,
+    setSpeed: (speed) => { video.playbackRate = speed; },
+    getVolume: () => Math.round(video.volume * 100),
+    setVolume: (percent) => {
+        if (video.muted) video.muted = false;
+        video.volume = percent / 100;
+    },
+    togglePlay: () => toggleUnlessSiteDoes(signal, video, ['play', 'pause'], () => {
+        if (video.paused) video.play();
+        else video.pause();
+    }),
+    toggleMute: () => toggleUnlessSiteDoes(signal, video, ['volumechange'], () => {
+        video.muted = !video.muted;
+    }),
+    toggleFullscreen: () => toggleUnlessSiteDoes(signal, document, FULLSCREEN_EVENTS, () => {
+        if (document.fullscreen) document.exitFullscreen();
+        else video.requestFullscreen();
+    }),
+    // regular sites have no next episode or captions to switch
+    nextEpisode: () => {},
+    toggleCaptions: () => {}
+});
 
-// keys the site must not handle as well; the toggles and number keys are left to it
+// registered only while a video is activated
+const onKeydown = (event: KeyboardEvent) => {
+    if (!active || clicked_outside_video || isEditing(event.target as HTMLElement)) return;
+
+    const action = getAction(event);
+    if (!action) return;
+
+    runPlayerAction(action, active.player, offsets);
+    if (PREVENT_SCROLLING.has(action.name)) event.preventDefault();
+    if (STOP_SITE_HANDLING.has(action.name)) event.stopImmediatePropagation();
+};
+
+const FULLSCREEN_EVENTS = [
+    'fullscreenchange',
+    'webkitfullscreenchange'
+];
+
+const PREVENT_SCROLLING = new Set([
+    'togglePlay',
+    'jumpToStart',
+    'jumpToEnd'
+]);
+
 const STOP_SITE_HANDLING = new Set([
     'seekForward',
     'seekBackward',
@@ -115,8 +149,6 @@ const STOP_SITE_HANDLING = new Set([
     'jumpToEnd'
 ]);
 
-// Runs `toggle` after SITE_HANDLE_DELAY unless one of `event_names` fires on `target` first, which means the site
-// handled the key itself. Dropped if another video is activated meanwhile, which aborts `signal`.
 const toggleUnlessSiteDoes = (signal: AbortSignal, target: EventTarget, event_names: string[], toggle: () => void) => {
     const timer = setTimeout(() => {
         if (!signal.aborted) toggle();
@@ -131,53 +163,27 @@ const toggleUnlessSiteDoes = (signal: AbortSignal, target: EventTarget, event_na
     }
 };
 
-const FULLSCREEN_EVENTS = ['fullscreenchange', 'webkitfullscreenchange'];
-
-// keys this script handles itself instead of through runPlayerAction; `signal` is the activated video's
-type Toggle = (video: HTMLVideoElement, signal: AbortSignal) => void;
-const TOGGLES: Readonly<Partial<Record<ActionName, Toggle>>> = Object.freeze({
-    toggleFullscreen: (video, signal) => toggleUnlessSiteDoes(signal, document, FULLSCREEN_EVENTS, () => {
-        if (document.fullscreen) document.exitFullscreen();
-        else video.requestFullscreen();
-    }),
-    toggleMute: (video, signal) => toggleUnlessSiteDoes(signal, video, ['volumechange'], () => {
-        video.muted = !video.muted;
-    }),
-    togglePlay: (video, signal) => toggleUnlessSiteDoes(signal, video, ['play', 'pause'], () => {
-        if (video.paused) video.play();
-        else video.pause();
-    })
-});
-
-const isEditing = (element: HTMLElement) => element.nodeName == 'INPUT' || element.contentEditable == 'true';
-
-// registered only while a video is activated
-const onKeydown = (event: KeyboardEvent) => {
-    if (!active || clicked_outside_video || isEditing(event.target as HTMLElement)) return;
-
-    const action = getAction(event);
-    if (!action) return;
-
-    const toggle = TOGGLES[action.name];
-    if (toggle) toggle(active.video, active.listeners.signal);
-    else if (!runPlayerAction(action, active.player, offsets)) return; // Netflix-only actions
-
-    if (PREVENT_SCROLLING.has(action.name)) event.preventDefault();
-    if (STOP_SITE_HANDLING.has(action.name)) event.stopImmediatePropagation();
+const isEditing = (element: HTMLElement) => {
+    return element.nodeName == 'INPUT' || element.contentEditable == 'true'
 };
 
 
-// ==== 4. Messages ====
+// ==== 3. Messages ====
 
 // background worker: Player Assistant turned on or off in this tab, which switches the toolbar icon
 const reportActive = (on: boolean) => {
-    chrome.runtime.sendMessage<RuntimeMessage>({
+    chrome.runtime.sendMessage<ActiveMessage>({
         msg: 'action',
         value: on ? 'on' : 'off'
     });
 };
 
 // popup: the popup asks every frame; a frame without an activated video stays silent
-chrome.runtime.onMessage.addListener((message: RuntimeMessage, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message: AskMessage, sender, sendResponse) => {
     if (message.msg == 'ask' && active) sendResponse(getStatus(active.player));
 });
+
+
+// ==== 4. Init ====
+
+keepOffsetsUpToDate();

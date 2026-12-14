@@ -1,34 +1,142 @@
-// Key-to-action mapping and the playback actions shared by the site scripts.
+// Shortcuts shared by the site scripts, in the order a key is handled:
+//   1. Keys     a key is read into an action
+//   2. Player   the action runs on the Player each site script provides
+import { PLAYBACK_LIMITS } from './limits.ts';
+import type { Limit } from './limits.ts';
+import type { Offsets } from './offsets.ts';
 
-import { PLAYBACK_LIMITS } from './constants.ts';
-import type { Action, ActionName, KeyActionName, Limit, Offsets, Player, Status } from './types.ts';
 
-// each site script handles the actions it supports and ignores the rest
-const ACTIONS_BY_CODE: Readonly<Record<string, KeyActionName>> = Object.freeze({
-    KeyD: 'seekForward',
-    KeyA: 'seekBackward',
-    KeyE: 'speedUp',
-    KeyQ: 'speedDown',
-    KeyR: 'speedReset',
-    KeyW: 'volumeUp',
-    KeyS: 'volumeDown',
-    KeyF: 'toggleFullscreen',
-    KeyM: 'toggleMute',
-    Space: 'togglePlay',
-    KeyN: 'nextEpisode',
-    KeyC: 'toggleCaptions',
-    Home: 'jumpToStart',
-    End: 'jumpToEnd'
-});
+// ==== 1. Keys ====
+
+// Each key's action, by the key's position (event.code), so it works with any keyboard layout or input method.
+// The number keys, on the top row and the keypad, jump to that many tenths of the video.
+const ACTIONS_BY_CODE = Object.freeze({
+    KeyD: { name: 'seekForward' },
+    KeyA: { name: 'seekBackward' },
+    KeyE: { name: 'speedUp' },
+    KeyQ: { name: 'speedDown' },
+    KeyR: { name: 'speedReset' },
+    KeyW: { name: 'volumeUp' },
+    KeyS: { name: 'volumeDown' },
+    KeyF: { name: 'toggleFullscreen' },
+    KeyM: { name: 'toggleMute' },
+    Space: { name: 'togglePlay' },
+    KeyN: { name: 'nextEpisode' },
+    KeyC: { name: 'toggleCaptions' },
+    Home: { name: 'jumpToStart' },
+    End: { name: 'jumpToEnd' },
+    Digit0: {
+        name: 'jumpToFraction',
+        fraction: 0
+    },
+    Digit1: {
+        name: 'jumpToFraction',
+        fraction: 0.1
+    },
+    Digit2: {
+        name: 'jumpToFraction',
+        fraction: 0.2
+    },
+    Digit3: {
+        name: 'jumpToFraction',
+        fraction: 0.3
+    },
+    Digit4: {
+        name: 'jumpToFraction',
+        fraction: 0.4
+    },
+    Digit5: {
+        name: 'jumpToFraction',
+        fraction: 0.5
+    },
+    Digit6: {
+        name: 'jumpToFraction',
+        fraction: 0.6
+    },
+    Digit7: {
+        name: 'jumpToFraction',
+        fraction: 0.7
+    },
+    Digit8: {
+        name: 'jumpToFraction',
+        fraction: 0.8
+    },
+    Digit9: {
+        name: 'jumpToFraction',
+        fraction: 0.9
+    },
+    Numpad0: {
+        name: 'jumpToFraction',
+        fraction: 0
+    },
+    Numpad1: {
+        name: 'jumpToFraction',
+        fraction: 0.1
+    },
+    Numpad2: {
+        name: 'jumpToFraction',
+        fraction: 0.2
+    },
+    Numpad3: {
+        name: 'jumpToFraction',
+        fraction: 0.3
+    },
+    Numpad4: {
+        name: 'jumpToFraction',
+        fraction: 0.4
+    },
+    Numpad5: {
+        name: 'jumpToFraction',
+        fraction: 0.5
+    },
+    Numpad6: {
+        name: 'jumpToFraction',
+        fraction: 0.6
+    },
+    Numpad7: {
+        name: 'jumpToFraction',
+        fraction: 0.7
+    },
+    Numpad8: {
+        name: 'jumpToFraction',
+        fraction: 0.8
+    },
+    Numpad9: {
+        name: 'jumpToFraction',
+        fraction: 0.9
+    }
+} as const);
+
+type KeyCode = keyof typeof ACTIONS_BY_CODE;
+
+// what a key does: every action in the table
+type Action = (typeof ACTIONS_BY_CODE)[KeyCode];
 
 // null when the key is not a shortcut
 export const getAction = (event: KeyboardEvent): Action | null => {
     if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return null;
-
-    if (Object.hasOwn(ACTIONS_BY_CODE, event.code)) return { name: ACTIONS_BY_CODE[event.code] };
-    if (/^[0-9]$/.test(event.key)) return { name: 'jumpToFraction', fraction: parseInt(event.key) / 10 };
-    return null;
+    return Object.hasOwn(ACTIONS_BY_CODE, event.code) ? ACTIONS_BY_CODE[event.code as KeyCode] : null;
 };
+
+
+// ==== 2. Player ====
+
+// A site's video, as each site script adapts it, with every operation a shortcut can trigger; time in seconds,
+// volume in whole percent. A site leaves an operation it does not have, or leaves to its own shortcut, empty.
+export interface Player {
+    getTime(): number;
+    seek(seconds: number): void;
+    getDuration(): number;
+    getSpeed(): number;
+    setSpeed(speed: number): void;
+    getVolume(): number;
+    setVolume(percent: number): void;
+    togglePlay(): void;
+    toggleMute(): void;
+    toggleFullscreen(): void;
+    nextEpisode(): void;
+    toggleCaptions(): void;
+}
 
 // out-of-range values, including NaN, fall back to the nearest bound (NaN to min)
 const clampPlayback = (value: number, limit: Limit) => {
@@ -46,8 +154,8 @@ const nextVolume = (current: number, delta: number) => clampPlayback(current + d
 
 type PlayerAction = (player: Player, offsets: Offsets, action: Action) => void;
 
-// actions every site does the same way, on the Player each site script builds
-const PLAYER_ACTIONS: Readonly<Partial<Record<ActionName, PlayerAction>>> = Object.freeze({
+// every action, as the Player operations it runs
+const PLAYER_ACTIONS: Readonly<Record<Action['name'], PlayerAction>> = Object.freeze({
     seekForward: (player, offsets) => player.seek(nextTime(player.getTime(), offsets.time_offset)),
     seekBackward: (player, offsets) => player.seek(nextTime(player.getTime(), -offsets.time_offset)),
     speedUp: (player, offsets) => player.setSpeed(nextSpeed(player.getSpeed(), offsets.speed_offset)),
@@ -59,24 +167,14 @@ const PLAYER_ACTIONS: Readonly<Partial<Record<ActionName, PlayerAction>>> = Obje
     jumpToEnd: (player) => player.seek(player.getDuration()),
     jumpToFraction: (player, offsets, action) => {
         if ('fraction' in action) player.seek(player.getDuration() * action.fraction);
-    }
+    },
+    togglePlay: (player) => player.togglePlay(),
+    toggleMute: (player) => player.toggleMute(),
+    toggleFullscreen: (player) => player.toggleFullscreen(),
+    nextEpisode: (player) => player.nextEpisode(),
+    toggleCaptions: (player) => player.toggleCaptions()
 });
 
-// runs `action` on `player`; returns false for an action the site has to handle itself, such as the toggles
 export const runPlayerAction = (action: Action, player: Player, offsets: Offsets) => {
-    const run = PLAYER_ACTIONS[action.name];
-    if (!run) return false;
-
-    run(player, offsets, action);
-    return true;
+    PLAYER_ACTIONS[action.name](player, offsets, action);
 };
-
-// the popup's status bars
-export const getStatus = (player: Player): Status => ({
-    cur_time: player.getTime(),
-    cur_speed: player.getSpeed(),
-    cur_volume: player.getVolume(),
-    duration: player.getDuration(),
-    max_speed: PLAYBACK_LIMITS.speed.max,
-    max_volume: PLAYBACK_LIMITS.volume.max
-});
