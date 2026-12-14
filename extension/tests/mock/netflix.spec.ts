@@ -119,6 +119,29 @@ test('shortcuts stop after leaving the watch page', async ({ page, background })
     expect(await getCalls(page)).toEqual([]);
 });
 
+test('shortcuts work once again after coming back to a watch page', async ({ page, background }) => {
+    await leaveWatchPage(page);
+    await expect.poll(() => getToolbarState(background, page)).toBe('off');
+
+    // comes back the way Netflix does: an in-app navigation that adds a player
+    await page.evaluate(() => new Promise((resolve) => {
+        history.pushState({}, '', '/watch/2');
+        const video = document.createElement('video');
+        video.src = '/media.wav';
+        video.addEventListener('loadedmetadata', () => {
+            video.currentTime = 20;
+            resolve(null);
+        }, { once: true });
+        document.body.append(video);
+    }));
+    await expect.poll(() => getToolbarState(background, page)).toBe('on');
+
+    await page.keyboard.press('d');
+    await expect.poll(() => getCalls(page)).toEqual([['seek', 25000]]);
+    await page.waitForTimeout(300);
+    expect(await getCalls(page)).toEqual([['seek', 25000]]); // and only once
+});
+
 test('shortcuts follow the new video when Netflix replaces it for the next episode', async ({ page }) => {
     await page.evaluate(() => new Promise((resolve) => {
         const video = document.createElement('video');

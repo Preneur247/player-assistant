@@ -4,6 +4,7 @@
 //   MDN         a plain <video> with the browser's controls, in an iframe from another site
 //   w3schools   a plain <video> with the browser's controls, on the page itself
 // A site that cannot be reached, or asks to confirm the visitor is human, skips its tests instead of failing.
+// YouTube is skipped on CI, whose cloud servers it treats as bots; it runs locally.
 // Default offsets: 5 seconds, 0.25x and 10%.
 import { test, expect, activate, getToolbarState, getVideoState, type Position } from '../fixtures.ts';
 import type { Locator, Page } from '@playwright/test';
@@ -17,13 +18,18 @@ interface RealSite {
     url: string;
     findVideo: (page: Page) => Promise<Locator>; // the video to test, once the page shows it
     clickAt?: Position; // where to click the video, away from anything the site draws over it; the centre if unset
+    skipOnCi?: boolean; // the site treats cloud servers such as GitHub's as bots
 }
 
+// YouTube may ask to confirm the visitor is human, as it does for cloud servers such as GitHub's: with a "not a
+// bot" prompt on the watch page, or with Google's "unusual traffic" page in its place. Either skips the test.
+const HUMAN_CHECK_SKIPPED = 'YouTube asked to confirm this is not a bot';
+const findHumanCheck = (page: Page) => page.getByText(/not a bot|unusual traffic/i).first();
+
 // waits until `video` plays the film rather than an ad, which plays in the same <video>, skipping the ad once
-// YouTube offers to; the film runs over 10 minutes. YouTube may instead ask to confirm the visitor is not a bot,
-// as it does for cloud servers such as GitHub's, which skips the test.
+// YouTube offers to; the film runs over 10 minutes
 const waitForYouTubeFilm = async (page: Page, video: Locator) => {
-    const bot_check = page.getByText(/not a bot/i);
+    const bot_check = findHumanCheck(page);
     const skip_button = page.locator('.ytp-skip-ad-button, .ytp-ad-skip-button-modern');
     await expect(async () => {
         if (await bot_check.isVisible()) return;
@@ -31,16 +37,19 @@ const waitForYouTubeFilm = async (page: Page, video: Locator) => {
         await expect(page.locator('#movie_player')).not.toHaveClass(/ad-showing/, { timeout: 1000 });
         expect(await video.evaluate((video: HTMLVideoElement) => video.duration)).toBeGreaterThan(600);
     }).toPass({ timeout: 60_000 });
-    test.skip(await bot_check.isVisible(), 'YouTube asked to confirm this is not a bot');
+    test.skip(await bot_check.isVisible(), HUMAN_CHECK_SKIPPED);
 };
 
 const SITES: RealSite[] = [
     {
         name: 'YouTube',
         url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', // Big Buck Bunny, from the Blender Foundation
+        skipOnCi: true,
         findVideo: async (page) => {
             const video = page.locator('#movie_player video');
-            await expect(video).toBeAttached({ timeout: 30_000 });
+            const human_check = findHumanCheck(page);
+            await expect(video.or(human_check).first()).toBeAttached({ timeout: 30_000 });
+            test.skip(await human_check.isVisible(), HUMAN_CHECK_SKIPPED);
             await waitForYouTubeFilm(page, video);
             return video;
         }
@@ -102,6 +111,8 @@ const pressAndWait = async (page: Page, key: string) => {
 
 for (const site of SITES) {
     test.describe(site.name, () => {
+        test.skip(Boolean(process.env.CI) && site.skipOnCi === true, `${site.name} treats CI's cloud servers as bots`);
+
         test('a click turns Player Assistant on and the keys change the video', async ({ page, background }) => {
             const video = await openSite(page, site);
             expect(await getToolbarState(background, page)).toBe('off');

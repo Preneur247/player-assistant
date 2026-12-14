@@ -1,12 +1,10 @@
-// Values shared by every Player Assistant script.
-import type { Offsets } from './types.ts';
+// The ranges the scripts keep values in: the video's playback, and the offsets typed in the popup.
 
-// storage keys and defaults; time in seconds, volume in whole percent
-export const DEFAULT_OFFSETS: Readonly<Offsets> = Object.freeze({
-    time_offset: 5,
-    speed_offset: 0.25,
-    volume_offset: 10
-});
+// a range of values
+export interface Limit {
+    readonly min: number;
+    readonly max: number;
+}
 
 // range of the video's time (seconds), playback rate and volume (percent), bounds included
 export const PLAYBACK_LIMITS = Object.freeze({
@@ -24,17 +22,17 @@ export const PLAYBACK_LIMITS = Object.freeze({
     })
 });
 
-// range of an offset typed in the popup, min excluded and max included; volume in whole percent
+// range of an offset typed in the popup, by storage key, min excluded and max included
 export const OFFSET_LIMITS = Object.freeze({
-    time: Object.freeze({
+    time_offset: Object.freeze({
         min: 0,
         max: 99999
     }),
-    speed: Object.freeze({
+    speed_offset: Object.freeze({
         min: 0,
         max: 16
     }),
-    volume: Object.freeze({
+    volume_offset: Object.freeze({
         min: 0,
         max: 100
     })

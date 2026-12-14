@@ -1,8 +1,9 @@
 // Popup.
 //   1. Status bars       the activated video's time, speed and volume, asked from the tab's content script
 //   2. Offset fields     typed offsets saved to storage; each field's id is its storage key
-import { DEFAULT_OFFSETS, OFFSET_LIMITS } from '../shared/constants.ts';
-import type { Limit, Offsets, RuntimeMessage, Status } from '../shared/types.ts';
+import { DEFAULT_OFFSETS, offsets, loadOffsets, saveOffset } from '../shared/offsets.ts';
+import type { Offsets } from '../shared/offsets.ts';
+import type { Status } from '../shared/status.ts';
 
 
 // ==== 1. Status bars ====
@@ -30,11 +31,16 @@ const showStatus = (status: Status) => {
     }
 };
 
+// asks the tab's content scripts for a Status; the frame with the activated video answers
+export interface AskMessage {
+    msg: 'ask';
+}
+
 // no answer means no activated video, and the bars stay empty
 const askStatus = () => {
     chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
         if (tab?.id === undefined) return;
-        chrome.tabs.sendMessage<RuntimeMessage, Status | undefined>(tab.id, { msg: 'ask' }, (status) => {
+        chrome.tabs.sendMessage<AskMessage, Status | undefined>(tab.id, { msg: 'ask' }, (status) => {
             if (!chrome.runtime.lastError && status) showStatus(status);
         });
     });
@@ -45,26 +51,6 @@ document.addEventListener('DOMContentLoaded', askStatus);
 
 // ==== 2. Offset fields ====
 
-const OFFSET_LIMIT_BY_KEY: Readonly<Record<keyof Offsets, Limit>> = Object.freeze({
-    time_offset: OFFSET_LIMITS.time,
-    speed_offset: OFFSET_LIMITS.speed,
-    volume_offset: OFFSET_LIMITS.volume
-});
-
-// min excluded, so a value at or below it, or NaN, has no nearest valid offset and gives null;
-// a value above max gives max
-const clampOffset = (value: number, limit: Limit) => {
-    if (!(value > limit.min)) return null;
-    return Math.min(value, limit.max);
-};
-
-// the offset to save, or null when the input cannot be used
-const toOffset = (key: keyof Offsets, value: number) => {
-    if (value.toString().length > 5) return null;
-    if (key == 'volume_offset') value = Math.round(value); // volume steps are whole percent
-    return clampOffset(value, OFFSET_LIMIT_BY_KEY[key]);
-};
-
 const flash = (field: HTMLElement) => {
     field.style.background = 'yellow';
     setTimeout(() => {
@@ -72,32 +58,22 @@ const flash = (field: HTMLElement) => {
     }, 500);
 };
 
-// Enter saves the typed offset, or puts the stored one back when the input cannot be used
+// Enter saves the typed offset, or puts the current one back when the input cannot be used
 const onOffsetKeyup = (event: KeyboardEvent) => {
     if (event.key != 'Enter') return;
 
     const field = event.target as HTMLElement;
     const key = field.id as keyof Offsets;
-    const value = toOffset(key, parseFloat(field.textContent));
-
-    if (value === null) {
-        chrome.storage.local.get<Offsets>({ ...DEFAULT_OFFSETS }, (stored) => {
-            field.textContent = String(stored[key]);
-        });
-    }
-    else {
-        field.textContent = String(value);
-        chrome.storage.local.set({ [key]: value }); // content scripts pick it up from storage.onChanged
-    }
+    field.textContent = String(saveOffset(key, parseFloat(field.textContent)) ?? offsets[key]);
     flash(field);
 };
 
-const initOffsetFields = () => {
-    const keys = Object.keys(OFFSET_LIMIT_BY_KEY) as (keyof Offsets)[];
-    chrome.storage.local.get<Offsets>({ ...DEFAULT_OFFSETS }, (stored) => {
-        for (const key of keys) document.getElementById(key)!.textContent = String(stored[key]);
-    });
+const initOffsetFields = async () => {
+    const keys = Object.keys(DEFAULT_OFFSETS) as (keyof Offsets)[];
     for (const key of keys) document.getElementById(key)!.addEventListener('keyup', onOffsetKeyup);
+
+    await loadOffsets();
+    for (const key of keys) document.getElementById(key)!.textContent = String(offsets[key]);
 };
 
 document.addEventListener('DOMContentLoaded', initOffsetFields);
