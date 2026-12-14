@@ -7,6 +7,12 @@ const VIDEO = 'video';
 
 const getCalls = (page: Page) => page.evaluate(() => window.calls);
 
+// replaces the stand-in's subtitle tracks, by language tag; the first one is shown
+const setTextTracks = (page: Page, tags: string[]) => page.evaluate((tags) => {
+    window.textTracks = tags.map((bcp47) => ({ bcp47 }));
+    window.textTrack = window.textTracks[0];
+}, tags);
+
 test.beforeEach(async ({ page, background }) => {
     await openNetflix(page, background);
 });
@@ -76,6 +82,41 @@ test('C switches the captions between Traditional Chinese and English', async ({
         ['setTextTrack', 'zh-Hant'],
         ['setTextTrack', 'en']
     ]);
+});
+
+test('C finds Traditional Chinese tagged with a region, and goes back to English', async ({ page }) => {
+    for (const tag of ['zh-TW', 'zh-HK', 'zh-Hant-TW', 'zh-Hant-HK']) {
+        await setTextTracks(page, ['en', tag]);
+        await page.evaluate(() => { window.calls = []; });
+        await page.keyboard.press('c');
+        await page.keyboard.press('c');
+        await expect.poll(() => getCalls(page), tag).toEqual([
+            ['setTextTrack', tag],
+            ['setTextTrack', 'en']
+        ]);
+    }
+});
+
+test('C skips Simplified Chinese and Cantonese', async ({ page }) => {
+    await setTextTracks(page, ['en', 'zh-CN', 'zh', 'zh-Hans', 'yue', 'zh-HK']);
+    await page.keyboard.press('c');
+    await expect.poll(() => getCalls(page)).toEqual([['setTextTrack', 'zh-HK']]);
+});
+
+test('C uses the first of several Traditional Chinese tracks, and never switches between them', async ({ page }) => {
+    await setTextTracks(page, ['en', 'zh-Hant-TW', 'zh-Hant-HK']);
+    await page.keyboard.press('c');
+    await page.keyboard.press('c');
+    await expect.poll(() => getCalls(page)).toEqual([
+        ['setTextTrack', 'zh-Hant-TW'],
+        ['setTextTrack', 'en']
+    ]);
+});
+
+test('C passes over a track whose tag cannot be read', async ({ page }) => {
+    await setTextTracks(page, ['en', 'zh_TW', 'zh-TW']);
+    await page.keyboard.press('c');
+    await expect.poll(() => getCalls(page)).toEqual([['setTextTrack', 'zh-TW']]);
 });
 
 test('N clicks the next-episode button, also the one shown at the end of an episode', async ({ page }) => {

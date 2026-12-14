@@ -15,8 +15,9 @@
         window.calls = [];
 
         // the parts of Netflix's in-page player API that netflix-player.js uses
-        const textTracks = [{ bcp47: 'en' }, { bcp47: 'ja' }, { bcp47: 'zh-Hant' }];
-        let textTrack = textTracks[0];
+        // subtitle tracks, which a test may replace; the first one is shown
+        window.textTracks = [{ bcp47: 'en' }, { bcp47: 'ja' }, { bcp47: 'zh-Hant' }];
+        window.textTrack = window.textTracks[0];
         const player = {
             seek: (ms) => {
                 calls.push(['seek', ms]);
@@ -26,11 +27,11 @@
                 calls.push(['setVolume', volume]);
                 document.querySelector('video').volume = volume;
             },
-            getTextTrack: () => textTrack,
-            getTextTrackList: () => textTracks,
+            getTextTrack: () => window.textTrack,
+            getTextTrackList: () => window.textTracks,
             setTextTrack: (track) => {
                 calls.push(['setTextTrack', track.bcp47]);
-                textTrack = track;
+                window.textTrack = track;
             }
         };
         window.netflix = {

@@ -37,16 +37,32 @@ const getWatchedPlayer = () => {
 
 // ==== 2. Commands ====
 
-// subtitle languages the captions command switches between
+// subtitle languages the captions command switches between; any region counts
 const CAPTION_LANGUAGES = ['zh-Hant', 'en'];
+
+// a tag's language and script, with what it leaves out filled in: zh-TW reads as zh-Hant, en-GB as en-Latn;
+// null when it cannot be read
+const toLanguageScript = (tag: string) => {
+    try {
+        const { language, script } = new Intl.Locale(tag).maximize();
+        return `${language}-${script}`;
+    }
+    catch {
+        return null; // not a language tag
+    }
+};
+
+const WANTED_LANGUAGES = CAPTION_LANGUAGES.map(toLanguageScript);
 
 const COMMANDS = Object.freeze({
     seek: (player: NetflixPlayer, ms: number) => player.seek(ms),
     setVolume: (player: NetflixPlayer, volume: number) => player.setVolume(volume), // 0-1
     toggleCaptions: (player: NetflixPlayer) => {
-        const current_language = player.getTextTrack().bcp47;
-        const next_track = Array.from(player.getTextTrackList())
-            .find((track) => track.bcp47 != current_language && CAPTION_LANGUAGES.includes(track.bcp47));
+        const current_language = toLanguageScript(player.getTextTrack().bcp47);
+        const next_track = Array.from(player.getTextTrackList()).find((track) => {
+            const language = toLanguageScript(track.bcp47);
+            return language !== null && language != current_language && WANTED_LANGUAGES.includes(language);
+        });
         if (next_track) player.setTextTrack(next_track);
     }
 });

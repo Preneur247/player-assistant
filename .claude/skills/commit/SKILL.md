@@ -32,21 +32,9 @@ Subject format: `<type>: <description>`
 
 Example: `fix: stop space from toggling playback twice on youtube`
 
-## 3. Run the tests
+## 3. Commit
 
-Run the tests before every commit, whatever the change:
-
-```bash
-cd extension && npm test
-```
-
-- `npm test` type-checks, builds and runs both the stand-in and the real-site tests.
-- If anything fails, do not commit. Tell the user what failed and why: the step or test, the error, and whether the cause is the change itself, a real site that changed, or the network. Then stop and wait for the user.
-- Commit only when everything passes. Also report real-site tests that were skipped, as not checked, and tests that passed only on a retry, as flaky.
-- Never commit around a failure, even when the user asked to commit.
-
-## 4. Commit
-
+- Don't run the tests for a commit: they run before a PR is opened, in the `create-pr` skill.
 - If the user already asked to commit, go ahead. Otherwise, show the message and the files first and wait for approval.
 - If the user supplies their own message, use it **exactly as given**.
 - Stage only the files that belong to this change. Never stage unrelated or secret files such as `.env` or credentials.
