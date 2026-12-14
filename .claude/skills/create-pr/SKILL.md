@@ -1,11 +1,11 @@
 ---
 name: create-pr
-description: Draft a pull request title and description in this repo's house style (English Conventional Commits title; English Background / Summary body), get the user's approval, then push and open the PR with gh. It never commits; uncommitted changes are left to the commit skill. Use when the user asks to open, create or draft a PR, or to write a PR title or description.
+description: Write a pull request title and description in this repo's house style (English Conventional Commits title; English Background / Summary body), run the tests, then push and open the PR with gh without asking first. It never commits; uncommitted changes are left to the commit skill. Use when the user asks to open, create or draft a PR, or to write a PR title or description.
 ---
 
 # Create PR
 
-Draft the PR, show it to the user, and only push and open it after the user approves.
+Write the PR, run the tests, then push and open it without asking the user first; show what was opened afterwards.
 This skill never commits. The PR covers the commits already on the branch; uncommitted changes are committed with the `commit` skill, and only when the user says so.
 The repo uses **Squash and merge**, so the PR title becomes the commit on `main`. The title must follow Conventional Commits.
 
@@ -115,7 +115,7 @@ Keep each PR's bullets to the key points; skip technical detail.
 
 ## 5. Run the tests
 
-Run the tests on the branch as it will be pushed, before showing the draft:
+Run the tests on the branch as it will be pushed:
 
 ```bash
 cd extension && npm test
@@ -126,17 +126,9 @@ cd extension && npm test
 - Go on only when everything passes. Also report real-site tests that were skipped, as not checked, and tests that passed only on a retry, as flaky.
 - Never open a PR around a failure, even when the user asked to open it.
 
-## 6. Get approval
+## 6. Push, open
 
-- Show the title and the full description to the user. Put the description in a fenced `markdown` block so it can be copied.
-- Also list the commits the PR will contain.
-- Ask for approval and stop. Do not push or open the PR yet.
-- If the user edits the text or supplies their own title or description, use it **exactly as given**.
-- Don't re-add anything the user removed.
-
-## 7. Push, open
-
-Only after the user explicitly approves:
+Go ahead once the tests pass; don't ask for approval. If the user supplied their own title or description, use it **exactly as given**.
 
 1. Push with `git push -u origin <branch>`.
 2. Create the PR. Pass the body through a file so the formatting survives:
@@ -145,7 +137,8 @@ Only after the user explicitly approves:
 gh pr create --base <base> --title "<title>" --body-file <tmp-file>
 ```
 
-3. Report the PR URL and any CI status.
+3. Report the PR URL, the title, the full description in a fenced `markdown` block, and the commits it contains. Pull requests get no CI run, except that merging a `release/*` one runs the Release workflow.
+   - If the user then edits the title or description, update the PR with `gh pr edit` using their text **exactly as given**, and don't re-add anything they removed.
 4. Don't enable auto-merge or request reviewers unless the user asks.
 
 If a hook or check fails, fix the cause and ask the user before committing the fix with the `commit` skill. Never use `--no-verify`, and never amend or force-push a commit that was already pushed.

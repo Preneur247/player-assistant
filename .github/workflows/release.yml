@@ -1,0 +1,72 @@
+# Publishes a release when a release/* pull request is merged into main: runs npm test (type check, build, stand-in
+# and real-site tests) and stops if anything fails; then zips dist/, tags v<version> from the manifest and attaches
+# the zip to a GitHub release whose notes are the changelog entry.
+name: Release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.event.pull_request.merged && startsWith(github.event.pull_request.head.ref, 'release/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # the commit the merge left on main
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+
+      - run: npm ci
+        working-directory: extension
+
+      - run: npx playwright install --with-deps chromium
+        working-directory: extension
+
+      # also builds dist/, which is what gets zipped
+      - run: npm test
+        working-directory: extension
+
+      # screenshots and traces of the failed tests
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: extension/tests/test-results/
+          retention-days: 7
+
+      - name: Read the version and its changelog entry
+        id: version
+        run: |
+          version=$(node -p "require('./extension/src/manifest.json').version")
+          awk -v heading="## v$version" '$0 == heading { found = 1; next } /^## / { found = 0 } found' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "::error::CHANGELOG.md has no entry for v$version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # the manifest at the root of the zip, as the Chrome Web Store expects
+      - name: Zip the extension
+        run: cd extension/dist && zip -r "../../player-assistant-v${{ steps.version.outputs.version }}.zip" .
+
+      - name: Tag and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" "player-assistant-v$VERSION.zip" \
+            --target "${{ github.event.pull_request.merge_commit_sha }}" \
+            --title "v$VERSION" \
+            --notes-file notes.md
