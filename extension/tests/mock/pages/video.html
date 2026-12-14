@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Video test page</title>
+    <style>
+        body { height: 3000px; } /* tall enough to scroll */
+        video { display: block; width: 320px; height: 180px; margin: 8px; background: black; }
+        #outside { height: 60px; }
+    </style>
+</head>
+<body>
+    <input id="text">
+    <div id="editor" contenteditable="true">editable</div>
+    <video id="first" src="/media.wav"></video>
+    <video id="second" src="/media.wav"></video>
+    <div id="outside">outside the videos</div>
+    <script>
+        // keys as the site's own handlers see them
+        window.siteKeys = [];
+        document.addEventListener('keydown', (event) => {
+            siteKeys.push({ code: event.code, prevented: event.defaultPrevented });
+        });
+    </script>
+</body>
+</html>

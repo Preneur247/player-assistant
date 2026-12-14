@@ -37,18 +37,23 @@ propose → validate → apply → verify → archive
 | propose | `/opsx:propose` | Creates the change under `openspec/changes/<name>/` with its proposal, delta specs and `tasks.md`. |
 | validate | `openspec validate <name> --strict` | Checks the documents only, not the code. Run it right after propose and fix any error before writing code. |
 | apply | `/opsx:apply` | Implements `tasks.md`. |
-| verify | `openspec validate <name> --strict`, then the checks below | There is no automated gate in this repo. |
+| verify | `openspec validate <name> --strict`, then the checks below | `npm test` is the automated gate; the rest is manual. |
 | archive | `/opsx:archive` | Only after verify passes. Merges the delta specs into `openspec/specs/`. |
 
-`/opsx:verify` is not installed, and the repo has no automated tests. At the verify step:
+`/opsx:verify` is not installed. At the verify step:
 
 1. Check the code against each requirement and scenario in the change's specs
-   yourself.
-2. Run `npm run build` in `extension/`, load `extension/dist/` as an unpacked
-   extension at `chrome://extensions` (reload it after each build) and try the
-   affected shortcuts on a regular video site. If Netflix code changed, also
-   try it on a `netflix.com/watch/...` page.
-3. Tell the user what you checked and what you did not. If you could not run
+   yourself, and add or update the Playwright tests in `extension/tests/` that
+   cover them: `mock/` for the behavior, `real/` when it depends on how real
+   sites behave.
+2. Run `npm test` in `extension/`, which runs both the stand-in and the real
+   sites; every test must pass. Report skipped real-site tests as not checked.
+   If a real site fails, find out whether the site changed before changing the
+   extension.
+3. If Netflix code changed, load `extension/dist/` as an unpacked extension at
+   `chrome://extensions` and try it on a `netflix.com/watch/...` page: the
+   tests only use a stand-in for Netflix.
+4. Tell the user what you checked and what you did not. If you could not run
    the browser check, say so; never report it as passed.
 
 ### Code style

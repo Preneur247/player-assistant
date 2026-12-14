@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  Chrome extension (Manifest V3) in TypeScript under extension/src/, bundled by esbuild into extension/dist/, which is loaded unpacked; no automated tests.
+  Chrome extension (Manifest V3) in TypeScript under extension/src/, bundled by esbuild into extension/dist/, which is loaded unpacked; Playwright end-to-end tests in extension/tests/: mock/ on stand-in sites, real/ on real sites (not the real Netflix).
   The Netflix integration depends on Netflix's undocumented in-page player API (netflix.appContext); changes there must be checked manually on netflix.com.
   Shortcut keys must keep working alongside each site's own player shortcuts.
 

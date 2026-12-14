@@ -1,6 +1,6 @@
 ---
 name: commit
-description: Write and make a git commit in this repo's house style (Conventional Commits, English, no scope). Use whenever the user asks to commit changes or write a commit message, outside of opening a PR (create-pr covers that).
+description: Write and make a git commit in this repo's house style (Conventional Commits, English, no scope). Use whenever the user asks to commit changes or write a commit message, also before opening a PR: create-pr never commits.
 ---
 
 # Commit
@@ -32,7 +32,20 @@ Subject format: `<type>: <description>`
 
 Example: `fix: stop space from toggling playback twice on youtube`
 
-## 3. Commit
+## 3. Run the tests
+
+Run the tests before every commit, whatever the change:
+
+```bash
+cd extension && npm test
+```
+
+- `npm test` type-checks, builds and runs both the stand-in and the real-site tests.
+- If anything fails, do not commit. Tell the user what failed and why: the step or test, the error, and whether the cause is the change itself, a real site that changed, or the network. Then stop and wait for the user.
+- Commit only when everything passes. Also report real-site tests that were skipped, as not checked, and tests that passed only on a retry, as flaky.
+- Never commit around a failure, even when the user asked to commit.
+
+## 4. Commit
 
 - If the user already asked to commit, go ahead. Otherwise, show the message and the files first and wait for approval.
 - If the user supplies their own message, use it **exactly as given**.

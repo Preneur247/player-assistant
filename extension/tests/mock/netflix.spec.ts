@@ -1,0 +1,134 @@
+// Netflix (netflix.ts and netflix-player.ts) on a stand-in watch page whose fake player API records each call:
+// turning on and off with the watch page, and every shortcut. Default offsets: 5 seconds, 0.25x and 10%.
+import type { Page } from '@playwright/test';
+import { test, expect, getToolbarState, getVideo, leaveWatchPage, openNetflix, setVideo, MEDIA_SECONDS } from '../fixtures.ts';
+
+const VIDEO = 'video';
+
+const getCalls = (page: Page) => page.evaluate(() => window.calls);
+
+test.beforeEach(async ({ page, background }) => {
+    await openNetflix(page, background);
+});
+
+test('turns on on a watch page and off after leaving it', async ({ page, background }) => {
+    expect(await getToolbarState(background, page)).toBe('on');
+    await leaveWatchPage(page);
+    await expect.poll(() => getToolbarState(background, page)).toBe('off');
+});
+
+test('D and A seek through Netflix\'s player, never before the start', async ({ page }) => {
+    await page.keyboard.press('d');
+    await page.keyboard.press('a');
+    await setVideo(page, { currentTime: 2 }, VIDEO);
+    await page.keyboard.press('a');
+    await expect.poll(() => getCalls(page)).toEqual([
+        ['seek', 5000],
+        ['seek', 0],
+        ['seek', 0]
+    ]);
+});
+
+test('W and S set the volume through Netflix\'s player', async ({ page }) => {
+    await page.keyboard.press('s');
+    await expect.poll(() => getCalls(page)).toEqual([['setVolume', 0.9]]);
+    await page.keyboard.press('w');
+    await expect.poll(() => getCalls(page)).toEqual([
+        ['setVolume', 0.9],
+        ['setVolume', 1]
+    ]);
+});
+
+test('S is left to Netflix while the skip-intro button shows', async ({ page }) => {
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<button class="skip-credits">Skip Intro</button>'));
+    await page.keyboard.press('s');
+    await page.keyboard.press('w');
+    await expect.poll(() => getCalls(page)).toEqual([['setVolume', 1]]);
+});
+
+test('E, Q and R change the video\'s speed', async ({ page }) => {
+    await page.keyboard.press('e');
+    expect((await getVideo(page, VIDEO)).speed).toBe(1.25);
+    await page.keyboard.press('q');
+    await page.keyboard.press('q');
+    expect((await getVideo(page, VIDEO)).speed).toBe(0.75);
+    await page.keyboard.press('r');
+    expect((await getVideo(page, VIDEO)).speed).toBe(1);
+    expect(await getCalls(page)).toEqual([]);
+});
+
+test('number keys, Home and End seek through Netflix\'s player', async ({ page }) => {
+    await page.keyboard.press('5');
+    await page.keyboard.press('Home');
+    await page.keyboard.press('End');
+    await expect.poll(() => getCalls(page)).toEqual([
+        ['seek', MEDIA_SECONDS * 0.5 * 1000],
+        ['seek', 0],
+        ['seek', MEDIA_SECONDS * 1000]
+    ]);
+});
+
+test('C switches the captions between Traditional Chinese and English', async ({ page }) => {
+    await page.keyboard.press('c');
+    await expect.poll(() => getCalls(page)).toEqual([['setTextTrack', 'zh-Hant']]);
+    await page.keyboard.press('c');
+    await expect.poll(() => getCalls(page)).toEqual([
+        ['setTextTrack', 'zh-Hant'],
+        ['setTextTrack', 'en']
+    ]);
+});
+
+test('N clicks the next-episode button, also the one shown at the end of an episode', async ({ page }) => {
+    await page.keyboard.press('n');
+    expect(await getCalls(page)).toEqual([['nextEpisode']]);
+
+    await page.evaluate(() => {
+        document.querySelector('[data-uia="control-next"]')!.remove();
+        document.body.insertAdjacentHTML('beforeend',
+            '<button data-uia="next-episode-seamless-button" onclick="calls.push([\'seamlessNextEpisode\'])">Next</button>');
+    });
+    await page.keyboard.press('n');
+    expect(await getCalls(page)).toEqual([['nextEpisode'], ['seamlessNextEpisode']]);
+});
+
+test('F, M and Space are left to Netflix', async ({ page }) => {
+    const before = await getVideo(page, VIDEO);
+    for (const key of ['f', 'm', 'Space']) await page.keyboard.press(key);
+    await page.waitForTimeout(600);
+    expect(await getVideo(page, VIDEO)).toEqual(before);
+    expect(await getCalls(page)).toEqual([]);
+    expect(await page.evaluate(() => document.fullscreenElement)).toBe(null);
+});
+
+test('Netflix\'s own handlers still see every key', async ({ page }) => {
+    for (const key of ['d', 'w', 'e', '5', 'c']) await page.keyboard.press(key);
+    expect(await page.evaluate(() => window.netflixKeys)).toEqual(['KeyD', 'KeyW', 'KeyE', 'Digit5', 'KeyC']);
+});
+
+test('keys with a modifier are ignored', async ({ page }) => {
+    for (const key of ['Control+d', 'Alt+d', 'Shift+D', 'Meta+d']) await page.keyboard.press(key);
+    await page.waitForTimeout(300);
+    expect(await getCalls(page)).toEqual([]);
+});
+
+test('shortcuts stop after leaving the watch page', async ({ page, background }) => {
+    await leaveWatchPage(page);
+    await expect.poll(() => getToolbarState(background, page)).toBe('off');
+    await page.keyboard.press('d');
+    await page.waitForTimeout(300);
+    expect(await getCalls(page)).toEqual([]);
+});
+
+test('shortcuts follow the new video when Netflix replaces it for the next episode', async ({ page }) => {
+    await page.evaluate(() => new Promise((resolve) => {
+        const video = document.createElement('video');
+        video.src = '/media.wav';
+        video.addEventListener('loadedmetadata', () => {
+            video.currentTime = 20;
+            resolve(null);
+        }, { once: true });
+        document.querySelector('video')!.replaceWith(video);
+    }));
+    await page.keyboard.press('d');
+    await expect.poll(() => getCalls(page)).toEqual([['seek', 25000]]);
+});

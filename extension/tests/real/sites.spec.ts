@@ -1,0 +1,171 @@
+// Real sites (generic.ts): the same checks on players the tests did not write. Each site covers a case the
+// stand-in pages can only imitate:
+//   YouTube     its own player, which handles Space, M and F itself
+//   MDN         a plain <video> with the browser's controls, in an iframe from another site
+//   w3schools   a plain <video> with the browser's controls, on the page itself
+// A site that cannot be reached, or asks to confirm the visitor is human, skips its tests instead of failing.
+// Default offsets: 5 seconds, 0.25x and 10%.
+import { test, expect, activate, getToolbarState, getVideoState, type Position } from '../fixtures.ts';
+import type { Locator, Page } from '@playwright/test';
+
+// the toggles run this long after the key unless the site handled it (SITE_HANDLE_DELAY), plus a margin for
+// a real site
+const TOGGLE_WAIT = 1000;
+
+interface RealSite {
+    name: string;
+    url: string;
+    findVideo: (page: Page) => Promise<Locator>; // the video to test, once the page shows it
+    clickAt?: Position; // where to click the video, away from anything the site draws over it; the centre if unset
+}
+
+// waits until `video` plays the film rather than an ad, which plays in the same <video>, skipping the ad once
+// YouTube offers to; the film runs over 10 minutes. YouTube may instead ask to confirm the visitor is not a bot,
+// as it does for cloud servers such as GitHub's, which skips the test.
+const waitForYouTubeFilm = async (page: Page, video: Locator) => {
+    const bot_check = page.getByText(/not a bot/i);
+    const skip_button = page.locator('.ytp-skip-ad-button, .ytp-ad-skip-button-modern');
+    await expect(async () => {
+        if (await bot_check.isVisible()) return;
+        if (await skip_button.isVisible()) await skip_button.click();
+        await expect(page.locator('#movie_player')).not.toHaveClass(/ad-showing/, { timeout: 1000 });
+        expect(await video.evaluate((video: HTMLVideoElement) => video.duration)).toBeGreaterThan(600);
+    }).toPass({ timeout: 60_000 });
+    test.skip(await bot_check.isVisible(), 'YouTube asked to confirm this is not a bot');
+};
+
+const SITES: RealSite[] = [
+    {
+        name: 'YouTube',
+        url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', // Big Buck Bunny, from the Blender Foundation
+        findVideo: async (page) => {
+            const video = page.locator('#movie_player video');
+            await expect(video).toBeAttached({ timeout: 30_000 });
+            await waitForYouTubeFilm(page, video);
+            return video;
+        }
+    },
+    {
+        name: 'MDN',
+        url: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/video',
+        findVideo: async (page) => {
+            // the first example's output, a frame MDN adds once the page has loaded
+            const findFrame = () => page.frames().find((frame) => frame.url().includes('.mdnplay.dev/run'));
+            await expect.poll(() => findFrame() !== undefined, { timeout: 30_000 }).toBe(true);
+            const video = findFrame()!.locator('video');
+            await video.scrollIntoViewIfNeeded();
+            return video;
+        },
+        clickAt: {
+            x: 20,
+            y: 20
+        }
+    },
+    {
+        name: 'w3schools',
+        url: 'https://www.w3schools.com/html/html5_video.asp',
+        findVideo: async (page) => {
+            const video = page.locator('#video1');
+            await video.scrollIntoViewIfNeeded();
+            return video;
+        },
+        clickAt: {
+            x: 20,
+            y: 20
+        }
+    }
+];
+
+// the site's video, once it knows its duration
+const openSite = async (page: Page, site: RealSite) => {
+    const response = await page.goto(site.url, { waitUntil: 'domcontentloaded' }).catch((error: Error) => error);
+    test.skip(response instanceof Error, `${site.name} could not be reached`);
+
+    const video = await site.findVideo(page);
+    await expect.poll(() => video.evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThanOrEqual(1);
+    return video;
+};
+
+// paused at the start, at normal speed and full volume, so every site starts the same
+const resetVideo = (video: Locator) => video.evaluate((video: HTMLVideoElement) => {
+    video.pause();
+    video.currentTime = 0;
+    video.playbackRate = 1;
+    video.volume = 1;
+    video.muted = false;
+});
+
+const pressAndWait = async (page: Page, key: string) => {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(TOGGLE_WAIT);
+};
+
+for (const site of SITES) {
+    test.describe(site.name, () => {
+        test('a click turns Player Assistant on and the keys change the video', async ({ page, background }) => {
+            const video = await openSite(page, site);
+            expect(await getToolbarState(background, page)).toBe('off');
+            await activate(page, background, video, site.clickAt);
+            await resetVideo(video);
+            const getState = () => getVideoState(video);
+
+            await test.step('D and A seek 5 seconds', async () => {
+                await page.keyboard.press('d');
+                await expect.poll(async () => (await getState()).time).toBeCloseTo(5, 1);
+                await page.keyboard.press('a');
+                await expect.poll(async () => (await getState()).time).toBeCloseTo(0, 1);
+            });
+
+            await test.step('E and R change the speed', async () => {
+                await page.keyboard.press('e');
+                await expect.poll(async () => (await getState()).speed).toBe(1.25);
+                await page.keyboard.press('r');
+                await expect.poll(async () => (await getState()).speed).toBe(1);
+            });
+
+            await test.step('S and W change the volume', async () => {
+                await page.keyboard.press('s');
+                await expect.poll(async () => (await getState()).volume).toBe(90);
+                await page.keyboard.press('w');
+                await expect.poll(async () => (await getState()).volume).toBe(100);
+            });
+
+            await test.step('5 jumps to the middle', async () => {
+                const duration = await video.evaluate((video: HTMLVideoElement) => video.duration);
+                await page.keyboard.press('5');
+                await expect.poll(async () => (await getState()).time).toBeCloseTo(duration / 2, 0);
+            });
+        });
+
+        test('Space, M and F toggle once', async ({ page, background }) => {
+            const video = await openSite(page, site);
+            await activate(page, background, video, site.clickAt);
+            await resetVideo(video);
+            const getState = () => getVideoState(video);
+            const isFullscreen = () => page.evaluate(() => document.fullscreenElement !== null);
+
+            await test.step('Space plays and pauses', async () => {
+                await pressAndWait(page, 'Space');
+                expect((await getState()).paused).toBe(false);
+                await pressAndWait(page, 'Space');
+                expect((await getState()).paused).toBe(true);
+            });
+
+            await test.step('M mutes and unmutes', async () => {
+                await pressAndWait(page, 'm');
+                expect((await getState()).muted).toBe(true);
+                await pressAndWait(page, 'm');
+                expect((await getState()).muted).toBe(false);
+            });
+
+            await test.step('F enters and leaves fullscreen', async (step) => {
+                const allowed = await video.evaluate(() => document.fullscreenEnabled);
+                step.skip(!allowed, `${site.name} does not allow fullscreen for this video`);
+                await pressAndWait(page, 'f');
+                expect(await isFullscreen()).toBe(true);
+                await pressAndWait(page, 'f');
+                expect(await isFullscreen()).toBe(false);
+            });
+        });
+    });
+}
