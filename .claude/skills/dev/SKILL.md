@@ -95,4 +95,4 @@ The repo's `.claude/CLAUDE.md` adds to these rules.
 
 ## Step 3 — Commits and PRs
 
-Use the `commit` and `create-pr` skills.
+Use the `commit` and `create-pr` skills, and the `release` skill to publish a version.
