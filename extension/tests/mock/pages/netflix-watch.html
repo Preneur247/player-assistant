@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Netflix watch page stand-in</title>
+    <style>
+        video { display: block; width: 320px; height: 180px; background: black; }
+    </style>
+</head>
+<body>
+    <video src="/media.wav"></video>
+    <button data-uia="control-next" onclick="calls.push(['nextEpisode'])">Next episode</button>
+    <script>
+        // what Player Assistant asked of the page: player API calls and clicked buttons
+        window.calls = [];
+
+        // the parts of Netflix's in-page player API that netflix-player.js uses
+        const textTracks = [{ bcp47: 'en' }, { bcp47: 'ja' }, { bcp47: 'zh-Hant' }];
+        let textTrack = textTracks[0];
+        const player = {
+            seek: (ms) => {
+                calls.push(['seek', ms]);
+                document.querySelector('video').currentTime = ms / 1000;
+            },
+            setVolume: (volume) => {
+                calls.push(['setVolume', volume]);
+                document.querySelector('video').volume = volume;
+            },
+            getTextTrack: () => textTrack,
+            getTextTrackList: () => textTracks,
+            setTextTrack: (track) => {
+                calls.push(['setTextTrack', track.bcp47]);
+                textTrack = track;
+            }
+        };
+        window.netflix = {
+            appContext: {
+                state: {
+                    playerApp: {
+                        getAPI: () => ({
+                            videoPlayer: {
+                                getAllPlayerSessionIds: () => ['preview-1', 'watch-80000001'],
+                                getVideoPlayerBySessionId: (id) => (id == 'watch-80000001' ? player : null)
+                            }
+                        })
+                    }
+                }
+            }
+        };
+
+        // keys as Netflix's own handlers see them
+        window.netflixKeys = [];
+        document.addEventListener('keydown', (event) => netflixKeys.push(event.code));
+    </script>
+</body>
+</html>

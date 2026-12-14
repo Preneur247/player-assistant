@@ -1,11 +1,12 @@
 ---
 name: create-pr
-description: Draft a pull request title and description in this repo's house style (English Conventional Commits title; English Background / Summary body), get the user's approval, then commit, push and open the PR with gh. Use when the user asks to open, create or draft a PR, or to write a PR title or description.
+description: Draft a pull request title and description in this repo's house style (English Conventional Commits title; English Background / Summary body), get the user's approval, then push and open the PR with gh. It never commits; uncommitted changes are left to the commit skill. Use when the user asks to open, create or draft a PR, or to write a PR title or description.
 ---
 
 # Create PR
 
-Draft the PR, show it to the user, and only commit, push and open it after the user approves.
+Draft the PR, show it to the user, and only push and open it after the user approves.
+This skill never commits. The PR covers the commits already on the branch; uncommitted changes are committed with the `commit` skill, and only when the user says so.
 The repo uses **Squash and merge**, so the PR title becomes the commit on `main`. The title must follow Conventional Commits.
 
 ## 1. Gather context
@@ -20,6 +21,7 @@ git diff <base>...HEAD --stat
 ```
 
 - `<base>` is the repo's default branch (`gh repo view --json defaultBranchRef -q .defaultBranchRef.name`) unless the user names another base.
+- If `git status --short` shows uncommitted changes, ask the user whether to commit them first and stop until they answer. If they say yes, commit with the `commit` skill, then come back here; otherwise draft the PR from the commits alone.
 - Read the actual diff, not only the stat, before writing anything.
 - Note any OpenSpec change, issue or parent PR the change is based on. Link it in Background only if the user mentioned it or the change is clearly derived from it.
 
@@ -114,25 +116,23 @@ Keep each PR's bullets to the key points; skip technical detail.
 ## 5. Get approval
 
 - Show the title and the full description to the user. Put the description in a fenced `markdown` block so it can be copied.
-- Also list which files will be committed.
-- Ask for approval and stop. Do not commit, push or open the PR yet.
+- Also list the commits the PR will contain.
+- Ask for approval and stop. Do not push or open the PR yet.
 - If the user edits the text or supplies their own title or description, use it **exactly as given**.
 - Don't re-add anything the user removed.
 
-## 6. Commit, push, open
+## 6. Push, open
 
 Only after the user explicitly approves:
 
-1. Stage only the files that belong to this change. Never stage unrelated or secret files such as `.env` or credentials.
-2. Commit with the PR title as the subject line, without a scope. End the message with the attribution lines from the session instructions, if any.
-3. Push with `git push -u origin <branch>`.
-4. Create the PR. Pass the body through a file so the formatting survives:
+1. Push with `git push -u origin <branch>`.
+2. Create the PR. Pass the body through a file so the formatting survives:
 
 ```bash
 gh pr create --base <base> --title "<title>" --body-file <tmp-file>
 ```
 
-5. Report the PR URL, the commit hash and any CI status.
-6. Don't enable auto-merge or request reviewers unless the user asks.
+3. Report the PR URL and any CI status.
+4. Don't enable auto-merge or request reviewers unless the user asks.
 
-If a hook or check fails, fix the cause and make a new commit. Never use `--no-verify` and never amend a commit that was already pushed.
+If a hook or check fails, fix the cause and ask the user before committing the fix with the `commit` skill. Never use `--no-verify`, and never amend or force-push a commit that was already pushed.

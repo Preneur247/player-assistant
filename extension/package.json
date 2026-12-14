@@ -1,14 +1,19 @@
 {
     "name": "player-assistant",
     "private": true,
-    "description": "Builds the Player Assistant Chrome extension from src/ into dist/",
+    "description": "Builds and tests the Player Assistant Chrome extension: src/ is bundled into dist/, which tests/ runs in Chromium on stand-in and real sites",
     "scripts": {
         "build": "npm run typecheck && node build.mjs",
         "watch": "node build.mjs --watch",
-        "typecheck": "tsc"
+        "typecheck": "tsc && tsc -p tests",
+        "test": "npm run build && playwright test --config tests/playwright.config.ts",
+        "test:mock": "npm run build && playwright test --config tests/playwright.config.ts --project=mock",
+        "test:real": "npm run build && playwright test --config tests/playwright.config.ts --project=real"
     },
     "devDependencies": {
+        "@playwright/test": "^1.66.0",
         "@types/chrome": "^0.3.10",
+        "@types/node": "^26.6.12",
         "esbuild": "^0.28.2",
         "typescript": "^7.0.2"
     }
