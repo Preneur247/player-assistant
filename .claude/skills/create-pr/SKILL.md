@@ -137,7 +137,7 @@ Go ahead once the tests pass; don't ask for approval. If the user supplied their
 gh pr create --base <base> --title "<title>" --body-file <tmp-file>
 ```
 
-3. Report the PR URL, the title, the full description in a fenced `markdown` block, and the commits it contains. Pull requests get no CI run, except that merging a `release/*` one runs the Release workflow.
+3. Report the PR URL, the title, the full description in a fenced `markdown` block, and the commits it contains. Pull requests get no CI run; merging one runs the Test workflow on main, then the Release workflow when the manifest version is new.
    - If the user then edits the title or description, update the PR with `gh pr edit` using their text **exactly as given**, and don't re-add anything they removed.
 4. Don't enable auto-merge or request reviewers unless the user asks.
 

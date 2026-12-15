@@ -38,7 +38,6 @@ const OPTIONS = {
     banner: {
         js: "'use strict';"
     },
-    sourcemap: 'linked',
     logLevel: 'info'
 };
 
