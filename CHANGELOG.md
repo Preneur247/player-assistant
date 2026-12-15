@@ -1,3 +1,8 @@
+## v1.2.0
++ Netflix caption toggle finds Traditional Chinese tagged with a region, such as zh-TW and zh-HK
++ Number keys also work on the keypad and on keyboard layouts such as AZERTY
++ Popup offsets above the maximum are clamped, invalid input restores the saved value, and the volume offset is a whole percent (an older volume offset is reset to the default)
++ Requires Chrome 111 or newer
 ## v1.1.4.2
 + Bug fix for Youtube play/pause issue
 ## v1.1.4.1
