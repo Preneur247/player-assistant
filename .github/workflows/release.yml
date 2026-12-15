@@ -1,50 +1,50 @@
-# Publishes a release when a release/* pull request is merged into main: runs npm test (type check, build, stand-in
-# and real-site tests) and stops if anything fails; then zips dist/, tags v<version> from the manifest and attaches
-# the zip to a GitHub release whose notes are the changelog entry.
+# Publishes a release after the Test workflow passes on main, when the manifest version has no tag yet: zips the
+# build Test made, tags v<version> on the commit it tested and attaches the zip to a GitHub release whose notes are
+# the changelog entry.
 name: Release
 
 on:
-  pull_request:
-    types: [closed]
+  workflow_run:
+    workflows: [Test]
+    types: [completed]
     branches: [main]
 
 permissions:
   contents: write
+  actions: read # the build is an artifact of the Test run
 
 jobs:
-  release:
-    if: github.event.pull_request.merged && startsWith(github.event.pull_request.head.ref, 'release/')
+  # most commits on main keep a version that is already released
+  check:
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    outputs:
+      new_version: ${{ steps.tag.outputs.new_version }}
     steps:
-      # the commit the merge left on main
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          ref: ${{ github.event.workflow_run.head_sha }}
 
-      - uses: actions/setup-node@v7
+      - name: Look for the version's tag
+        id: tag
+        run: |
+          version=$(node -p "require('./extension/src/manifest.json').version")
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "v$version is already released"
+            echo "new_version=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new_version=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: check
+    if: needs.check.outputs.new_version == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      # the commit Test ran on
+      - uses: actions/checkout@v7
         with:
-          node-version: 26
-          cache: npm
-          cache-dependency-path: extension/package-lock.json
-
-      - run: npm ci
-        working-directory: extension
-
-      - run: npx playwright install --with-deps chromium
-        working-directory: extension
-
-      # also builds dist/, which is what gets zipped
-      - run: npm test
-        working-directory: extension
-
-      # screenshots and traces of the failed tests
-      - if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-results
-          path: extension/tests/test-results/
-          retention-days: 7
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Read the version and its changelog entry
         id: version
@@ -57,9 +57,16 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
       # the manifest at the root of the zip, as the Chrome Web Store expects
       - name: Zip the extension
-        run: cd extension/dist && zip -r "../../player-assistant-v${{ steps.version.outputs.version }}.zip" .
+        run: cd dist && zip -r "../player-assistant-v${{ steps.version.outputs.version }}.zip" .
 
       - name: Tag and publish the release
         env:
@@ -67,6 +74,6 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           gh release create "v$VERSION" "player-assistant-v$VERSION.zip" \
-            --target "${{ github.event.pull_request.merge_commit_sha }}" \
+            --target "${{ github.event.workflow_run.head_sha }}" \
             --title "v$VERSION" \
             --notes-file notes.md

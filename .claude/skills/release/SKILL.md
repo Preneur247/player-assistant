@@ -1,12 +1,12 @@
 ---
 name: release
-description: Prepare a release of the extension in this repo - a release/<version> branch from main with the version bumped by SemVer and a short CHANGELOG entry, built and tested, then a PR to main. Merging that PR runs the Release workflow, which tags the version and attaches the zip to a GitHub release. Use when the user asks to release, cut or prepare a release, publish a new version, or bump the version.
+description: Prepare a release of the extension in this repo - a release/<version> branch from main with the version bumped by SemVer and a short CHANGELOG entry, built and tested, then a PR to main. Merging that PR runs the Test workflow on main and, when it passes, the Release workflow, which tags the version and attaches the zip to a GitHub release. Use when the user asks to release, cut or prepare a release, publish a new version, or bump the version.
 ---
 
 # Release
 
-Prepare the release on a branch and open its PR. Publishing happens when the user merges it:
-`.github/workflows/release.yml` runs `npm test` and stops if anything fails; then it zips `extension/dist/`, tags `v<version>` and attaches the zip to the GitHub release.
+Prepare the release on a branch and open its PR. Publishing happens when the user merges it: on main, `.github/workflows/test.yml` runs `npm test`;
+when it passes, `.github/workflows/release.yml` sees the new version, zips the `extension/dist/` that Test built, tags `v<version>` and attaches the zip to the GitHub release.
 
 ## 1. Start from main
 
@@ -75,4 +75,4 @@ cd extension && npm test
 1. Commit the manifest and the changelog with the `commit` skill, subject `chore: release v<version>`.
 2. Open the PR with the `create-pr` skill, title `chore: release v<version>`. The tests in step 5 ran on this commit, so don't run them again. Background: one sentence on what the release brings. Summary: the changelog lines.
 3. Report the version and why it was chosen (the commits that decided the bump), the changelog entry and the PR URL.
-4. Tell the user that merging the PR runs the tests again on GitHub and, if they pass, tags `v<version>` and attaches the zip to its GitHub release; if they fail, nothing is tagged or published and main needs a fix and a new release. Uploading the zip to the Chrome Web Store is still done by hand.
+4. Tell the user that merging the PR runs the tests again on GitHub, in the Test workflow on main, and, if they pass, the Release workflow tags `v<version>` and attaches the zip to its GitHub release; if they fail, nothing is tagged or published and main needs a fix and a new release. Uploading the zip to the Chrome Web Store is still done by hand.

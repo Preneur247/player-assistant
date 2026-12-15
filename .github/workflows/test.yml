@@ -1,0 +1,44 @@
+# Tests every commit that reaches main: runs npm test (type check, build, stand-in and real-site tests). The build
+# it tested is kept as an artifact, which the Release workflow publishes when the version is new.
+name: Test
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+
+      - run: npm ci
+        working-directory: extension
+
+      - run: npx playwright install --with-deps chromium
+        working-directory: extension
+
+      # also builds dist/
+      - run: npm test
+        working-directory: extension
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: extension/dist/
+          retention-days: 7
+
+      # screenshots and traces of the failed tests
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: extension/tests/test-results/
+          retention-days: 7
