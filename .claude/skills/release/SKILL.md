@@ -75,4 +75,4 @@ cd extension && npm test
 1. Commit the manifest and the changelog with the `commit` skill, subject `chore: release v<version>`.
 2. Open the PR with the `create-pr` skill, title `chore: release v<version>`. The tests in step 5 ran on this commit, so don't run them again. Background: one sentence on what the release brings. Summary: the changelog lines.
 3. Report the version and why it was chosen (the commits that decided the bump), the changelog entry and the PR URL.
-4. Tell the user that merging the PR runs the tests again on GitHub, in the Test workflow on main, and, if they pass, the Release workflow tags `v<version>` and attaches the zip to its GitHub release; if they fail, nothing is tagged or published and main needs a fix and a new release. Uploading the zip to the Chrome Web Store is still done by hand.
+4. Tell the user that merging the PR runs the tests again on GitHub, in the Test workflow on main, and, if they pass, the Release workflow tags `v<version>` and attaches the zip to its GitHub release; if they fail, nothing is tagged or published and main needs a fix and a new release. Uploading the zip to the Chrome Web Store is done by hand.
