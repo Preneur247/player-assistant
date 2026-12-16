@@ -20,6 +20,10 @@ The content script SHALL read the offsets from `chrome.storage.local` on start a
 - **WHEN** a Netflix page loads with a stored time offset of 10
 - **THEN** `d` seeks 10 seconds
 
+#### Scenario: Content script starts after the page script
+- **WHEN** the content script starts after the page script, with a stored time offset of 10
+- **THEN** `d` seeks 10 seconds, since the content script reads the offsets and the page script needs none
+
 #### Scenario: Offset saved while Netflix is open
 - **WHEN** the user saves a time offset of 10 in the popup while a Netflix tab is open
 - **THEN** `d` on that tab seeks 10 seconds without reloading
