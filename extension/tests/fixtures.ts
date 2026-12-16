@@ -180,10 +180,11 @@ export const activate = async (page: Page, background: Worker, video = page.loca
 export const openPopup = async (context: BrowserContext, background: Worker, extensionId: string, page: Page) => {
     const popup_url = `chrome-extension://${extensionId}/popup/popup.html`;
     const opened = context.waitForEvent('page', (opened_page) => opened_page.url() == popup_url);
-    await background.evaluate(async ({ url, popup_url }) => {
-        const [tab] = await chrome.tabs.query({ url });
+    await page.bringToFront(); // the extension has no tabs permission to find a tab by its URL
+    await background.evaluate(async (popup_url) => {
+        const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
         await chrome.tabs.create({ url: popup_url, windowId: tab.windowId, active: false });
-    }, { url: page.url(), popup_url });
+    }, popup_url);
     const popup = await opened;
     await popup.waitForLoadState('domcontentloaded');
     await expect(popup.locator('#time_offset')).not.toBeEmpty(); // the fields are filled together
@@ -225,10 +226,13 @@ export const setVideo = (target: Page | Frame, properties: Partial<HTMLVideoElem
 };
 
 // whether the toolbar popup opens on the tab, which the background worker sets from the content scripts' reports
-export const getToolbarState = (background: Worker, page: Page) => background.evaluate(async (url) => {
-    const [tab] = await chrome.tabs.query({ url });
-    return (await chrome.action.getPopup({ tabId: tab.id })) ? 'on' : 'off';
-}, page.url());
+export const getToolbarState = async (background: Worker, page: Page) => {
+    await page.bringToFront(); // the extension has no tabs permission to find a tab by its URL
+    return background.evaluate(async () => {
+        const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        return (await chrome.action.getPopup({ tabId: tab.id })) ? 'on' : 'off';
+    });
+};
 
 export const getStorage = (background: Worker) => background.evaluate(() => chrome.storage.local.get());
 
