@@ -39,6 +39,10 @@ The content script SHALL relay messages between the page script (`window.postMes
 - **WHEN** a Netflix page loads with a stored time offset of 10
 - **THEN** the page script starts with the defaults (5 s, 0.25, 10%), and the content script sends `offsets` when it starts, after which `d` seeks 10 seconds
 
+#### Scenario: Content script starts after the page script
+- **WHEN** the page script starts before the content script is listening
+- **THEN** the page script uses the defaults until the content script sends `offsets` when it starts
+
 #### Scenario: Offset saved while Netflix is open
 - **WHEN** the user saves a time offset of 10 in the popup while a Netflix tab is open
 - **THEN** the content script sends `offsets` with the new values, and `d` on that tab seeks 10 seconds
