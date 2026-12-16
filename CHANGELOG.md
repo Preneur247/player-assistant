@@ -1,3 +1,5 @@
+## v1.2.1
++ No longer asks for access to the browsing history at install
 ## v1.2.0
 + Netflix caption toggle finds Traditional Chinese tagged with a region, such as zh-TW and zh-HK
 + Number keys also work on the keypad and on keyboard layouts such as AZERTY
