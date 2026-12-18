@@ -1,5 +1,5 @@
 // Regular sites (generic.ts): choosing the video by clicking it or by playing it, and letting it go out of view, as
-// the settings allow, one per tab, and every shortcut on it. Default offsets: 5 seconds, 0.25x and 10%.
+// the settings allow, one per tab, and every shortcut on it. Default steps: 5 seconds, 0.25x and 10%.
 import type { Page, Worker } from '@playwright/test';
 import { test, expect, activate, askStatus, getToolbarState, getVideo, getVideoState, openVideoPage, pauseVideo, playVideo, setStorage, setVideo, MEDIA_SECONDS, VIDEO_SITE } from '../fixtures.ts';
 
@@ -501,7 +501,7 @@ test.describe('shortcuts', () => {
         await activate(page, background);
     });
 
-    test('D and A seek by the time offset, never before the start', async ({ page }) => {
+    test('D and A seek by the time step, never before the start', async ({ page }) => {
         await page.keyboard.press('d');
         await page.keyboard.press('d');
         expect((await getVideo(page)).time).toBe(10);
@@ -513,7 +513,7 @@ test.describe('shortcuts', () => {
         expect((await getVideo(page)).time).toBe(0);
     });
 
-    test('E and Q change the speed by the speed offset within 0-16x, and R resets it', async ({ page }) => {
+    test('E and Q change the speed by the speed step within 0-16x, and R resets it', async ({ page }) => {
         await page.keyboard.press('e');
         expect((await getVideo(page)).speed).toBe(1.25);
         await page.keyboard.press('q');
@@ -530,7 +530,7 @@ test.describe('shortcuts', () => {
         expect((await getVideo(page)).speed).toBe(0);
     });
 
-    test('W and S change the volume by the volume offset within 0-100%, and unmute', async ({ page }) => {
+    test('W and S change the volume by the volume step within 0-100%, and unmute', async ({ page }) => {
         await page.keyboard.press('s');
         expect((await getVideo(page)).volume).toBe(90);
 

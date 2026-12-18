@@ -5,7 +5,7 @@
 //   3. Init         runs last, once every section above is defined
 import { getActivePlayer, startActivation } from '../shared/activation.ts';
 import { getAction, runPlayerAction } from '../shared/shortcuts.ts';
-import { offsets, keepOffsetsUpToDate } from '../shared/offsets.ts';
+import { steps, keepStepsUpToDate } from '../shared/steps.ts';
 import type { Player } from '../shared/shortcuts.ts';
 import type { PlayerCommand } from './netflix-player.ts';
 
@@ -44,7 +44,7 @@ const onKeydown = (event: KeyboardEvent) => {
     if (!action) return;
     if (action.name == 'volumeDown' && isSkipIntroShown()) return;
 
-    runPlayerAction(action, player, offsets);
+    runPlayerAction(action, player, steps);
 };
 
 const NEXT_EPISODE_BUTTONS = [
@@ -74,6 +74,6 @@ const postToPlayer = (command: PlayerCommand, value?: number) => {
 
 // ==== 3. Init ====
 
-keepOffsetsUpToDate();
+keepStepsUpToDate();
 window.addEventListener('keydown', onKeydown);
 startActivation({ createPlayer: netflixPlayer });

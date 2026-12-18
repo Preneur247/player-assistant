@@ -15,26 +15,26 @@ The Settings tab SHALL show three sections: "Shortcut steps", "Turn on" and "Tur
 - **THEN** the first two stay on, and "When it scrolls out of view" turns on
 
 ### Requirement: Shortcut step fields
-The shortcut step fields SHALL show the stored offsets, or the defaults for those not stored. The popup SHALL save a field's value when the user presses Enter in it or leaves it, with the checks of Shortcut step checks, and then show the saved value; input that fails the checks SHALL put the current value back and save nothing. Content scripts SHALL pick up a saved offset from the storage change, and the Guide's amounts SHALL show it.
+The shortcut step fields SHALL show the stored shortcut steps, or the defaults for those not stored. The popup SHALL save a field's value when the user presses Enter in it or leaves it, with the checks of Shortcut step checks, and then show the saved value; input that fails the checks SHALL put the current value back and save nothing. Content scripts SHALL pick up a saved shortcut step from the storage change, and the Guide's amounts SHALL show it.
 
 #### Scenario: Typed shortcut step
 - **WHEN** the user types `12` in the Seek field and presses Enter
-- **THEN** `time_offset` becomes 12, and D seeks 12 seconds in every tab with a video turned on
+- **THEN** `time_step` becomes 12, and D seeks 12 seconds in every tab with a video turned on
 
 #### Scenario: Leaving the field
 - **WHEN** the user types `0.5` in the Speed field and moves to another control
-- **THEN** `speed_offset` becomes 0.5
+- **THEN** `speed_step` becomes 0.5
 
 ### Requirement: Shortcut step checks
 A shortcut step SHALL be read as a number. A volume step SHALL be rounded to a whole percent. A number whose text is longer than 5 characters, or that is not above 0, SHALL be rejected; a number above the maximum (time 99999, speed 16, volume 100) SHALL be saved as the maximum.
 
 #### Scenario: Above the maximum
 - **WHEN** the user enters `17` for Speed
-- **THEN** the field shows `16` and `speed_offset` becomes 16
+- **THEN** the field shows `16` and `speed_step` becomes 16
 
 #### Scenario: Fractional volume
 - **WHEN** the user enters `5.5` for Volume
-- **THEN** the field shows `6` and `volume_offset` becomes 6
+- **THEN** the field shows `6` and `volume_step` becomes 6
 
 #### Scenario: Unusable input
 - **WHEN** the stored time step is 7 and the user enters `0`, `-1`, `abc`, nothing, or `123456` for Seek
@@ -72,3 +72,31 @@ Clicking the menu button of "When a video starts playing" SHALL open a menu of O
 #### Scenario: Escape
 - **WHEN** the user opens the menu and presses Escape
 - **THEN** the menu closes and the button still shows Any Video
+
+### Requirement: Shortcut step storage
+The shortcut steps SHALL be stored in `chrome.storage.local` as `time_step` (seconds, default 5), `speed_step` (default 0.25) and `volume_step` (whole percent, default 10).
+
+#### Scenario: Fresh install
+- **WHEN** nothing is stored
+- **THEN** the shortcuts step by 5 seconds, 0.25x and 10%
+
+### Requirement: Moving stored steps on update
+When the extension is updated, a value an older version stored as `time_offset`, `speed_offset` or `volume_offset` SHALL be moved to `time_step`, `speed_step` or `volume_step`, and the old key removed. A stored `volume_offset` below 1 SHALL be treated as a fraction saved by an even older version and dropped, so the default applies.
+
+#### Scenario: Update from an older version
+- **WHEN** the stored `time_offset` is 8 and `volume_offset` is 20, and the extension is updated
+- **THEN** `time_step` is 8, `volume_step` is 20, and the old keys are gone
+
+#### Scenario: Old volume fraction
+- **WHEN** the stored `volume_offset` is 0.05 and the extension is updated
+- **THEN** it is removed, no `volume_step` is stored, and the volume steps by the default 10%
+
+## REMOVED Requirements
+
+### Requirement: Offset defaults and persistence
+**Reason**: The offsets are now called shortcut steps and stored under new keys; see Shortcut step storage.
+**Migration**: Stored values move to the new keys on update; see Moving stored steps on update.
+
+### Requirement: Resetting an old stored volume offset on update
+**Reason**: Folded into Moving stored steps on update, which drops the same old fraction while moving the keys.
+**Migration**: None.

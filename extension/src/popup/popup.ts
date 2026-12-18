@@ -2,10 +2,10 @@
 //   1. Tabs      Status, Settings and Support; one main area is shown at a time, Status when the popup opens
 //   2. Status    the controlled video and its playback, asked from the tab twice a second
 //   3. Settings  the shortcut steps, saved to storage, and the controls for how a video turns on and off
-//   4. Guide     shown in place of the tabs from the ? button, with the stored offsets as its amounts
+//   4. Guide     shown in place of the tabs from the ? button, with the stored steps as its amounts
 //   5. Footer    the version
-import { DEFAULT_OFFSETS, offsets, loadOffsets, saveOffset } from '../shared/offsets.ts';
-import type { Offsets } from '../shared/offsets.ts';
+import { DEFAULT_STEPS, steps, loadSteps, saveStep } from '../shared/steps.ts';
+import type { Steps } from '../shared/steps.ts';
 import { PLAYBACK_LIMITS } from '../shared/limits.ts';
 import { DEFAULT_AUTO_ACTIVATION, DEFAULT_OFF_OUT_OF_VIEW } from '../shared/activation.ts';
 import type { AutoActivation } from '../shared/activation.ts';
@@ -129,41 +129,42 @@ const initStatus = () => {
 
 // ==== 3. Settings ====
 
-const OFFSET_KEYS = Object.keys(DEFAULT_OFFSETS) as (keyof Offsets)[];
+const STEP_KEYS = Object.keys(DEFAULT_STEPS) as (keyof Steps)[];
 
 // each field's id is its storage key
-const showOffsets = () => {
-    for (const key of OFFSET_KEYS) (document.getElementById(key) as HTMLInputElement).value = String(offsets[key]);
+const showSteps = () => {
+    for (const key of STEP_KEYS) (document.getElementById(key) as HTMLInputElement).value = String(steps[key]);
     showGuideAmounts();
 };
 
-// saves the offset, or puts the current one back when it cannot be used
-const enterOffset = (key: keyof Offsets, value: number) => {
-    saveOffset(key, value);
-    showOffsets();
+// saves the step, or puts the current one back when it cannot be used
+const enterStep = (key: keyof Steps, value: number) => {
+    saveStep(key, value);
+    showSteps();
 };
 
-// − and + step from the current offset, rounded to hundredths to drop floating-point error
-const stepOffset = (stepper: HTMLElement, direction: number) => {
-    const key = stepper.dataset.key as keyof Offsets;
-    enterOffset(key, Math.round((offsets[key] + direction * Number(stepper.dataset.step)) * 100) / 100);
+// − and + move the current step down or up by the stepper's increment, rounded to hundredths to drop floating-point
+// error
+const incrementStep = (stepper: HTMLElement, direction: number) => {
+    const key = stepper.dataset.key as keyof Steps;
+    enterStep(key, Math.round((steps[key] + direction * Number(stepper.dataset.increment)) * 100) / 100);
 };
 
-const initOffsets = async () => {
+const initSteps = async () => {
     for (const stepper of document.querySelectorAll<HTMLElement>('.stepper')) {
         const input = stepper.querySelector('input')!;
         // on Enter and on leaving the field
-        input.addEventListener('change', () => enterOffset(input.id as keyof Offsets, parseFloat(input.value)));
-        stepper.querySelector('.step_down')!.addEventListener('click', () => stepOffset(stepper, -1));
-        stepper.querySelector('.step_up')!.addEventListener('click', () => stepOffset(stepper, 1));
+        input.addEventListener('change', () => enterStep(input.id as keyof Steps, parseFloat(input.value)));
+        stepper.querySelector('.step_down')!.addEventListener('click', () => incrementStep(stepper, -1));
+        stepper.querySelector('.step_up')!.addEventListener('click', () => incrementStep(stepper, 1));
     }
-    document.getElementById('reset_offsets')!.addEventListener('click', () => {
-        for (const key of OFFSET_KEYS) saveOffset(key, DEFAULT_OFFSETS[key]);
-        showOffsets();
+    document.getElementById('reset_steps')!.addEventListener('click', () => {
+        for (const key of STEP_KEYS) saveStep(key, DEFAULT_STEPS[key]);
+        showSteps();
     });
 
-    await loadOffsets();
-    showOffsets();
+    await loadSteps();
+    showSteps();
 };
 
 // the menu of "When a video starts playing"; its checked option is shown on its button and stored
@@ -230,7 +231,7 @@ const initOutOfView = async () => {
 };
 
 const initSettings = () => {
-    initOffsets();
+    initSteps();
     initChoice();
     initOutOfView();
 };
@@ -246,10 +247,10 @@ const showGuide = (shown: boolean) => {
     document.getElementById('guide_button')!.ariaPressed = String(shown);
 };
 
-// each amount is marked with its offset's storage key, and shows the default until storage is read
+// each amount is marked with its step's storage key, and shows the default until storage is read
 const showGuideAmounts = () => {
-    for (const amount of document.querySelectorAll<HTMLElement>('[data-offset]')) {
-        amount.textContent = String(offsets[amount.dataset.offset as keyof Offsets]);
+    for (const amount of document.querySelectorAll<HTMLElement>('[data-step]')) {
+        amount.textContent = String(steps[amount.dataset.step as keyof Steps]);
     }
 };
 

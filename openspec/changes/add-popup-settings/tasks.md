@@ -14,6 +14,12 @@
 - [x] 2.1 When a video starts playing: store the option and apply Off and With Sound in `shared/activation.ts`
 - [x] 2.2 When it scrolls out of view: store the switch, turn the controlled video off once fully out of view and on again once back
 
+## 3. Rename offsets to shortcut steps
+
+- [x] 3.1 Rename the offsets to steps in the code, tests and storage keys (`time_step`, `speed_step`, `volume_step`); verify `npm run build` type-checks and no `offset` is left but the old keys
+- [x] 3.2 Move the old stored keys to the new ones on update in `background.ts`, dropping an old volume fraction; verify with `tests/mock/background.spec.ts`
+- [ ] 3.3 Run `openspec validate --all --strict` and `npm test`; verify everything passes
+
 ## Workflow follow-up
 
 - Archive `add-popup-shell` and `add-popup-guide` before this change.

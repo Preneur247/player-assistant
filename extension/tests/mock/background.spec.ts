@@ -1,5 +1,6 @@
 // The background worker (background.ts): the toolbar icon of each tab follows the content scripts' on/off
-// reports, the popup opens on every tab, and an update removes a volume offset saved in an older unit.
+// reports, the popup opens on every tab, and an update moves the shortcut steps an older version stored to their
+// keys now.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runInNewContext } from 'node:vm';
@@ -49,8 +50,8 @@ test('the popup opens on every tab, whether Player Assistant is off or on there'
 // Chromium cannot be made to update an extension loaded from a folder: reloading it unloads it, and a new version
 // number at the next launch counts as a fresh install. So the update clean-up runs the built worker script with a
 // stand-in chrome API and calls its onInstalled listener the way Chrome does.
-const runOnInstalled = (reason: string, stored: Record<string, unknown>) => {
-    const removed: string[] = [];
+// runs the built worker's install listener on `stored` and gives what storage holds once it is done
+const runOnInstalled = async (reason: string, stored: Record<string, unknown>) => {
     let onInstalled = (details: { reason: string }) => {};
     const chrome = {
         runtime: {
@@ -59,25 +60,44 @@ const runOnInstalled = (reason: string, stored: Record<string, unknown>) => {
         },
         storage: {
             local: {
-                get: (key: string, callback: (items: Record<string, unknown>) => void) => callback({ [key]: stored[key] }),
-                remove: (key: string) => removed.push(key)
+                get: async (keys: string[]) => Object.fromEntries(keys.filter((key) => key in stored).map((key) => [key, stored[key]])),
+                set: async (items: Record<string, unknown>) => { Object.assign(stored, items); },
+                remove: async (keys: string[]) => { for (const key of keys) delete stored[key]; }
             }
         }
     };
     runInNewContext(readFileSync(path.join(DIST, 'background', 'background.js'), 'utf8'), { chrome });
     onInstalled({ reason });
-    return removed;
+    await new Promise((resolve) => setTimeout(resolve)); // after the listener's storage calls
+    return stored;
 };
 
-test('an update removes a volume offset saved as a 0-1 fraction by an older version', () => {
-    expect(runOnInstalled('update', { volume_offset: 0.1 })).toEqual(['volume_offset']);
+test('an update moves the steps stored under the old keys to the new ones', async () => {
+    expect(await runOnInstalled('update', {
+        time_offset: 8,
+        speed_offset: 0.5,
+        volume_offset: 20,
+        auto_activation: 'sound'
+    })).toEqual({
+        time_step: 8,
+        speed_step: 0.5,
+        volume_step: 20,
+        auto_activation: 'sound'
+    });
 });
 
-test('an update keeps a volume offset in whole percent, or none', () => {
-    expect(runOnInstalled('update', { volume_offset: 15 })).toEqual([]);
-    expect(runOnInstalled('update', {})).toEqual([]);
+test('an update drops a volume offset saved as a 0-1 fraction by an even older version', async () => {
+    expect(await runOnInstalled('update', {
+        time_offset: 8,
+        volume_offset: 0.1
+    })).toEqual({ time_step: 8 });
 });
 
-test('a first install leaves storage alone', () => {
-    expect(runOnInstalled('install', { volume_offset: 0.1 })).toEqual([]);
+test('an update leaves steps already under the new keys alone', async () => {
+    expect(await runOnInstalled('update', { volume_step: 15 })).toEqual({ volume_step: 15 });
+    expect(await runOnInstalled('update', {})).toEqual({});
+});
+
+test('a first install leaves storage alone', async () => {
+    expect(await runOnInstalled('install', { volume_offset: 0.1 })).toEqual({ volume_offset: 0.1 });
 });

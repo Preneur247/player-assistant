@@ -51,7 +51,7 @@ test('opens on Status, and a click on a tab selects it', async ({ context, page,
 
 test.describe('Guide', () => {
     // the Guide's amounts for seeking, speed and volume
-    const getAmounts = (popup: Page) => popup.locator('[data-offset]').allTextContents();
+    const getAmounts = (popup: Page) => popup.locator('[data-step]').allTextContents();
 
     test('opens from the ? button, and Back returns to the tab selected before', async ({ context, page, background, extensionId }) => {
         const popup = await openPopup(context, background, extensionId, page);
@@ -101,16 +101,16 @@ test.describe('Guide', () => {
         }
     });
 
-    test('gives the default amounts when no offset is stored', async ({ context, page, background, extensionId }) => {
+    test('gives the default amounts when no step is stored', async ({ context, page, background, extensionId }) => {
         const popup = await openPopup(context, background, extensionId, page);
         expect(await getAmounts(popup)).toEqual(['5', '0.25', '10']);
     });
 
-    test('gives the stored offsets as its amounts', async ({ context, page, background, extensionId }) => {
+    test('gives the stored steps as its amounts', async ({ context, page, background, extensionId }) => {
         await setStorage(background, {
-            time_offset: 10,
-            speed_offset: 0.5,
-            volume_offset: 20
+            time_step: 10,
+            speed_step: 0.5,
+            volume_step: 20
         });
         const popup = await openPopup(context, background, extensionId, page);
         await expect.poll(() => getAmounts(popup)).toEqual(['10', '0.5', '20']);
@@ -118,7 +118,7 @@ test.describe('Guide', () => {
 });
 
 test.describe('Settings', () => {
-    const FIELDS = ['#time_offset', '#speed_offset', '#volume_offset'];
+    const FIELDS = ['#time_step', '#speed_step', '#volume_step'];
 
     // the Settings tab of a popup next to the video page
     const openSettings = async (context: BrowserContext, background: Worker, extensionId: string, page: Page) => {
@@ -128,7 +128,7 @@ test.describe('Settings', () => {
     };
 
     // types `text` into the field and presses Enter, as the user does
-    const enterOffset = async (popup: Page, field: string, text: string) => {
+    const enterStep = async (popup: Page, field: string, text: string) => {
         await popup.locator(field).fill(text);
         await popup.locator(field).press('Enter');
     };
@@ -138,7 +138,7 @@ test.describe('Settings', () => {
     };
 
     test('shows the shortcut steps, the defaults for those not stored, and the Turn on and Turn off controls', async ({ context, page, background, extensionId }) => {
-        await setStorage(background, { time_offset: 8 });
+        await setStorage(background, { time_step: 8 });
         const popup = await openSettings(context, background, extensionId, page);
         await expect(popup.locator('#settings .set_title')).toHaveText(['Shortcut steps', 'Turn on', 'Turn off']);
         await expectFields(popup, ['8', '0.25', '10']);
@@ -152,16 +152,16 @@ test.describe('Settings', () => {
     test('Enter saves the typed shortcut step, and the shortcuts and the Guide use it at once', async ({ context, page, background, extensionId }) => {
         await activate(page, background);
         const popup = await openSettings(context, background, extensionId, page);
-        await enterOffset(popup, '#time_offset', '12');
-        await enterOffset(popup, '#speed_offset', '0.5');
-        await enterOffset(popup, '#volume_offset', '25');
+        await enterStep(popup, '#time_step', '12');
+        await enterStep(popup, '#speed_step', '0.5');
+        await enterStep(popup, '#volume_step', '25');
         await expect.poll(() => getStorage(background)).toEqual({
-            time_offset: 12,
-            speed_offset: 0.5,
-            volume_offset: 25
+            time_step: 12,
+            speed_step: 0.5,
+            volume_step: 25
         });
         await popup.getByRole('button', { name: 'Guide' }).click();
-        await expect(popup.locator('[data-offset]')).toHaveText(['12', '0.5', '25']);
+        await expect(popup.locator('[data-step]')).toHaveText(['12', '0.5', '25']);
 
         await page.bringToFront();
         await setVideo(page, { volume: 0.5 });
@@ -175,63 +175,63 @@ test.describe('Settings', () => {
 
     test('leaving a field saves it', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
-        await popup.locator('#speed_offset').fill('0.5');
-        await popup.locator('#speed_offset').press('Tab');
-        await expect.poll(() => getStorage(background)).toEqual({ speed_offset: 0.5 });
+        await popup.locator('#speed_step').fill('0.5');
+        await popup.locator('#speed_step').press('Tab');
+        await expect.poll(() => getStorage(background)).toEqual({ speed_step: 0.5 });
     });
 
     test('a shortcut step above its maximum is saved as the maximum, and the volume as a whole percent', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
-        await enterOffset(popup, '#time_offset', '99999');
-        await enterOffset(popup, '#speed_offset', '17');
-        await enterOffset(popup, '#volume_offset', '5.5');
+        await enterStep(popup, '#time_step', '99999');
+        await enterStep(popup, '#speed_step', '17');
+        await enterStep(popup, '#volume_step', '5.5');
         await expect.poll(() => getStorage(background)).toEqual({
-            time_offset: 99999,
-            speed_offset: 16,
-            volume_offset: 6
+            time_step: 99999,
+            speed_step: 16,
+            volume_step: 6
         });
         await expectFields(popup, ['99999', '16', '6']);
     });
 
     test('unusable input puts the current shortcut step back and saves nothing', async ({ context, page, background, extensionId }) => {
-        await setStorage(background, { time_offset: 7 });
+        await setStorage(background, { time_step: 7 });
         const popup = await openSettings(context, background, extensionId, page);
         for (const text of ['0', '-1', 'abc', '', '123456']) {
-            await enterOffset(popup, '#time_offset', text);
-            await expect(popup.locator('#time_offset')).toHaveValue('7');
+            await enterStep(popup, '#time_step', text);
+            await expect(popup.locator('#time_step')).toHaveValue('7');
         }
-        expect(await getStorage(background)).toEqual({ time_offset: 7 });
+        expect(await getStorage(background)).toEqual({ time_step: 7 });
     });
 
     test('− and + step by 5 seconds, 0.25x and 5%, never down to 0', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
-        await popup.locator('[data-key="time_offset"] .step_up').click();
-        await popup.locator('[data-key="speed_offset"] .step_up').click();
-        await popup.locator('[data-key="volume_offset"] .step_down').click();
+        await popup.locator('[data-key="time_step"] .step_up').click();
+        await popup.locator('[data-key="speed_step"] .step_up').click();
+        await popup.locator('[data-key="volume_step"] .step_down').click();
         await expectFields(popup, ['10', '0.5', '5']);
-        await popup.locator('[data-key="volume_offset"] .step_down').click();
+        await popup.locator('[data-key="volume_step"] .step_down').click();
         await expectFields(popup, ['10', '0.5', '5']);
         await expect.poll(() => getStorage(background)).toEqual({
-            time_offset: 10,
-            speed_offset: 0.5,
-            volume_offset: 5
+            time_step: 10,
+            speed_step: 0.5,
+            volume_step: 5
         });
     });
 
     test('Reset to defaults saves and shows 5, 0.25 and 10', async ({ context, page, background, extensionId }) => {
         await setStorage(background, {
-            time_offset: 12,
-            speed_offset: 0.5,
-            volume_offset: 25
+            time_step: 12,
+            speed_step: 0.5,
+            volume_step: 25
         });
         const popup = await openSettings(context, background, extensionId, page);
         await expectFields(popup, ['12', '0.5', '25']);
         await popup.getByRole('button', { name: 'Reset to defaults' }).click();
         await expectFields(popup, ['5', '0.25', '10']);
         await expect.poll(() => getStorage(background)).toEqual({
-            time_offset: 5,
-            speed_offset: 0.25,
-            volume_offset: 10
+            time_step: 5,
+            speed_step: 0.25,
+            volume_step: 10
         });
     });
 

@@ -80,34 +80,34 @@
                 <section id="settings" role="tabpanel" aria-labelledby="settings_tab">
                     <h3 class="set_title">Shortcut steps</h3>
                     <div class="set_row">
-                        <label class="set_name" for="time_offset">Seek</label>
-                        <div class="stepper" data-key="time_offset" data-step="5">
+                        <label class="set_name" for="time_step">Seek</label>
+                        <div class="stepper" data-key="time_step" data-increment="5">
                             <button class="step_down" aria-label="Less">−</button>
-                            <input id="time_offset" inputmode="decimal" autocomplete="off">
+                            <input id="time_step" inputmode="decimal" autocomplete="off">
                             <span class="unit">s</span>
                             <button class="step_up" aria-label="More">+</button>
                         </div>
                     </div>
                     <div class="set_row">
-                        <label class="set_name" for="speed_offset">Speed</label>
-                        <div class="stepper" data-key="speed_offset" data-step="0.25">
+                        <label class="set_name" for="speed_step">Speed</label>
+                        <div class="stepper" data-key="speed_step" data-increment="0.25">
                             <button class="step_down" aria-label="Less">−</button>
-                            <input id="speed_offset" inputmode="decimal" autocomplete="off">
+                            <input id="speed_step" inputmode="decimal" autocomplete="off">
                             <span class="unit">x</span>
                             <button class="step_up" aria-label="More">+</button>
                         </div>
                     </div>
                     <div class="set_row">
-                        <label class="set_name" for="volume_offset">Volume</label>
-                        <div class="stepper" data-key="volume_offset" data-step="5">
+                        <label class="set_name" for="volume_step">Volume</label>
+                        <div class="stepper" data-key="volume_step" data-increment="5">
                             <button class="step_down" aria-label="Less">−</button>
-                            <input id="volume_offset" inputmode="decimal" autocomplete="off">
+                            <input id="volume_step" inputmode="decimal" autocomplete="off">
                             <span class="unit">%</span>
                             <button class="step_up" aria-label="More">+</button>
                         </div>
                     </div>
                     <div class="reset">
-                        <button id="reset_offsets">↺ Reset to defaults</button>
+                        <button id="reset_steps">↺ Reset to defaults</button>
                     </div>
 
                     <h3 class="set_title">Turn on</h3>
@@ -179,10 +179,10 @@
                     <h3>Shortcuts</h3>
                     <h4>General</h4>
                     <div class="shortcuts">
-                        <div class="shortcut"><span>Back / forward <span data-offset="time_offset">5</span> s</span><span class="keys"><kbd>A</kbd><kbd>D</kbd></span></div>
-                        <div class="shortcut"><span>Slower / faster <span data-offset="speed_offset">0.25</span>x</span><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span></div>
+                        <div class="shortcut"><span>Back / forward <span data-step="time_step">5</span> s</span><span class="keys"><kbd>A</kbd><kbd>D</kbd></span></div>
+                        <div class="shortcut"><span>Slower / faster <span data-step="speed_step">0.25</span>x</span><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span></div>
                         <div class="shortcut"><span>Normal speed</span><span class="keys"><kbd>R</kbd></span></div>
-                        <div class="shortcut"><span>Volume down / up <span data-offset="volume_offset">10</span>%</span><span class="keys"><kbd>S</kbd><kbd>W</kbd></span></div>
+                        <div class="shortcut"><span>Volume down / up <span data-step="volume_step">10</span>%</span><span class="keys"><kbd>S</kbd><kbd>W</kbd></span></div>
                         <div class="shortcut"><span>Play / pause</span><span class="keys"><kbd>Space</kbd></span></div>
                         <div class="shortcut"><span>Mute</span><span class="keys"><kbd>M</kbd></span></div>
                         <div class="shortcut"><span>Fullscreen</span><span class="keys"><kbd>F</kbd></span></div>
