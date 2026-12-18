@@ -1,12 +1,11 @@
-// The background worker (background.ts): the toolbar popup of each tab follows the content scripts' on/off
-// reports, and an update removes a volume offset saved in an older unit. The toolbar icon has no API to read
-// it back, so only the popup is checked.
+// The background worker (background.ts): the toolbar icon of each tab follows the content scripts' on/off
+// reports, the popup opens on every tab, and an update removes a volume offset saved in an older unit.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { test, expect, activate, getToolbarState, openVideoPage, DIST, VIDEO_SITE } from '../fixtures.ts';
 
-test('the toolbar popup opens only on tabs where Player Assistant is on', async ({ context, page, background }) => {
+test('the toolbar icon is on only on tabs where Player Assistant is on', async ({ context, page, background }) => {
     await openVideoPage(page, '/first-tab.html');
     const other_page = await context.newPage();
     await openVideoPage(other_page, '/second-tab.html');
@@ -17,19 +16,34 @@ test('the toolbar popup opens only on tabs where Player Assistant is on', async 
     expect(await getToolbarState(background, other_page)).toBe('off');
 });
 
-test('the toolbar popup stays on when another video on the page is clicked', async ({ page, background }) => {
+test('the toolbar icon stays on when another video on the page is clicked', async ({ page, background }) => {
     await openVideoPage(page);
     await activate(page, background);
     await page.click('#second');
-    await page.waitForTimeout(600); // the "on" report follows the "off" one after a delay
+    await page.waitForTimeout(600); // time for an "off" report to arrive, if one were sent
     expect(await getToolbarState(background, page)).toBe('on');
 });
 
-test('the toolbar popup is off again after the tab loads another page', async ({ page, background }) => {
+test('the toolbar icon is off again after the tab loads another page', async ({ page, background }) => {
     await openVideoPage(page);
     await activate(page, background);
     await page.goto(`${VIDEO_SITE}/other.html`);
     await expect.poll(() => getToolbarState(background, page)).toBe('off');
+});
+
+test('the popup opens on every tab, whether Player Assistant is off or on there', async ({ page, background }) => {
+    const getPopup = async () => {
+        await page.bringToFront(); // the extension has no tabs permission to find a tab by its URL
+        return background.evaluate(async () => {
+            const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+            return new URL(await chrome.action.getPopup({ tabId: tab.id })).pathname;
+        });
+    };
+    await openVideoPage(page);
+    expect(await getPopup()).toBe('/popup/popup.html');
+
+    await activate(page, background);
+    expect(await getPopup()).toBe('/popup/popup.html');
 });
 
 // Chromium cannot be made to update an extension loaded from a folder: reloading it unloads it, and a new version

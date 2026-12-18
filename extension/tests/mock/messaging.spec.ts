@@ -1,35 +1,33 @@
-// Messages between the scripts: the popup's status question and who answers it, stored offsets reaching open
+// Messages between the scripts: the status request and who answers it, stored offsets reaching open
 // pages, and the window channel from netflix.ts to netflix-player.ts accepting only its own messages.
 import type { Page } from '@playwright/test';
-import { test, expect, activate, getStatusBars, getVideo, leaveWatchPage, openNetflix, openPopup, openVideoPage, setStorage, setVideo } from '../fixtures.ts';
+import { test, expect, activate, askStatus, getVideo, leaveWatchPage, openNetflix, openVideoPage, setStorage, setVideo, MEDIA_SECONDS } from '../fixtures.ts';
 
-const EMPTY_BARS = [
-    ['', ''],
-    ['', ''],
-    ['', '']
-];
-
-test.describe('popup status', () => {
-    test('comes from the frame whose video is activated', async ({ context, page, background, extensionId }) => {
+test.describe('status request', () => {
+    test('is answered by the frame whose video is activated', async ({ page, background }) => {
         await openVideoPage(page, '/frame.html');
         const frame = page.frame({ url: /video\.html$/ })!;
         await activate(page, background, page.frameLocator('#frame').locator('#first'));
         await setVideo(frame, { currentTime: 12 });
-        const popup = await openPopup(context, background, extensionId, page);
-        await expect.poll(async () => (await getStatusBars(popup))[0]).toEqual(['20', '00:00:12']);
+        await expect.poll(() => askStatus(background, page)).toMatchObject({
+            cur_time: 12,
+            duration: MEDIA_SECONDS
+        });
     });
 
-    test('comes from Netflix while an episode plays, and not after leaving it', async ({ context, page, background, extensionId }) => {
+    test('is answered by no frame while no video is activated', async ({ page, background }) => {
+        await openVideoPage(page, '/frame.html');
+        await page.waitForTimeout(500); // the content scripts have loaded
+        expect(await askStatus(background, page)).toBeNull();
+    });
+
+    test('is answered by Netflix while an episode plays, and not after leaving it', async ({ page, background }) => {
         await openNetflix(page, background);
         await setVideo(page, { playbackRate: 2 }, 'video');
-        const popup = await openPopup(context, background, extensionId, page);
-        await expect.poll(async () => (await getStatusBars(popup))[1]).toEqual(['13', '2x']);
-        await popup.close();
+        await expect.poll(async () => (await askStatus(background, page))?.cur_speed).toBe(2);
 
         await leaveWatchPage(page);
-        const popup_after = await openPopup(context, background, extensionId, page);
-        await popup_after.waitForTimeout(500);
-        expect(await getStatusBars(popup_after)).toEqual(EMPTY_BARS);
+        await expect.poll(() => askStatus(background, page)).toBeNull();
     });
 });
 

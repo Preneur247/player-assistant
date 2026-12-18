@@ -1,7 +1,7 @@
 // Regular sites (generic.ts): choosing the video by clicking it or by playing it, muted or not, one per tab, and
 // every shortcut on it. Default offsets: 5 seconds, 0.25x and 10%.
 import type { Page } from '@playwright/test';
-import { test, expect, activate, getStatusBars, getToolbarState, getVideo, getVideoState, openPopup, openVideoPage, pauseVideo, playVideo, setVideo, MEDIA_SECONDS, VIDEO_SITE } from '../fixtures.ts';
+import { test, expect, activate, askStatus, getToolbarState, getVideo, getVideoState, openVideoPage, pauseVideo, playVideo, setVideo, MEDIA_SECONDS, VIDEO_SITE } from '../fixtures.ts';
 
 // the toggles run this long after the key unless the site handled it (SITE_HANDLE_DELAY), plus a margin
 const TOGGLE_WAIT = 600;
@@ -331,7 +331,7 @@ test.describe('one video per tab', () => {
         await openVideoPage(page, '/frame.html');
     });
 
-    test('with videos playing in the top page and an iframe, the last to start keeps control', async ({ context, page, background, extensionId }) => {
+    test('with videos playing in the top page and an iframe, the last to start keeps control', async ({ page, background }) => {
         const frame = page.frame({ url: /video\.html$/ })!;
         await page.waitForTimeout(TOGGLE_WAIT); // give the content scripts time to load
         await playVideo(page, {}, '#top');
@@ -346,11 +346,10 @@ test.describe('one video per tab', () => {
         expect(await getToolbarState(background, page)).toBe('on');
         await pauseVideo(frame);
         await setVideo(frame, { currentTime: 12 });
-        const popup = await openPopup(context, background, extensionId, page);
-        await expect.poll(async () => (await getStatusBars(popup))[0]).toEqual(['20', '00:00:12']);
+        await expect.poll(async () => (await askStatus(background, page))?.cur_time).toBe(12);
     });
 
-    test('a video in an iframe that starts playing takes over from the top page\'s', async ({ context, page, background, extensionId }) => {
+    test('a video in an iframe that starts playing takes over from the top page\'s', async ({ page, background }) => {
         const frame = page.frame({ url: /video\.html$/ })!;
         await activate(page, background, page.locator('#top'));
         await playVideo(frame);
@@ -362,8 +361,7 @@ test.describe('one video per tab', () => {
         await page.keyboard.press('d');
         expect((await getVideo(page, '#top')).time).toBe(0);
         expect(await getToolbarState(background, page)).toBe('on');
-        const popup = await openPopup(context, background, extensionId, page);
-        await expect.poll(async () => (await getStatusBars(popup))[0]).toEqual(['20', '00:00:12']);
+        await expect.poll(async () => (await askStatus(background, page))?.cur_time).toBe(12);
     });
 });
 
