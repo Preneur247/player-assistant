@@ -1,9 +1,10 @@
 // Popup.
 //   1. Tabs      Status, Settings and Support; one main area is shown at a time, Status when the popup opens
 //   2. Status    the controlled video and its playback, asked from the tab twice a second
-//   3. Guide     shown in place of the tabs from the ? button, with the stored offsets as its amounts
-//   4. Footer    the version
-import { offsets, loadOffsets } from '../shared/offsets.ts';
+//   3. Settings  the step sizes, saved to storage, and the controls for how a video turns on and off
+//   4. Guide     shown in place of the tabs from the ? button, with the stored offsets as its amounts
+//   5. Footer    the version
+import { DEFAULT_OFFSETS, offsets, loadOffsets, saveOffset } from '../shared/offsets.ts';
 import type { Offsets } from '../shared/offsets.ts';
 import { PLAYBACK_LIMITS } from '../shared/limits.ts';
 import type { Details, Playback, Status } from '../shared/status.ts';
@@ -124,7 +125,104 @@ const initStatus = () => {
 };
 
 
-// ==== 3. Guide ====
+// ==== 3. Settings ====
+
+const OFFSET_KEYS = Object.keys(DEFAULT_OFFSETS) as (keyof Offsets)[];
+
+// each field's id is its storage key
+const showOffsets = () => {
+    for (const key of OFFSET_KEYS) (document.getElementById(key) as HTMLInputElement).value = String(offsets[key]);
+    showGuideAmounts();
+};
+
+// saves the offset, or puts the current one back when it cannot be used
+const enterOffset = (key: keyof Offsets, value: number) => {
+    saveOffset(key, value);
+    showOffsets();
+};
+
+// − and + step from the current offset, rounded to hundredths to drop floating-point error
+const stepOffset = (stepper: HTMLElement, direction: number) => {
+    const key = stepper.dataset.key as keyof Offsets;
+    enterOffset(key, Math.round((offsets[key] + direction * Number(stepper.dataset.step)) * 100) / 100);
+};
+
+const initOffsets = async () => {
+    for (const stepper of document.querySelectorAll<HTMLElement>('.stepper')) {
+        const input = stepper.querySelector('input')!;
+        // on Enter and on leaving the field
+        input.addEventListener('change', () => enterOffset(input.id as keyof Offsets, parseFloat(input.value)));
+        stepper.querySelector('.step_down')!.addEventListener('click', () => stepOffset(stepper, -1));
+        stepper.querySelector('.step_up')!.addEventListener('click', () => stepOffset(stepper, 1));
+    }
+    document.getElementById('reset_offsets')!.addEventListener('click', () => {
+        for (const key of OFFSET_KEYS) saveOffset(key, DEFAULT_OFFSETS[key]);
+        showOffsets();
+    });
+
+    await loadOffsets();
+    showOffsets();
+};
+
+// the menu of "When a video starts playing"; its checked option is shown on its button
+const initChoice = () => {
+    const button = document.getElementById('auto_on')!;
+    const menu = document.getElementById('auto_on_menu')!;
+    const options = [...menu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+
+    const choose = (value: string) => {
+        for (const option of options) option.ariaChecked = String(option.dataset.value == value);
+        document.getElementById('auto_on_value')!.textContent = options.find((option) => option.dataset.value == value)!.textContent;
+    };
+
+    // opens with the checked option over the button, as macOS menus do
+    const openMenu = () => {
+        menu.hidden = false;
+        button.ariaExpanded = 'true';
+        const checked = options.find((option) => option.ariaChecked == 'true')!;
+        menu.style.top = `${button.offsetTop + (button.offsetHeight - checked.offsetHeight) / 2 - checked.offsetTop}px`;
+        checked.focus();
+    };
+
+    // focus goes back to the button, unless the user moved it elsewhere
+    const closeMenu = (refocus: boolean) => {
+        menu.hidden = true;
+        button.ariaExpanded = 'false';
+        if (refocus) button.focus();
+    };
+
+    button.addEventListener('click', () => (menu.hidden ? openMenu() : closeMenu(true)));
+    for (const option of options) {
+        option.addEventListener('click', () => {
+            choose(option.dataset.value!);
+            closeMenu(true);
+        });
+    }
+    document.addEventListener('keydown', (event) => {
+        if (event.key != 'Escape' || menu.hidden) return;
+        event.preventDefault();
+        closeMenu(true);
+    });
+    document.addEventListener('click', (event) => {
+        if (!menu.hidden && !button.parentElement!.contains(event.target as Node)) closeMenu(false);
+    });
+    menu.addEventListener('focusout', (event) => {
+        if (!button.parentElement!.contains(event.relatedTarget as Node)) closeMenu(false);
+    });
+    choose('any');
+};
+
+const initSettings = () => {
+    initOffsets();
+    initChoice();
+    // the always-on switches are disabled
+    for (const control of document.querySelectorAll<HTMLElement>('#settings .switch:not(:disabled)')) {
+        control.addEventListener('click', () => control.ariaChecked = String(control.ariaChecked != 'true'));
+    }
+};
+
+
+// ==== 4. Guide ====
 
 // the tabs keep their selection while hidden, so hiding the Guide returns to the same tab; ? is pressed while
 // the Guide is shown
@@ -135,8 +233,7 @@ const showGuide = (shown: boolean) => {
 };
 
 // each amount is marked with its offset's storage key, and shows the default until storage is read
-const fillGuideAmounts = async () => {
-    await loadOffsets();
+const showGuideAmounts = () => {
     for (const amount of document.querySelectorAll<HTMLElement>('[data-offset]')) {
         amount.textContent = String(offsets[amount.dataset.offset as keyof Offsets]);
     }
@@ -146,11 +243,10 @@ const initGuide = () => {
     const guide_button = document.getElementById('guide_button')!;
     guide_button.addEventListener('click', () => showGuide(guide_button.ariaPressed != 'true'));
     document.getElementById('guide_back')!.addEventListener('click', () => showGuide(false));
-    fillGuideAmounts();
 };
 
 
-// ==== 4. Footer ====
+// ==== 5. Footer ====
 
 const initFooter = () => {
     document.getElementById('version')!.textContent = 'v' + chrome.runtime.getManifest().version;
@@ -160,6 +256,7 @@ const initFooter = () => {
 document.addEventListener('DOMContentLoaded', () => {
     initTabs();
     initStatus();
+    initSettings();
     initGuide();
     initFooter();
 });

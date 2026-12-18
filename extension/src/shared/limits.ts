@@ -1,4 +1,4 @@
-// The ranges the scripts keep the video's playback in.
+// The ranges the scripts keep values in: the video's playback, and the offsets typed in the popup.
 
 // a range of values
 export interface Limit {
@@ -17,6 +17,22 @@ export const PLAYBACK_LIMITS = Object.freeze({
         max: 16
     }),
     volume: Object.freeze({
+        min: 0,
+        max: 100
+    })
+});
+
+// range of an offset typed in the popup, by storage key, min excluded and max included
+export const OFFSET_LIMITS = Object.freeze({
+    time_offset: Object.freeze({
+        min: 0,
+        max: 99999
+    }),
+    speed_offset: Object.freeze({
+        min: 0,
+        max: 16
+    }),
+    volume_offset: Object.freeze({
         min: 0,
         max: 100
     })

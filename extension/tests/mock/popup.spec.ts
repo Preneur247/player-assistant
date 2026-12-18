@@ -1,10 +1,10 @@
 // The popup (popup.ts): the header, the Status, Settings and Support tabs with one main area shown at a time,
-// the Status of the controlled video, the Guide shown from the ? button, and the footer with the version. The
+// the Status of the controlled video, the Settings, the Guide shown from the ? button, and the footer with the version. The
 // details the content script gives the Status (status.ts) are tested here too.
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { test, expect, activate, askStatus, openPopup, openVideoPage, playVideo, setStorage, setVideo, waitForMedia, DIST, VIDEO_SITE } from '../fixtures.ts';
+import { test, expect, activate, askStatus, getStorage, getVideo, openPopup, openVideoPage, playVideo, setStorage, setVideo, waitForMedia, DIST, VIDEO_SITE } from '../fixtures.ts';
 
 const TABS = ['status', 'settings', 'support'];
 
@@ -114,6 +114,178 @@ test.describe('Guide', () => {
         });
         const popup = await openPopup(context, background, extensionId, page);
         await expect.poll(() => getAmounts(popup)).toEqual(['10', '0.5', '20']);
+    });
+});
+
+test.describe('Settings', () => {
+    const FIELDS = ['#time_offset', '#speed_offset', '#volume_offset'];
+
+    // the Settings tab of a popup next to the video page
+    const openSettings = async (context: BrowserContext, background: Worker, extensionId: string, page: Page) => {
+        const popup = await openPopup(context, background, extensionId, page);
+        await popup.click('#settings_tab');
+        return popup;
+    };
+
+    // types `text` into the field and presses Enter, as the user does
+    const enterOffset = async (popup: Page, field: string, text: string) => {
+        await popup.locator(field).fill(text);
+        await popup.locator(field).press('Enter');
+    };
+
+    const expectFields = async (popup: Page, values: string[]) => {
+        for (const [i, field] of FIELDS.entries()) await expect(popup.locator(field)).toHaveValue(values[i]);
+    };
+
+    test('shows the step sizes, the defaults for those not stored, and the Turn on and Turn off controls', async ({ context, page, background, extensionId }) => {
+        await setStorage(background, { time_offset: 8 });
+        const popup = await openSettings(context, background, extensionId, page);
+        await expect(popup.locator('#settings .set_title')).toHaveText(['Step sizes', 'Turn on', 'Turn off']);
+        await expectFields(popup, ['8', '0.25', '10']);
+        await expect(popup.locator('#settings .unit')).toHaveText(['s', 'x', '%']);
+        await expect(popup.locator('#auto_on')).toHaveText('Any Video');
+        await expect(popup.locator('#off_out_of_view')).toHaveAttribute('aria-checked', 'false');
+        // all of it fits without scrolling
+        expect(await popup.locator('main').evaluate((main) => main.scrollHeight - main.clientHeight)).toBe(0);
+    });
+
+    test('Enter saves the typed step size, and the shortcuts and the Guide use it at once', async ({ context, page, background, extensionId }) => {
+        await activate(page, background);
+        const popup = await openSettings(context, background, extensionId, page);
+        await enterOffset(popup, '#time_offset', '12');
+        await enterOffset(popup, '#speed_offset', '0.5');
+        await enterOffset(popup, '#volume_offset', '25');
+        await expect.poll(() => getStorage(background)).toEqual({
+            time_offset: 12,
+            speed_offset: 0.5,
+            volume_offset: 25
+        });
+        await popup.getByRole('button', { name: 'Guide' }).click();
+        await expect(popup.locator('[data-offset]')).toHaveText(['12', '0.5', '25']);
+
+        await page.bringToFront();
+        await setVideo(page, { volume: 0.5 });
+        for (const key of ['d', 'e', 'w']) await page.keyboard.press(key);
+        expect(await getVideo(page)).toMatchObject({
+            time: 12,
+            speed: 1.5,
+            volume: 75
+        });
+    });
+
+    test('leaving a field saves it', async ({ context, page, background, extensionId }) => {
+        const popup = await openSettings(context, background, extensionId, page);
+        await popup.locator('#speed_offset').fill('0.5');
+        await popup.locator('#speed_offset').press('Tab');
+        await expect.poll(() => getStorage(background)).toEqual({ speed_offset: 0.5 });
+    });
+
+    test('a step size above its maximum is saved as the maximum, and the volume as a whole percent', async ({ context, page, background, extensionId }) => {
+        const popup = await openSettings(context, background, extensionId, page);
+        await enterOffset(popup, '#time_offset', '99999');
+        await enterOffset(popup, '#speed_offset', '17');
+        await enterOffset(popup, '#volume_offset', '5.5');
+        await expect.poll(() => getStorage(background)).toEqual({
+            time_offset: 99999,
+            speed_offset: 16,
+            volume_offset: 6
+        });
+        await expectFields(popup, ['99999', '16', '6']);
+    });
+
+    test('unusable input puts the current step size back and saves nothing', async ({ context, page, background, extensionId }) => {
+        await setStorage(background, { time_offset: 7 });
+        const popup = await openSettings(context, background, extensionId, page);
+        for (const text of ['0', '-1', 'abc', '', '123456']) {
+            await enterOffset(popup, '#time_offset', text);
+            await expect(popup.locator('#time_offset')).toHaveValue('7');
+        }
+        expect(await getStorage(background)).toEqual({ time_offset: 7 });
+    });
+
+    test('− and + step by 5 seconds, 0.25x and 5%, never down to 0', async ({ context, page, background, extensionId }) => {
+        const popup = await openSettings(context, background, extensionId, page);
+        await popup.locator('[data-key="time_offset"] .step_up').click();
+        await popup.locator('[data-key="speed_offset"] .step_up').click();
+        await popup.locator('[data-key="volume_offset"] .step_down').click();
+        await expectFields(popup, ['10', '0.5', '5']);
+        await popup.locator('[data-key="volume_offset"] .step_down').click();
+        await expectFields(popup, ['10', '0.5', '5']);
+        await expect.poll(() => getStorage(background)).toEqual({
+            time_offset: 10,
+            speed_offset: 0.5,
+            volume_offset: 5
+        });
+    });
+
+    test('Reset to defaults saves and shows 5, 0.25 and 10', async ({ context, page, background, extensionId }) => {
+        await setStorage(background, {
+            time_offset: 12,
+            speed_offset: 0.5,
+            volume_offset: 25
+        });
+        const popup = await openSettings(context, background, extensionId, page);
+        await expectFields(popup, ['12', '0.5', '25']);
+        await popup.getByRole('button', { name: 'Reset to defaults' }).click();
+        await expectFields(popup, ['5', '0.25', '10']);
+        await expect.poll(() => getStorage(background)).toEqual({
+            time_offset: 5,
+            speed_offset: 0.25,
+            volume_offset: 10
+        });
+    });
+
+    test('the menu opens with a check on the chosen option, and choosing one closes it', async ({ context, page, background, extensionId }) => {
+        const popup = await openSettings(context, background, extensionId, page);
+        const button = popup.locator('#auto_on');
+        const menu = popup.locator('#auto_on_menu');
+        await expect(button).toHaveAttribute('aria-haspopup', 'true');
+
+        await button.click();
+        await expect(menu).toBeVisible();
+        await expect(button).toHaveAttribute('aria-expanded', 'true');
+        await expect(menu.getByRole('menuitemradio')).toHaveText(['Off', 'Any Video', 'With Sound']);
+        await expect(menu.getByRole('menuitemradio', { name: 'Any Video' })).toHaveAttribute('aria-checked', 'true');
+        await expect(menu.getByRole('menuitemradio', { name: 'Any Video' })).toBeFocused();
+
+        await menu.getByRole('menuitemradio', { name: 'With Sound' }).click();
+        await expect(menu).toBeHidden();
+        await expect(button).toHaveText('With Sound');
+        await expect(button).toHaveAttribute('aria-expanded', 'false');
+        await expect(button).toBeFocused();
+    });
+
+    test('Escape, a click outside or Tab out of the menu closes it without a change', async ({ context, page, background, extensionId }) => {
+        const popup = await openSettings(context, background, extensionId, page);
+        const button = popup.locator('#auto_on');
+        const menu = popup.locator('#auto_on_menu');
+
+        await button.click();
+        await popup.keyboard.press('Escape');
+        await expect(menu).toBeHidden();
+        await expect(button).toBeFocused();
+
+        await button.click();
+        await popup.locator('.set_title').first().click();
+        await expect(menu).toBeHidden();
+
+        await button.click();
+        for (let i = 0; i < 3; i++) await popup.keyboard.press('Tab'); // past With Sound
+        await expect(menu).toBeHidden();
+        await expect(button).toHaveText('Any Video');
+    });
+
+    test('the scroll switch turns on and off; the always-on switches stay on', async ({ context, page, background, extensionId }) => {
+        const popup = await openSettings(context, background, extensionId, page);
+        const scroll_switch = popup.getByRole('switch', { name: 'When it scrolls out of view' });
+        await scroll_switch.click();
+        await expect(scroll_switch).toHaveAttribute('aria-checked', 'true');
+        await scroll_switch.click();
+        await expect(scroll_switch).toHaveAttribute('aria-checked', 'false');
+        for (const name of ['Click a video', 'Click outside the video']) {
+            await expect(popup.getByRole('switch', { name })).toBeDisabled();
+            await expect(popup.getByRole('switch', { name })).toHaveAttribute('aria-checked', 'true');
+        }
     });
 });
 

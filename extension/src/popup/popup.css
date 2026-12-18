@@ -366,6 +366,200 @@ main {
     background: var(--red);
 }
 
+/* Settings: step sizes, then how a video turns on and off; one setting per row, its control on the right */
+
+.set_title {
+    margin-bottom: 2px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--red);
+}
+
+.set_title:not(:first-child) {
+    margin-top: 8px;
+}
+
+.set_row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 40px;
+    padding: 5px 0;
+}
+
+.set_row + .set_row {
+    border-top: 1px solid var(--line);
+}
+
+.set_name {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* a step size between its − and + */
+.stepper {
+    display: flex;
+    align-items: center;
+    height: 30px;
+    overflow: hidden;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+}
+
+.stepper:focus-within {
+    border-color: var(--red);
+    box-shadow: 0 0 0 3px var(--red-tint);
+}
+
+.stepper button {
+    width: 28px;
+    height: 100%;
+    background: var(--soft);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--red);
+}
+
+.stepper input {
+    width: 46px;
+    height: 100%;
+    border: 0;
+    outline: none;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    text-align: right;
+}
+
+.stepper .unit {
+    width: 20px;
+    padding-left: 3px;
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.reset {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 2px;
+}
+
+.reset button {
+    padding: 4px 10px;
+    border: 1px solid var(--red-line);
+    border-radius: 99px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--red);
+}
+
+/* on when aria-checked; a disabled one is always on */
+.switch {
+    flex: none;
+    position: relative;
+    width: 34px;
+    height: 20px;
+    border-radius: 99px;
+    background: #d4d4d4;
+    transition: background .15s;
+}
+
+.switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+    transition: left .15s;
+}
+
+.switch[aria-checked="true"] {
+    background: var(--red);
+}
+
+.switch[aria-checked="true"]::after {
+    left: 16px;
+}
+
+.switch:disabled {
+    opacity: .5;
+    cursor: default;
+}
+
+/* a menu button and its menu, which opens over it with the chosen option on the button */
+.choice {
+    position: relative;
+}
+
+.choice_button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 4px 3px 8px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.choice_button[aria-expanded="true"] {
+    background: var(--soft);
+}
+
+.chevrons {
+    width: 14px;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 16' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 7 4l2.5 2.5M4.5 9.5 7 12l2.5-2.5'/%3E%3C/svg%3E") center no-repeat;
+}
+
+.menu {
+    position: absolute;
+    right: -6px;
+    z-index: 5;
+    min-width: 150px;
+    padding: 5px;
+    border: 1px solid rgba(0, 0, 0, .08);
+    border-radius: 9px;
+    background: #fafafa;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .08);
+}
+
+.menu button {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 5px 10px 5px 6px;
+    border-radius: 5px;
+    font-size: 12.5px;
+    text-align: left;
+}
+
+.menu button::before {
+    content: "";
+    width: 18px;
+    font-size: 11px;
+    font-weight: 800;
+    text-align: center;
+}
+
+.menu button[aria-checked="true"]::before {
+    content: "✓";
+}
+
+.menu button:hover,
+.menu button:focus-visible {
+    outline: none;
+    background: var(--red);
+    color: #fff;
+}
+
 /* Guide */
 
 .guide_bar {

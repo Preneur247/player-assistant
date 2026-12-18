@@ -77,7 +77,68 @@
                         </div>
                     </div>
                 </section>
-                <section id="settings" role="tabpanel" aria-labelledby="settings_tab"></section>
+                <section id="settings" role="tabpanel" aria-labelledby="settings_tab">
+                    <h3 class="set_title">Step sizes</h3>
+                    <div class="set_row">
+                        <label class="set_name" for="time_offset">Seek</label>
+                        <div class="stepper" data-key="time_offset" data-step="5">
+                            <button class="step_down" aria-label="Less">−</button>
+                            <input id="time_offset" inputmode="decimal" autocomplete="off">
+                            <span class="unit">s</span>
+                            <button class="step_up" aria-label="More">+</button>
+                        </div>
+                    </div>
+                    <div class="set_row">
+                        <label class="set_name" for="speed_offset">Speed</label>
+                        <div class="stepper" data-key="speed_offset" data-step="0.25">
+                            <button class="step_down" aria-label="Less">−</button>
+                            <input id="speed_offset" inputmode="decimal" autocomplete="off">
+                            <span class="unit">x</span>
+                            <button class="step_up" aria-label="More">+</button>
+                        </div>
+                    </div>
+                    <div class="set_row">
+                        <label class="set_name" for="volume_offset">Volume</label>
+                        <div class="stepper" data-key="volume_offset" data-step="5">
+                            <button class="step_down" aria-label="Less">−</button>
+                            <input id="volume_offset" inputmode="decimal" autocomplete="off">
+                            <span class="unit">%</span>
+                            <button class="step_up" aria-label="More">+</button>
+                        </div>
+                    </div>
+                    <div class="reset">
+                        <button id="reset_offsets">↺ Reset to defaults</button>
+                    </div>
+
+                    <h3 class="set_title">Turn on</h3>
+                    <div class="set_row">
+                        <span id="click_on_label" class="set_name">Click a video</span>
+                        <button class="switch" role="switch" aria-checked="true" aria-labelledby="click_on_label" disabled></button>
+                    </div>
+                    <div class="set_row">
+                        <span id="auto_on_label" class="set_name">When a video starts playing</span>
+                        <div class="choice">
+                            <button id="auto_on" class="choice_button" aria-haspopup="true" aria-expanded="false" aria-labelledby="auto_on_label auto_on">
+                                <span id="auto_on_value"></span><span class="chevrons" aria-hidden="true"></span>
+                            </button>
+                            <div id="auto_on_menu" class="menu" hidden>
+                                <button role="menuitemradio" data-value="off">Off</button>
+                                <button role="menuitemradio" data-value="any">Any Video</button>
+                                <button role="menuitemradio" data-value="sound">With Sound</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h3 class="set_title">Turn off</h3>
+                    <div class="set_row">
+                        <span id="click_off_label" class="set_name">Click outside the video</span>
+                        <button class="switch" role="switch" aria-checked="true" aria-labelledby="click_off_label" disabled></button>
+                    </div>
+                    <div class="set_row">
+                        <span id="out_of_view_label" class="set_name">When it scrolls out of view</span>
+                        <button id="off_out_of_view" class="switch" role="switch" aria-checked="false" aria-labelledby="out_of_view_label"></button>
+                    </div>
+                </section>
                 <section id="support" role="tabpanel" aria-labelledby="support_tab"></section>
             </main>
         </div>
