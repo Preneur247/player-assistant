@@ -25,7 +25,7 @@ export const offsets: Offsets = { ...DEFAULT_OFFSETS };
 // ==== 2. Loading ====
 
 // stored offsets, defaults for anything not stored
-const loadOffsets = async () => {
+export const loadOffsets = async () => {
     Object.assign(offsets, await chrome.storage.local.get<Offsets>(DEFAULT_OFFSETS));
 };
 
