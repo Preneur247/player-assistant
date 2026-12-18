@@ -461,19 +461,19 @@ main {
     line-height: 20px;
 }
 
-.ways {
+.points {
     list-style: none;
     margin-bottom: 4px;
 }
 
-.steps .ways li {
+.steps .points li {
     position: relative;
     padding-left: 12px;
     margin-bottom: 0;
     counter-increment: none;
 }
 
-.steps .ways li::before {
+.steps .points li::before {
     content: '';
     top: 8px;
     width: 4px;
