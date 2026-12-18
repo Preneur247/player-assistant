@@ -1,5 +1,6 @@
 // Netflix (netflix.ts and netflix-player.ts) on a stand-in watch page whose fake player API records each call:
-// turning on and off with the watch page, and every shortcut. Default offsets: 5 seconds, 0.25x and 10%.
+// turning on with the watch page's video, as on regular sites, off after leaving it, and every shortcut. Each test starts with the
+// video clicked, which turns Player Assistant on. Default offsets: 5 seconds, 0.25x and 10%.
 import type { Page } from '@playwright/test';
 import { test, expect, getToolbarState, getVideo, leaveWatchPage, openNetflix, setVideo, MEDIA_SECONDS } from '../fixtures.ts';
 
@@ -13,6 +14,17 @@ const setTextTracks = (page: Page, tags: string[]) => page.evaluate((tags) => {
     window.textTrack = window.textTracks[0];
 }, tags);
 
+// comes back to a watch page the way Netflix does: an in-app navigation that adds a player, which starts playing
+// with `properties` such as `muted`; resolves once it plays
+const watchAgain = (page: Page, properties: Partial<HTMLVideoElement> = {}) => page.evaluate((properties) => {
+    history.pushState({}, '', '/watch/2');
+    const video = document.createElement('video');
+    video.src = '/media.wav';
+    Object.assign(video, properties);
+    document.body.append(video);
+    return video.play();
+}, properties);
+
 test.beforeEach(async ({ page, background }) => {
     await openNetflix(page, background);
 });
@@ -21,6 +33,64 @@ test('turns on on a watch page and off after leaving it', async ({ page, backgro
     expect(await getToolbarState(background, page)).toBe('on');
     await leaveWatchPage(page);
     await expect.poll(() => getToolbarState(background, page)).toBe('off');
+});
+
+test('turns on again once the next watch page\'s video plays', async ({ page, background }) => {
+    await leaveWatchPage(page);
+    await expect.poll(() => getToolbarState(background, page)).toBe('off');
+    await watchAgain(page);
+    await expect.poll(() => getToolbarState(background, page)).toBe('on');
+});
+
+test('turns on when Netflix starts the episode before adding its video to the page', async ({ page, background }) => {
+    await leaveWatchPage(page);
+    await expect.poll(() => getToolbarState(background, page)).toBe('off');
+    await page.evaluate(async () => {
+        history.pushState({}, '', '/watch/2');
+        const video = document.createElement('video');
+        video.src = '/media.wav';
+        await video.play();
+        document.body.append(video);
+    });
+    await expect.poll(() => getToolbarState(background, page)).toBe('on');
+});
+
+test('turns on when the next watch page\'s video plays muted', async ({ page, background }) => {
+    await leaveWatchPage(page);
+    await expect.poll(() => getToolbarState(background, page)).toBe('off');
+    await watchAgain(page, { muted: true });
+    await expect.poll(() => getToolbarState(background, page)).toBe('on');
+});
+
+test('a click on a watch page\'s video that is not playing turns it on', async ({ page, background }) => {
+    await leaveWatchPage(page);
+    await expect.poll(() => getToolbarState(background, page)).toBe('off');
+    await page.evaluate(() => {
+        history.pushState({}, '', '/watch/2');
+        const video = document.createElement('video');
+        video.src = '/media.wav';
+        document.body.append(video);
+    });
+    await page.waitForTimeout(300);
+    expect(await getToolbarState(background, page)).toBe('off');
+    await page.locator(VIDEO).click();
+    await expect.poll(() => getToolbarState(background, page)).toBe('on');
+});
+
+test('a trailer playing on the browse page turns it on, but its keys run no player command', async ({ page, background }) => {
+    await leaveWatchPage(page);
+    await expect.poll(() => getToolbarState(background, page)).toBe('off');
+    await page.evaluate(() => {
+        window.sessionIds = ['preview-1']; // no episode is watched
+        const video = document.createElement('video');
+        video.src = '/media.wav';
+        document.body.append(video);
+        return video.play();
+    });
+    await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    await page.keyboard.press('d');
+    await page.waitForTimeout(300);
+    expect(await getCalls(page)).toEqual([]);
 });
 
 test('D and A seek through Netflix\'s player, never before the start', async ({ page }) => {
@@ -119,9 +189,11 @@ test('C passes over a track whose tag cannot be read', async ({ page }) => {
     await expect.poll(() => getCalls(page)).toEqual([['setTextTrack', 'zh-TW']]);
 });
 
-test('N clicks the next-episode button, also the one shown at the end of an episode', async ({ page }) => {
+test('N clicks the next-episode button, also the one shown at the end of an episode', async ({ page, background }) => {
     await page.keyboard.press('n');
     expect(await getCalls(page)).toEqual([['nextEpisode']]);
+    await page.waitForTimeout(600);
+    expect(await getToolbarState(background, page)).toBe('on'); // a click the page makes is not a click outside
 
     await page.evaluate(() => {
         document.querySelector('[data-uia="control-next"]')!.remove();
@@ -164,18 +236,13 @@ test('shortcuts work once again after coming back to a watch page', async ({ pag
     await leaveWatchPage(page);
     await expect.poll(() => getToolbarState(background, page)).toBe('off');
 
-    // comes back the way Netflix does: an in-app navigation that adds a player
-    await page.evaluate(() => new Promise((resolve) => {
-        history.pushState({}, '', '/watch/2');
-        const video = document.createElement('video');
-        video.src = '/media.wav';
-        video.addEventListener('loadedmetadata', () => {
-            video.currentTime = 20;
-            resolve(null);
-        }, { once: true });
-        document.body.append(video);
-    }));
+    await watchAgain(page);
     await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    await page.evaluate(() => {
+        const video = document.querySelector('video')!;
+        video.pause();
+        video.currentTime = 20;
+    });
 
     await page.keyboard.press('d');
     await expect.poll(() => getCalls(page)).toEqual([['seek', 25000]]);
@@ -183,16 +250,20 @@ test('shortcuts work once again after coming back to a watch page', async ({ pag
     expect(await getCalls(page)).toEqual([['seek', 25000]]); // and only once
 });
 
-test('shortcuts follow the new video when Netflix replaces it for the next episode', async ({ page }) => {
-    await page.evaluate(() => new Promise((resolve) => {
+test('shortcuts follow the new video once it plays, when Netflix replaces it for the next episode', async ({ page, background }) => {
+    await page.evaluate(() => {
         const video = document.createElement('video');
         video.src = '/media.wav';
-        video.addEventListener('loadedmetadata', () => {
-            video.currentTime = 20;
-            resolve(null);
-        }, { once: true });
         document.querySelector('video')!.replaceWith(video);
-    }));
+        return video.play();
+    });
+    await page.waitForTimeout(600); // the old video's off, then the new one's on
+    await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    await page.evaluate(() => {
+        const video = document.querySelector('video')!;
+        video.pause();
+        video.currentTime = 20;
+    });
     await page.keyboard.press('d');
     await expect.poll(() => getCalls(page)).toEqual([['seek', 25000]]);
 });

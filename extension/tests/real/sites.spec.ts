@@ -1,13 +1,13 @@
 // Real sites (generic.ts): the same checks on players the tests did not write. Each site covers a case the
 // stand-in pages can only imitate:
-//   YouTube     its own player, which handles Space, M and F itself
+//   YouTube     its own player, which handles Space, M and F itself, and starts the video by itself
 //   MDN         a plain <video> with the browser's controls, in an iframe from another site
 //   w3schools   a plain <video> with the browser's controls, on the page itself
 // A site that cannot be reached, or asks to confirm the visitor is human, skips its tests instead of failing.
 // YouTube is skipped on CI, whose cloud servers it treats as bots; it runs locally.
 // Default offsets: 5 seconds, 0.25x and 10%.
 import { test, expect, activate, getToolbarState, getVideoState, type Position } from '../fixtures.ts';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Worker } from '@playwright/test';
 
 // the toggles run this long after the key unless the site handled it (SITE_HANDLE_DELAY), plus a margin for
 // a real site
@@ -19,6 +19,8 @@ interface RealSite {
     findVideo: (page: Page) => Promise<Locator>; // the video to test, once the page shows it
     clickAt?: Position; // where to click the video, away from anything the site draws over it; the centre if unset
     skipOnCi?: boolean; // the site treats cloud servers such as GitHub's as bots
+    playsByItself?: boolean; // the site starts the video, which turns Player Assistant on before any click
+    leaveVideo?: (page: Page) => Promise<void>; // goes to a page of the site without the video, without a page load
 }
 
 // YouTube may ask to confirm the visitor is human, as it does for cloud servers such as GitHub's: with a "not a
@@ -45,6 +47,8 @@ const SITES: RealSite[] = [
         name: 'YouTube',
         url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', // Big Buck Bunny, from the Blender Foundation
         skipOnCi: true,
+        playsByItself: true,
+        leaveVideo: (page) => page.locator('ytd-topbar-logo-renderer a').first().click(), // the home page
         findVideo: async (page) => {
             const video = page.locator('#movie_player video');
             const human_check = findHumanCheck(page);
@@ -104,6 +108,13 @@ const resetVideo = (video: Locator) => video.evaluate((video: HTMLVideoElement) 
     video.muted = false;
 });
 
+// clicks the video until Player Assistant is on, then waits for the site's own click handling, which YouTube
+// delays to tell a click from a double-click
+const activateAndSettle = async (page: Page, background: Worker, video: Locator, site: RealSite) => {
+    await activate(page, background, video, site.clickAt);
+    await page.waitForTimeout(TOGGLE_WAIT);
+};
+
 const pressAndWait = async (page: Page, key: string) => {
     await page.keyboard.press(key);
     await page.waitForTimeout(TOGGLE_WAIT);
@@ -115,8 +126,8 @@ for (const site of SITES) {
 
         test('a click turns Player Assistant on and the keys change the video', async ({ page, background }) => {
             const video = await openSite(page, site);
-            expect(await getToolbarState(background, page)).toBe('off');
-            await activate(page, background, video, site.clickAt);
+            if (!site.playsByItself) expect(await getToolbarState(background, page)).toBe('off');
+            await activateAndSettle(page, background, video, site);
             await resetVideo(video);
             const getState = () => getVideoState(video);
 
@@ -148,9 +159,29 @@ for (const site of SITES) {
             });
         });
 
+        if (site.playsByItself) {
+            test('the video playing turns Player Assistant on without a click', async ({ page, background }) => {
+                const video = await openSite(page, site);
+                await expect.poll(() => getToolbarState(background, page)).toBe('on');
+
+                await resetVideo(video); // paused, which keeps it on
+                await page.keyboard.press('d');
+                await expect.poll(async () => (await getVideoState(video)).time).toBeCloseTo(5, 1);
+            });
+        }
+
+        if (site.leaveVideo) {
+            test('leaving the video\'s page turns Player Assistant off', async ({ page, background }) => {
+                const video = await openSite(page, site);
+                await activateAndSettle(page, background, video, site);
+                await site.leaveVideo!(page);
+                await expect.poll(() => getToolbarState(background, page)).toBe('off');
+            });
+        }
+
         test('Space, M and F toggle once', async ({ page, background }) => {
             const video = await openSite(page, site);
-            await activate(page, background, video, site.clickAt);
+            await activateAndSettle(page, background, video, site);
             await resetVideo(video);
             const getState = () => getVideoState(video);
             const isFullscreen = () => page.evaluate(() => document.fullscreenElement !== null);

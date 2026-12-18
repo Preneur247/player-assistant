@@ -93,6 +93,26 @@ Apply these to code you write or change; do not reformat untouched files.
 
 The repo's `.claude/CLAUDE.md` adds to these rules.
 
-## Step 3 — Commits and PRs
+## Step 3 — Dev version name
+
+While a version is in development, `extension/src/manifest.json` has a
+`"version_name"`, which `chrome://extensions` shows in place of the version, so
+the user can tell which build Chrome has loaded:
+
+```
+"version_name": "<next version>.dev-<MMDDHHmm>"
+```
+
+- `<next version>` is the version being developed, as planned with the user,
+  for example `2.0.0`. Ask if it is not known.
+- `<MMDDHHmm>` is the local date and 24-hour time of the build:
+  `date +%m%d%H%M`, for example `12181136` for 18 December, 11:36.
+- Update it every time you rebuild `extension/dist/` for the user to load in
+  Chrome, before the build, and tell them the new name.
+- Never change `"version"` for this: Chrome accepts only numbers there, and a
+  new `"version"` reaching main publishes a release. The `release` skill
+  removes `"version_name"`.
+
+## Step 4 — Commits and PRs
 
 Use the `commit` and `create-pr` skills, and the `release` skill to publish a version.

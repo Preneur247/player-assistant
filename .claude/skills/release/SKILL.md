@@ -48,6 +48,8 @@ The version is `MAJOR.MINOR.PATCH` ([SemVer](https://semver.org)), from the Conv
 
 1. Create `release/<version>` from main, for example `release/1.2.0`.
 2. Set `"version"` in `extension/src/manifest.json`. It is the only place the version is kept.
+   - Remove `"version_name"` if it is there: the `dev` skill sets it to a dev build name such as `2.0.0.dev-12181136`, which a release must not show.
+   - Check that `"version"` is exactly `MAJOR.MINOR.PATCH`, three whole numbers and nothing else, for example `2.0.0`; fix it before going on.
 3. Add the entry at the top of `CHANGELOG.md`, in the format already there:
 
    ```markdown

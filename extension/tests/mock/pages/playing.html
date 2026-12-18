@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Video playing before the content script starts</title>
+</head>
+<body>
+    <video id="first" src="/media.wav" autoplay></video>
+    <!-- a test delays this script, which holds back DOMContentLoaded and so the content script, while the video plays -->
+    <script src="/slow.js"></script>
+</body>
+</html>
