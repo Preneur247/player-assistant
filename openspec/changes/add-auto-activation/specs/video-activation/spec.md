@@ -97,7 +97,7 @@ A click that lands outside any video SHALL release the frame's active video and 
 ## MODIFIED Requirements
 
 ### Requirement: Toolbar icon and popup reflect activation
-When a video is activated, the content script SHALL send an `action: on` message to the background worker at once, which SHALL set the per-tab toolbar icon to `action_on.png` and enable `popup.html` for that tab. When a video is deactivated, it SHALL send `action: off`, and the background worker SHALL restore `action_off.png` and remove the popup for that tab.
+When a video is activated, the content script SHALL send an `action: on` message to the background worker at once, which SHALL set the per-tab toolbar icon to the colored on icon and enable `popup.html` for that tab. When a video is deactivated, it SHALL send `action: off`, and the background worker SHALL restore the gray off icon and remove the popup for that tab.
 
 #### Scenario: Activation updates the icon
 - **WHEN** a video is activated in a tab

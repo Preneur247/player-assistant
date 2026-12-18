@@ -5,8 +5,15 @@ import type { Offsets } from '../shared/offsets.ts';
 
 // ==== 1. Toolbar icon ====
 
-const ICON_ON = '../assets/action_on.png';
-const ICON_OFF = '../assets/action_off.png';
+// 32 px for high-density screens
+const ICON_ON = {
+    16: '../assets/action-on-16.png',
+    32: '../assets/action-on-32.png'
+};
+const ICON_OFF = {
+    16: '../assets/action-off-16.png',
+    32: '../assets/action-off-32.png'
+};
 const POPUP = 'popup/popup.html';
 
 // generic.js and netflix.js report whether Player Assistant is on in their tab; generic.js, which runs in every
@@ -35,9 +42,7 @@ chrome.runtime.onMessage.addListener((message: ActiveMessage, sender) => {
         tabId
     });
     chrome.action.setIcon({
-        path: {
-            16: on ? ICON_ON : ICON_OFF
-        },
+        path: on ? ICON_ON : ICON_OFF,
         tabId
     });
     if (on && message.frame) {
