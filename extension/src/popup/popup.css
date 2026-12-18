@@ -2,6 +2,8 @@
     --red: #e8141c;
     --red-dark: #b00c12;
     --red-tint: #fdecec;
+    --red-line: #f6c9cb;
+    --soft: #f4f4f4;
     --ink: #262626;
     --muted: #767676;
     --line: #ececec;
@@ -14,8 +16,8 @@
 }
 
 body {
-    width: 320px;
-    height: 470px;
+    width: 360px;
+    height: 540px;
     display: flex;
     flex-direction: column;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", sans-serif;
@@ -108,6 +110,260 @@ main {
     flex: 1;
     padding: 14px 16px;
     overflow: auto;
+}
+
+/* Status with no video turned on */
+
+/* in the middle of the tab */
+.status_empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding-bottom: 12px;
+    text-align: center;
+}
+
+.status_empty[hidden] {
+    display: none;
+}
+
+.empty_icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 74px;
+    height: 74px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    background: var(--red-tint);
+}
+
+.empty_icon svg {
+    width: 34px;
+    height: 34px;
+    fill: none;
+    stroke: var(--red);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.status_empty h3 {
+    margin-bottom: 6px;
+    font-size: 15px;
+}
+
+.status_empty p {
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+.guide_link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 18px;
+    padding: 8px 14px;
+    border: 1.5px solid var(--red-line);
+    border-radius: 99px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--red);
+}
+
+.guide_mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border: 1.6px solid currentColor;
+    border-radius: 50%;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+/* Status of the controlled video: its cover, with the title and site over it, then a row each for time, speed
+   and volume, which share the rest of the height */
+
+#status {
+    height: 100%;
+}
+
+#status_video {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+}
+
+#status_video[hidden] {
+    display: none;
+}
+
+/* the cover fills a 16:9 box; the title and site sit on a shade at its bottom */
+.now {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #000;
+}
+
+.now::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, rgba(0, 0, 0, .85) 0%, rgba(0, 0, 0, .35) 45%, transparent 70%);
+}
+
+.now[data-cover="thumbnail"] #cover_image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* the site's icon in the middle, on gray and above the shade; its first letter when the icon does not load */
+.now[data-cover="site-icon"] {
+    background: #3a3a3a;
+}
+
+.now[data-cover="site-icon"] #cover_image {
+    position: relative;
+    z-index: 1;
+    width: 40px;
+    height: 40px;
+}
+
+#cover_image:not([hidden]) + .cover_letter {
+    display: none;
+}
+
+.cover_letter {
+    position: relative;
+    z-index: 1;
+    font-size: 36px;
+    font-weight: 800;
+    color: rgba(255, 255, 255, .7);
+    text-transform: uppercase;
+}
+
+/* playing or paused, at the top right of the cover */
+.play_state {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 1;
+    display: flex;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, .6);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #fff;
+}
+
+.now[data-paused="false"] .play_state {
+    background: var(--red);
+}
+
+.about {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 10px;
+    z-index: 1;
+    color: #fff;
+}
+
+.video_title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.video_site {
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, .8);
+}
+
+.playback {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+/* the label, bar and value centered on one line */
+.row {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 62px 1fr auto;
+    align-items: center;
+    gap: 10px;
+}
+
+.row + .row {
+    border-top: 1px solid var(--line);
+}
+
+.row_label {
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+}
+
+.row_value {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 3px;
+    min-width: 92px;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.row_value small {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.bar {
+    height: 6px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: var(--soft);
+}
+
+.bar i {
+    display: block;
+    height: 100%;
+    border-radius: 99px;
+    background: var(--red);
 }
 
 /* Guide */

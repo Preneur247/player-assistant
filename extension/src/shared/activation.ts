@@ -148,7 +148,7 @@ const reportActive = (on: boolean) => {
 
 const onMessage = (message: AskMessage | ReleaseMessage, sender: chrome.runtime.MessageSender, sendResponse: (response: unknown) => void) => {
     // popup: the popup asks every frame; a frame without an activated video stays silent
-    if (message.msg == 'ask' && active) sendResponse(getStatus(active.player));
+    if (message.msg == 'ask' && active) sendResponse(getStatus(active.player, active.video));
     // background worker: another frame of the tab turned on
     else if (message.msg == 'release' && message.keep != FRAME_ID) releaseVideo();
 };
