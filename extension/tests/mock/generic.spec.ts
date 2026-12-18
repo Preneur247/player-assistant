@@ -1,6 +1,7 @@
-// Regular sites (generic.ts): choosing the video by clicking it, and every shortcut on it.
-// Default offsets: 5 seconds, 0.25x and 10%.
-import { test, expect, activate, getVideo, openVideoPage, setVideo, MEDIA_SECONDS } from '../fixtures.ts';
+// Regular sites (generic.ts): choosing the video by clicking it or by playing it, muted or not, one per tab, and
+// every shortcut on it. Default offsets: 5 seconds, 0.25x and 10%.
+import type { Page } from '@playwright/test';
+import { test, expect, activate, getStatusBars, getToolbarState, getVideo, getVideoState, openPopup, openVideoPage, pauseVideo, playVideo, setVideo, MEDIA_SECONDS, VIDEO_SITE } from '../fixtures.ts';
 
 // the toggles run this long after the key unless the site handled it (SITE_HANDLE_DELAY), plus a margin
 const TOGGLE_WAIT = 600;
@@ -21,14 +22,15 @@ test.describe('activation', () => {
         expect((await getVideo(page, '#second')).time).toBe(0);
     });
 
-    test('after a click outside the video, shortcuts wait until the video is clicked again', async ({ page, background }) => {
+    test('a click outside the video turns Player Assistant off, until the video is clicked again', async ({ page, background }) => {
         await openVideoPage(page);
         await activate(page, background);
         await page.click('#outside');
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
         await page.keyboard.press('d');
         expect((await getVideo(page)).time).toBe(0);
 
-        await page.click('#first');
+        await activate(page, background);
         await page.keyboard.press('d');
         expect((await getVideo(page)).time).toBe(5);
     });
@@ -48,6 +50,320 @@ test.describe('activation', () => {
         await activate(page, background, page.frameLocator('#frame').locator('#first'));
         await page.keyboard.press('d');
         expect((await getVideo(frame)).time).toBe(5);
+    });
+});
+
+test.describe('auto activation', () => {
+    test.beforeEach(async ({ page }) => {
+        await openVideoPage(page);
+        await page.waitForTimeout(TOGGLE_WAIT); // give the content script time to load
+    });
+
+    test('a video that starts playing turns on by itself, and keeps the shortcuts once paused', async ({ page, background }) => {
+        await playVideo(page);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await pauseVideo(page);
+        const { time } = await getVideo(page);
+        await page.keyboard.press('d');
+        expect((await getVideo(page)).time).toBeCloseTo(time + 5);
+    });
+
+    test('a video playing muted or at volume 0 turns on too', async ({ page, background }) => {
+        await playVideo(page, { muted: true });
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await playVideo(page, { volume: 0 }, '#second');
+        await pauseVideo(page, '#second');
+        const { time } = await getVideo(page, '#second');
+        await page.keyboard.press('d');
+        expect((await getVideo(page, '#second')).time).toBeCloseTo(time + 5);
+    });
+
+    test('a video that starts playing takes over from the clicked one', async ({ page, background }) => {
+        await activate(page, background);
+        await playVideo(page, {}, '#second');
+        await pauseVideo(page, '#second');
+        const { time } = await getVideo(page, '#second');
+        await page.keyboard.press('d');
+        expect((await getVideo(page, '#second')).time).toBeCloseTo(time + 5);
+        expect((await getVideo(page, '#first')).time).toBe(0);
+    });
+
+    test('a video the page starts before adding it turns on once added', async ({ page, background }) => {
+        await page.evaluate(async () => {
+            const video = document.createElement('video');
+            video.src = '/media.wav';
+            await video.play(); // its playing event fires outside the document
+            document.body.append(video);
+        });
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    });
+
+    test('a video still playing after a click outside stays off', async ({ page, background }) => {
+        await playVideo(page);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await page.click('#outside');
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('off');
+        expect((await getVideo(page)).paused).toBe(false);
+    });
+
+    test('after a click outside, the end of a buffering stall keeps it off', async ({ page, background }) => {
+        await playVideo(page);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await page.click('#outside');
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        // what the browser fires when playback goes on after waiting for data
+        await page.locator('#first').evaluate((video: HTMLVideoElement) => video.dispatchEvent(new Event('playing')));
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('off');
+    });
+
+    test('after a click outside, a video paused and played again turns on', async ({ page, background }) => {
+        await playVideo(page);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await page.click('#outside');
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        await pauseVideo(page);
+        await playVideo(page);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    });
+
+    test('after a click outside, a video whose media is replaced and played turns on', async ({ page, background }) => {
+        await playVideo(page);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await page.click('#outside');
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        await page.locator('#first').evaluate((video: HTMLVideoElement) => {
+            video.src = '/media.wav?next'; // the next item, without pausing first
+            return video.play();
+        });
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    });
+
+    test('a video paused and played again takes over from the one that started after it', async ({ page }) => {
+        await playVideo(page);
+        await playVideo(page, {}, '#second');
+        await page.waitForTimeout(TOGGLE_WAIT); // #second has taken over
+        await pauseVideo(page);
+        await playVideo(page);
+        await pauseVideo(page);
+        await page.waitForTimeout(TOGGLE_WAIT);
+        const { time } = await getVideo(page);
+        await page.keyboard.press('d');
+        expect((await getVideo(page)).time).toBeCloseTo(time + 5);
+    });
+
+    test('a click a page script makes outside the video does not turn it off', async ({ page, background }) => {
+        await activate(page, background);
+        await page.evaluate(() => document.getElementById('outside')!.click());
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('on');
+    });
+
+    test('after a click outside turned it off, a video that starts playing turns on again', async ({ page, background }) => {
+        await activate(page, background);
+        await page.click('#outside');
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        await playVideo(page, {}, '#second');
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await pauseVideo(page, '#second');
+        const { time } = await getVideo(page, '#second');
+        await page.keyboard.press('d');
+        expect((await getVideo(page, '#second')).time).toBeCloseTo(time + 5);
+    });
+
+    test('a removed video turns Player Assistant off', async ({ page, background }) => {
+        await activate(page, background);
+        await page.locator('#first').evaluate((video) => video.remove());
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+    });
+
+    test('a URL change that hides the video turns Player Assistant off', async ({ page, background }) => {
+        await activate(page, background);
+        await page.evaluate(() => {
+            history.pushState({}, '', '/home');
+            document.getElementById('first')!.style.display = 'none';
+        });
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+    });
+
+    test('a URL change that leaves the video shown keeps Player Assistant on', async ({ page, background }) => {
+        await activate(page, background);
+        await page.evaluate(() => history.pushState({}, '', '/next'));
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('on');
+        await page.keyboard.press('d');
+        expect((await getVideo(page)).time).toBe(5);
+    });
+});
+
+test('a video already playing when the content script starts turns on', async ({ page, background }) => {
+    // holds back DOMContentLoaded, and so the content script, until the video plays
+    await page.route('**/slow.js', async (route) => {
+        await page.locator('#first').evaluate((video: HTMLVideoElement) => {
+            if (video.paused) return new Promise((resolve) => video.addEventListener('playing', resolve, { once: true }));
+        });
+        await route.fulfill({
+            contentType: 'text/javascript',
+            body: ''
+        });
+    });
+    await page.goto(VIDEO_SITE + '/playing.html');
+    await expect.poll(() => getToolbarState(background, page)).toBe('on');
+});
+
+test.describe('several videos playing at once', () => {
+    test.beforeEach(async ({ page }) => {
+        await openVideoPage(page);
+        await page.waitForTimeout(TOGGLE_WAIT); // give the content script time to load
+    });
+
+    // which of the videos `d` seeks; they are paused first, which keeps the controlled one
+    const findControlled = async (page: Page, selectors: string[]) => {
+        for (const selector of selectors) await pauseVideo(page, selector);
+        const times = await Promise.all(selectors.map(async (selector) => (await getVideo(page, selector)).time));
+        await page.keyboard.press('d');
+        const seeked = await Promise.all(selectors.map(async (selector, index) => (await getVideo(page, selector)).time - times[index]));
+        return selectors.filter((selector, index) => Math.abs(seeked[index] - 5) < 0.5);
+    };
+
+    test('the video that started last keeps control while both play', async ({ page, background }) => {
+        await playVideo(page);
+        await playVideo(page, {}, '#second');
+        await page.waitForTimeout(TOGGLE_WAIT); // both keep firing timeupdate
+        expect(await getToolbarState(background, page)).toBe('on');
+        expect(await findControlled(page, ['#first', '#second'])).toEqual(['#second']);
+    });
+
+    test('a third video that starts later takes over, and the others do not take it back', async ({ page }) => {
+        await playVideo(page);
+        await playVideo(page, {}, '#second');
+        await page.evaluate(() => {
+            const video = document.createElement('video');
+            video.id = 'third';
+            video.src = '/media.wav';
+            document.body.append(video);
+        });
+        await playVideo(page, {}, '#third');
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await findControlled(page, ['#first', '#second', '#third'])).toEqual(['#third']);
+    });
+
+    test('clicking one of the playing videos hands it control while the other plays on', async ({ page }) => {
+        await playVideo(page);
+        await playVideo(page, {}, '#second');
+        await page.click('#first');
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect((await getVideo(page, '#second')).paused).toBe(false);
+        expect(await findControlled(page, ['#first', '#second'])).toEqual(['#first']);
+    });
+
+    test('after a click outside, none of the playing videos turns on', async ({ page, background }) => {
+        await playVideo(page);
+        await playVideo(page, {}, '#second');
+        await page.click('#outside');
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('off');
+        expect(await findControlled(page, ['#first', '#second'])).toEqual([]);
+    });
+});
+
+// a page like a feed: three videos playing in the page, the third started a second later, and one in an iframe
+test('a page with several videos playing: the last started, the clicked or the replayed one is controlled', async ({ page, background }) => {
+    await openVideoPage(page, '/multi.html');
+    const frame = page.frame({ url: /multi-frame\.html$/ })!;
+    const videos = {
+        a: page.locator('#a'),
+        b: page.locator('#b'),
+        c: page.locator('#c'),
+        d: frame.locator('#d')
+    };
+
+    // which videos `d` seeks, while they all keep playing: those jumping by about 5 seconds
+    const findSeeked = async () => {
+        const times = await Promise.all(Object.values(videos).map(async (video) => (await getVideoState(video)).time));
+        await page.keyboard.press('d');
+        const after = await Promise.all(Object.values(videos).map(async (video) => (await getVideoState(video)).time));
+        return Object.keys(videos).filter((name, index) => after[index] - times[index] > 3);
+    };
+
+    await test.step('the video that starts last takes over', async () => {
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await expect.poll(async () => (await getVideoState(videos.c)).paused).toBe(false);
+        await page.waitForTimeout(TOGGLE_WAIT); // the others keep firing timeupdate
+        expect(await findSeeked()).toEqual(['c']);
+    });
+
+    await test.step('a click hands control to that video', async () => {
+        await page.click('#a');
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await findSeeked()).toEqual(['a']);
+    });
+
+    await test.step('a click outside turns off, and the playing videos stay off', async () => {
+        await page.click('#outside');
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('off');
+        expect(await findSeeked()).toEqual([]);
+    });
+
+    await test.step('a video paused and played again turns on', async () => {
+        await pauseVideo(page, '#b');
+        await playVideo(page, {}, '#b');
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await findSeeked()).toEqual(['b']);
+    });
+
+    await test.step('a click on the video in the iframe hands it control', async () => {
+        await videos.d.click();
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('on');
+        expect(await findSeeked()).toEqual(['d']);
+    });
+});
+
+test.describe('one video per tab', () => {
+    test.beforeEach(async ({ page }) => {
+        await openVideoPage(page, '/frame.html');
+    });
+
+    test('with videos playing in the top page and an iframe, the last to start keeps control', async ({ context, page, background, extensionId }) => {
+        const frame = page.frame({ url: /video\.html$/ })!;
+        await page.waitForTimeout(TOGGLE_WAIT); // give the content scripts time to load
+        await playVideo(page, {}, '#top');
+        await playVideo(frame);
+        await page.waitForTimeout(TOGGLE_WAIT); // both keep firing timeupdate
+
+        // the top page keeps the keyboard, but its video stays released
+        await pauseVideo(page, '#top');
+        const { time } = await getVideo(page, '#top');
+        await page.keyboard.press('d');
+        expect((await getVideo(page, '#top')).time).toBe(time);
+        expect(await getToolbarState(background, page)).toBe('on');
+        await pauseVideo(frame);
+        await setVideo(frame, { currentTime: 12 });
+        const popup = await openPopup(context, background, extensionId, page);
+        await expect.poll(async () => (await getStatusBars(popup))[0]).toEqual(['20', '00:00:12']);
+    });
+
+    test('a video in an iframe that starts playing takes over from the top page\'s', async ({ context, page, background, extensionId }) => {
+        const frame = page.frame({ url: /video\.html$/ })!;
+        await activate(page, background, page.locator('#top'));
+        await playVideo(frame);
+        await pauseVideo(frame);
+        await setVideo(frame, { currentTime: 12 });
+        await page.waitForTimeout(TOGGLE_WAIT); // the iframe reports itself on, then the top page is told
+
+        // the top page keeps the keyboard, but its video was released
+        await page.keyboard.press('d');
+        expect((await getVideo(page, '#top')).time).toBe(0);
+        expect(await getToolbarState(background, page)).toBe('on');
+        const popup = await openPopup(context, background, extensionId, page);
+        await expect.poll(async () => (await getStatusBars(popup))[0]).toEqual(['20', '00:00:12']);
     });
 });
 

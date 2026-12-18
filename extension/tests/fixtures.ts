@@ -22,6 +22,7 @@ declare global {
         calls: [string, ...unknown[]][];
         netflixKeys: string[];
         textTracks: { bcp47: string }[];
+        sessionIds: string[];
         textTrack: { bcp47: string };
     }
 }
@@ -152,11 +153,11 @@ export const openVideoPage = async (page: Page, pathname = '/video.html') => {
     for (const frame of page.frames()) await waitForMedia(frame);
 };
 
-// the Netflix stand-in, once Player Assistant has turned on for it
+// the Netflix stand-in, once a click on its video has turned Player Assistant on; the video stays paused
 export const openNetflix = async (page: Page, background: Worker) => {
     await page.goto(NETFLIX_WATCH_PAGE);
     await waitForMedia(page);
-    await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    await activate(page, background, page.locator('video'));
 };
 
 // leaves the watch page the way Netflix does: an in-app navigation that removes the player
@@ -223,6 +224,25 @@ export const setVideoProperties = (video: Locator, properties: Partial<HTMLVideo
 
 export const setVideo = (target: Page | Frame, properties: Partial<HTMLVideoElement>, selector = '#first') => {
     return setVideoProperties(target.locator(selector), properties);
+};
+
+// starts the video with its own properties set first, such as `muted`, and waits for its first timeupdate while
+// playing, which is when the content script sees it playing
+export const playVideo = (target: Page | Frame, properties: Partial<HTMLVideoElement> = {}, selector = '#first') => {
+    return target.locator(selector).evaluate((video: HTMLVideoElement, properties) => new Promise<void>((resolve) => {
+        const onTimeupdate = () => {
+            if (video.paused) return;
+            video.removeEventListener('timeupdate', onTimeupdate);
+            resolve();
+        };
+        video.addEventListener('timeupdate', onTimeupdate);
+        Object.assign(video, properties);
+        video.play();
+    }), properties);
+};
+
+export const pauseVideo = (target: Page | Frame, selector = '#first') => {
+    return target.locator(selector).evaluate((video: HTMLVideoElement) => video.pause());
 };
 
 // whether the toolbar popup opens on the tab, which the background worker sets from the content scripts' reports

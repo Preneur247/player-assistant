@@ -9,10 +9,19 @@ const ICON_ON = '../assets/action_on.png';
 const ICON_OFF = '../assets/action_off.png';
 const POPUP = 'popup/popup.html';
 
-// generic.js and netflix.js report whether Player Assistant is on in their tab
+// generic.js and netflix.js report whether Player Assistant is on in their tab; generic.js, which runs in every
+// frame, names its frame
 export interface ActiveMessage {
     msg: 'action';
     value: 'on' | 'off';
+    frame?: string;
+}
+
+// sent to every frame of a tab when one of them turns on: the others release their video, so one video per tab
+// is controlled
+export interface ReleaseMessage {
+    msg: 'release';
+    keep: string; // the frame that turned on
 }
 
 // the popup only opens while Player Assistant is on
@@ -31,6 +40,12 @@ chrome.runtime.onMessage.addListener((message: ActiveMessage, sender) => {
         },
         tabId
     });
+    if (on && message.frame) {
+        chrome.tabs.sendMessage<ReleaseMessage>(tabId, {
+            msg: 'release',
+            keep: message.frame
+        }).catch(() => {}); // a tab whose frames have all gone has no one to tell
+    }
 });
 
 

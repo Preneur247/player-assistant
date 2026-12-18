@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Several videos playing at once</title>
+    <style>
+        video { display: block; width: 320px; height: 180px; margin: 8px; background: black; }
+        #outside { height: 60px; }
+    </style>
+</head>
+<body>
+    <div id="outside">outside the videos</div>
+    <!-- muted, looping autoplay, as feeds and background videos do; #c starts a second later -->
+    <video id="a" src="/media.wav" muted autoplay loop></video>
+    <video id="b" src="/media.wav" muted autoplay loop></video>
+    <video id="c" src="/media.wav" muted loop></video>
+    <iframe id="frame" src="/multi-frame.html" width="360" height="220"></iframe>
+    <script>
+        setTimeout(() => document.getElementById('c').play(), 1000);
+    </script>
+</body>
+</html>
