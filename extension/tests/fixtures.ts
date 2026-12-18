@@ -7,6 +7,7 @@ import { test as base, expect, chromium, type BrowserContext, type Frame, type L
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { Status } from '../src/shared/status.ts';
 
 export const DIST = path.join(__dirname, '..', 'dist');
 const PAGES = path.join(__dirname, 'mock', 'pages');
@@ -125,7 +126,9 @@ export const test = base.extend<{
         await context.close();
     },
     background: async ({ context }, use) => {
-        await use(context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker'));
+        const background = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+        await recordToolbarIcons(background);
+        await use(background);
     },
     extensionId: async ({ background }, use) => {
         await use(new URL(background.url()).host);
@@ -177,7 +180,7 @@ export const activate = async (page: Page, background: Worker, video = page.loca
 };
 
 // the extension popup, in a background tab next to `page` so that the popup's "active tab" is still `page`, once
-// it has filled the offset fields from storage: an offset typed before that would be overwritten
+// its script has run
 export const openPopup = async (context: BrowserContext, background: Worker, extensionId: string, page: Page) => {
     const popup_url = `chrome-extension://${extensionId}/popup/popup.html`;
     const opened = context.waitForEvent('page', (opened_page) => opened_page.url() == popup_url);
@@ -187,8 +190,7 @@ export const openPopup = async (context: BrowserContext, background: Worker, ext
         await chrome.tabs.create({ url: popup_url, windowId: tab.windowId, active: false });
     }, popup_url);
     const popup = await opened;
-    await popup.waitForLoadState('domcontentloaded');
-    await expect(popup.locator('#time_offset')).not.toBeEmpty(); // the fields are filled together
+    await expect(popup.locator('#version')).not.toBeEmpty();
     return popup;
 };
 
@@ -245,12 +247,26 @@ export const pauseVideo = (target: Page | Frame, selector = '#first') => {
     return target.locator(selector).evaluate((video: HTMLVideoElement) => video.pause());
 };
 
-// whether the toolbar popup opens on the tab, which the background worker sets from the content scripts' reports
+// Chrome cannot read a tab's toolbar icon back, so the worker's setIcon is wrapped, before any page opens, to
+// also give the tab a title naming the icon. Chrome resets both when the tab loads another page.
+const recordToolbarIcons = (background: Worker) => background.evaluate(() => {
+    const setIcon = chrome.action.setIcon.bind(chrome.action);
+    chrome.action.setIcon = ((details: chrome.action.TabIconDetails) => {
+        const on = JSON.stringify(details.path).includes('action-on');
+        if (details.tabId != null) chrome.action.setTitle({
+            title: on ? 'on' : 'off',
+            tabId: details.tabId
+        });
+        return setIcon(details);
+    }) as typeof chrome.action.setIcon;
+});
+
+// whether the tab shows the on icon, which the background worker sets from the content scripts' reports
 export const getToolbarState = async (background: Worker, page: Page) => {
     await page.bringToFront(); // the extension has no tabs permission to find a tab by its URL
     return background.evaluate(async () => {
         const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-        return (await chrome.action.getPopup({ tabId: tab.id })) ? 'on' : 'off';
+        return (await chrome.action.getTitle({ tabId: tab.id })) == 'on' ? 'on' : 'off';
     });
 };
 
@@ -260,10 +276,12 @@ export const setStorage = (background: Worker, items: Record<string, unknown>) =
     return background.evaluate((items) => chrome.storage.local.set(items), items);
 };
 
-// what the popup's status bars show: [value, label] for time, speed and volume
-export const getStatusBars = (popup: Page) => popup.evaluate(() => {
-    return ['time', 'speed', 'volume'].map((type) => {
-        const bar = document.getElementById(type + '_bar')!;
-        return [bar.getAttribute('value'), bar.getAttribute('data-label')];
+// the answer to a status request sent to the page's tab, as the popup sends it, or null when no frame answers
+export const askStatus = async (background: Worker, page: Page) => {
+    await page.bringToFront(); // the extension has no tabs permission to find a tab by its URL
+    return background.evaluate(async () => {
+        const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        const status: Status | undefined = await chrome.tabs.sendMessage(tab.id!, { msg: 'ask' }).catch(() => undefined);
+        return status ?? null;
     });
-});
+};

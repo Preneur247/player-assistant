@@ -1,5 +1,5 @@
 // Service worker.
-//   1. Toolbar icon      each tab's icon and popup follow whether Player Assistant is on in it
+//   1. Toolbar icon      each tab's icon follows whether Player Assistant is on in it
 //   2. Update clean-up   removes a stored value an older version saved in another unit
 import type { Offsets } from '../shared/offsets.ts';
 
@@ -14,7 +14,6 @@ const ICON_OFF = {
     16: '../assets/action-off-16.png',
     32: '../assets/action-off-32.png'
 };
-const POPUP = 'popup/popup.html';
 
 // generic.js and netflix.js report whether Player Assistant is on in their tab; generic.js, which runs in every
 // frame, names its frame
@@ -31,16 +30,11 @@ export interface ReleaseMessage {
     keep: string; // the frame that turned on
 }
 
-// the popup only opens while Player Assistant is on
 chrome.runtime.onMessage.addListener((message: ActiveMessage, sender) => {
     const tabId = sender.tab?.id;
     if (message.msg != 'action' || (message.value != 'on' && message.value != 'off') || tabId === undefined) return;
 
     const on = message.value == 'on';
-    chrome.action.setPopup({
-        popup: on ? POPUP : '',
-        tabId
-    });
     chrome.action.setIcon({
         path: on ? ICON_ON : ICON_OFF,
         tabId

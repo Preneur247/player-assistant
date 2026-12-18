@@ -1,7 +1,7 @@
 # popup-settings Specification
 
 ## Purpose
-Toolbar popup that shows the active video's time, speed and volume, and lets the user change the seek, speed and volume offsets used by the shortcuts. Implemented by `extension/src/popup/` (`popup.html`, `popup.css`, `popup.ts`), with storage in `chrome.storage.local`.
+Toolbar popup, opened on every tab: a header, the Status, Settings and Support tabs and a footer with the version; the status the content scripts answer it with; and the offsets the shortcuts use, kept in `chrome.storage.local`. Implemented by `extension/src/popup/` (`popup.html`, `popup.css`, `popup.ts`).
 
 ## Requirements
 

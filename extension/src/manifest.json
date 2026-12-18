@@ -2,7 +2,7 @@
     "name": "Player Assistant",
     "description": "Unified keyboard shortcuts for HTML5 video players, with Netflix support",
     "version": "1.2.1",
-    "version_name": "2.0.0.dev-12181434",
+    "version_name": "2.0.0.dev-12181537",
     "manifest_version": 3,
     "minimum_chrome_version": "111",
     "homepage_url": "https://github.com/Preneur247/player-assistant",
@@ -16,7 +16,8 @@
             "16": "assets/action-off-16.png",
             "32": "assets/action-off-32.png"
         },
-        "default_title": "Player Assistant"
+        "default_title": "Player Assistant",
+        "default_popup": "popup/popup.html"
     },
     "background": {
         "service_worker": "background/background.js"

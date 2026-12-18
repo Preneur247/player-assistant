@@ -1,23 +1,46 @@
+<!DOCTYPE html>
 <html>
     <head>
+        <meta charset="utf-8">
         <link rel="stylesheet" href="popup.css">
     </head>
     <body>
-        <div>
-            <label for="time_bar">Time</label>
-            <progress id="time_bar" max="100" value="" data-label=""></progress>
-            <button id="time_offset" contenteditable="true"></button>
-        </div>
-        <div>
-            <label for="speed_bar">Speed</label>
-            <progress id="speed_bar" max="100" value="" data-label=""></progress>
-            <button id="speed_offset" contenteditable="true"></button>
-        </div>
-        <div>
-            <label for="volume_bar">Volume</label>
-            <progress id="volume_bar" max="100" value="" data-label=""></progress>
-            <button id="volume_offset" contenteditable="true"></button>
-        </div>
+        <header>
+            <img src="../assets/icon-128.png" alt="">
+            <h1>Player Assistant</h1>
+        </header>
+
+        <nav role="tablist">
+            <button id="status_tab" role="tab" aria-controls="status" data-tab="status">
+                <svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                Status
+            </button>
+            <button id="settings_tab" role="tab" aria-controls="settings" data-tab="settings">
+                <svg viewBox="0 0 24 24">
+                    <line x1="4" y1="7" x2="20" y2="7"/>
+                    <line x1="4" y1="17" x2="20" y2="17"/>
+                    <circle cx="9" cy="7" r="2.5" class="knob"/>
+                    <circle cx="15" cy="17" r="2.5" class="knob"/>
+                </svg>
+                Settings
+            </button>
+            <button id="support_tab" role="tab" aria-controls="support" data-tab="support">
+                <svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></svg>
+                Support
+            </button>
+        </nav>
+
+        <main>
+            <section id="status" role="tabpanel" aria-labelledby="status_tab"></section>
+            <section id="settings" role="tabpanel" aria-labelledby="settings_tab"></section>
+            <section id="support" role="tabpanel" aria-labelledby="support_tab"></section>
+        </main>
+
+        <footer>
+            <span id="version"></span>
+            <button id="guide_button" aria-label="Guide">?</button>
+        </footer>
+
         <script src="popup.js"></script>
     </body>
 </html>

@@ -1,4 +1,4 @@
-// The popup's status bars: what the content script with the activated video answers when the popup asks.
+// The status a content script answers a status request with, from its activated video.
 
 import { PLAYBACK_LIMITS } from './limits.ts';
 import type { Player } from './shortcuts.ts';
