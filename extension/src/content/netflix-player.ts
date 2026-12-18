@@ -1,8 +1,9 @@
 // Main-world script on Netflix (see manifest), where Netflix's player API is reachable. netflix.ts handles the
-// shortcuts; this script only runs the commands that need the player API.
+// shortcuts; this script only runs the commands that need the player API, and names the watched video.
 //   1. Netflix's player   the parts of its undocumented API this script uses, and the player being watched
 //   2. Commands           what netflix.ts can ask for, run on that player
 //   3. Messages           commands from netflix.ts
+//   4. Media session      the watched episode's or film's title and image
 
 
 // ==== 1. Netflix's player ====
@@ -12,6 +13,7 @@ interface NetflixTextTrack {
 }
 
 interface NetflixPlayer {
+    getMovieId(): number; // the watched episode's or film's
     seek(ms: number): void;
     setVolume(volume: number): void; // 0-1
     getTextTrack(): NetflixTextTrack;
@@ -24,7 +26,38 @@ interface NetflixVideoPlayers {
     getVideoPlayerBySessionId(id: string): NetflixPlayer;
 }
 
-declare const netflix: { appContext: { state: { playerApp: { getAPI(): { videoPlayer: NetflixVideoPlayers } } } } };
+interface NetflixImage {
+    url: string;
+    w: number;
+    h: number;
+}
+
+interface NetflixEpisode {
+    id: number;
+    title: string;
+    stills?: NetflixImage[];
+}
+
+// a show, with its episodes, or a film
+interface NetflixVideo {
+    title: string;
+    artwork?: NetflixImage[];
+    seasons?: { episodes?: NetflixEpisode[] }[];
+}
+
+// by an episode's or film's id, once Netflix has loaded it
+type NetflixVideoMetadata = Record<number, { _video?: { _video?: NetflixVideo } } | undefined>;
+
+declare const netflix: {
+    appContext: {
+        state: {
+            playerApp: {
+                getAPI(): { videoPlayer: NetflixVideoPlayers };
+                getState(): { videoPlayer: { videoMetadata: NetflixVideoMetadata } };
+            };
+        };
+    };
+};
 
 // The player of the episode being watched, or null when nothing is being watched. Looked up on every command:
 // Netflix replaces the player when the episode changes.
@@ -90,3 +123,40 @@ window.addEventListener('message', (event) => {
     if (event.source !== window || event.data?.channel !== CHANNEL) return;
     if (Object.hasOwn(COMMANDS, event.data.command)) runCommand(event.data.command, event.data.value);
 });
+
+
+// ==== 4. Media session ====
+
+// The episode's title and still, or the film's title and artwork, which Netflix does not give the browser's media
+// session; the popup reads its status from there. null until Netflix has loaded them.
+const getMetadata = (id: number) => {
+    const video = netflix.appContext.state.playerApp.getState().videoPlayer.videoMetadata[id]?._video?._video;
+    if (!video) return null;
+
+    const episode = (video.seasons ?? []).flatMap((season) => season.episodes ?? []).find((episode) => episode.id == id);
+    const image = episode?.stills?.[0] ?? video.artwork?.[0];
+    return new MediaMetadata({
+        title: episode?.title || video.title,
+        artwork: image ? [{ src: image.url, sizes: `${image.w}x${image.h}` }] : []
+    });
+};
+
+let named_id: number | null = null; // the episode or film the media session names
+
+// on every time update of a video, since Netflix changes the episode without reloading the page
+const nameWatchedVideo = () => {
+    try {
+        const id = getWatchedPlayer()?.getMovieId() ?? null;
+        if (id === named_id) return;
+
+        const metadata = id === null ? null : getMetadata(id);
+        if (id !== null && !metadata) return; // not loaded yet
+        navigator.mediaSession.metadata = metadata;
+        named_id = id;
+    }
+    catch {
+        // Netflix's player API is not ready yet or has changed
+    }
+};
+
+document.addEventListener('timeupdate', nameWatchedVideo, true);

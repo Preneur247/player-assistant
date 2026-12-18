@@ -1,9 +1,10 @@
 // The popup (popup.ts): the header, the Status, Settings and Support tabs with one main area shown at a time,
-// the Guide shown from the ? button, and the footer with the version.
+// the Status of the controlled video, the Guide shown from the ? button, and the footer with the version. The
+// details the content script gives the Status (status.ts) are tested here too.
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { test, expect, openPopup, openVideoPage, setStorage, DIST } from '../fixtures.ts';
+import { test, expect, activate, askStatus, openPopup, openVideoPage, playVideo, setStorage, setVideo, waitForMedia, DIST, VIDEO_SITE } from '../fixtures.ts';
 
 const TABS = ['status', 'settings', 'support'];
 
@@ -96,5 +97,130 @@ test.describe('Guide', () => {
         });
         const popup = await openPopup(context, background, extensionId, page);
         await expect.poll(() => getAmounts(popup)).toEqual(['10', '0.5', '20']);
+    });
+});
+
+test.describe('Status', () => {
+    test('shows how to turn a video on when none is, and How to use opens the Guide', async ({ context, page, background, extensionId }) => {
+        const popup = await openPopup(context, background, extensionId, page);
+        await expect(popup.locator('#status_empty')).toBeVisible();
+        await expect(popup.locator('#status_empty h3')).toHaveText('No video turned on');
+        await expect(popup.locator('#status_empty p')).toHaveText('Play or click a video to turn it on.');
+        await expect(popup.locator('#status_video')).toBeHidden();
+
+        await popup.getByRole('button', { name: 'How to use' }).click();
+        await expect(popup.locator('#guide_view')).toBeVisible();
+    });
+
+    test('shows the controlled video and its playback', async ({ context, page, background, extensionId }) => {
+        await setVideo(page, {
+            currentTime: 12,
+            playbackRate: 1.5,
+            volume: 0.4
+        });
+        await activate(page, background);
+        const popup = await openPopup(context, background, extensionId, page);
+        await expect(popup.locator('#status_video')).toBeVisible();
+        await expect(popup.locator('#video_title')).toHaveText('Video test page');
+        await expect(popup.locator('#video_site')).toHaveText('video.test');
+        await expect(popup.locator('#play_word')).toHaveText('Paused');
+        await expect(popup.locator('#time_value')).toHaveText('0:12');
+        await expect(popup.locator('#time_unit')).toHaveText('/ 1:00');
+        await expect(popup.locator('#speed_value')).toHaveText('1.5');
+        await expect(popup.locator('#speed_unit')).toHaveText('x');
+        await expect(popup.locator('#volume_value')).toHaveText('40');
+        await expect(popup.locator('#volume_unit')).toHaveText('%');
+        await expect(popup.locator('#time_bar')).toHaveAttribute('style', 'width: 20%;');
+    });
+
+    test('follows the video while open', async ({ context, page, background, extensionId }) => {
+        await activate(page, background);
+        const popup = await openPopup(context, background, extensionId, page);
+        await expect(popup.locator('#play_word')).toHaveText('Paused');
+
+        await setVideo(page, { playbackRate: 2 });
+        await expect(popup.locator('#speed_value')).toHaveText('2', { timeout: 1500 });
+        await playVideo(page);
+        await expect(popup.locator('#play_word')).toHaveText('Playing', { timeout: 1500 });
+    });
+
+    test('shows the site\'s first letter when the site\'s icon does not load', async ({ context, page, background, extensionId }) => {
+        await activate(page, background);
+        const popup = await openPopup(context, background, extensionId, page);
+        await expect(popup.locator('#now')).toHaveAttribute('data-cover', 'site-icon');
+        await expect(popup.locator('#cover_image')).toBeHidden(); // the stand-in site has no icon
+        await expect(popup.locator('#cover_letter')).toHaveText('v');
+    });
+});
+
+test.describe('video details', () => {
+    test('give the page\'s title, the site, and the site\'s icon for a video with no thumbnail', async ({ page, background }) => {
+        await activate(page, background);
+        const { details } = (await askStatus(background, page))!;
+        expect(details).toEqual({
+            site: 'video.test',
+            title: 'Video test page',
+            cover: {
+                src: VIDEO_SITE + '/favicon.ico',
+                kind: 'site-icon'
+            }
+        });
+    });
+
+    test('give the title and the widest artwork the page gives the media controls', async ({ page, background }) => {
+        await page.evaluate(() => {
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title: 'Sunset',
+                artwork: [
+                    { src: '/small.png', sizes: '96x96' },
+                    { src: '/large.png', sizes: '512x512' },
+                    { src: '/medium.png', sizes: '256x256' }
+                ]
+            });
+        });
+        await activate(page, background);
+        const { details } = (await askStatus(background, page))!;
+        expect(details.title).toBe('Sunset');
+        expect(details.cover).toEqual({
+            src: VIDEO_SITE + '/large.png',
+            kind: 'thumbnail'
+        });
+    });
+
+    test('give the poster as the thumbnail', async ({ page, background }) => {
+        await setVideo(page, { poster: VIDEO_SITE + '/poster.png' });
+        await activate(page, background);
+        expect((await askStatus(background, page))!.details.cover).toEqual({
+            src: VIDEO_SITE + '/poster.png',
+            kind: 'thumbnail'
+        });
+    });
+
+    test('give the top page\'s site for a video in an iframe', async ({ context, page, background }) => {
+        await context.route('https://www.blog.test/**', (route) => route.fulfill({
+            contentType: 'text/html',
+            body: `<!DOCTYPE html><title>Blog</title><iframe src="${VIDEO_SITE}/video.html" width="400" height="500"></iframe>`
+        }));
+        await page.goto('https://www.blog.test/');
+        await waitForMedia(page.frames()[1]);
+        await activate(page, background, page.frameLocator('iframe').locator('#first'));
+        const { details } = (await askStatus(background, page))!;
+        expect(details.site).toBe('blog.test');
+        expect(details.title).toBe('Video test page');
+        expect(details.cover.src).toBe('https://www.blog.test/favicon.ico');
+    });
+
+    test('are read again for a new source, not on every request', async ({ page, background }) => {
+        await activate(page, background);
+        expect((await askStatus(background, page))!.details.title).toBe('Video test page');
+
+        await page.evaluate(() => { document.title = 'Renamed page'; });
+        expect((await askStatus(background, page))!.details.title).toBe('Video test page');
+
+        await page.locator('#first').evaluate((video: HTMLVideoElement) => new Promise((resolve) => {
+            video.addEventListener('loadeddata', resolve, { once: true });
+            video.src = '/media.wav?next';
+        }));
+        expect((await askStatus(background, page))!.details.title).toBe('Renamed page');
     });
 });

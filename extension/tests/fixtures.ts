@@ -24,6 +24,7 @@ declare global {
         netflixKeys: string[];
         textTracks: { bcp47: string }[];
         sessionIds: string[];
+        movieId: number;
         textTrack: { bcp47: string };
     }
 }
@@ -146,7 +147,7 @@ export interface Position {
     y: number;
 }
 
-const waitForMedia = (target: Page | Frame) => target.waitForFunction(() => {
+export const waitForMedia = (target: Page | Frame) => target.waitForFunction(() => {
     return Array.from(document.querySelectorAll('video')).every((video) => video.readyState >= 1);
 });
 

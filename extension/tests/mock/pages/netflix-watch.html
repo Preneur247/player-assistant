@@ -20,7 +20,29 @@
         window.textTrack = window.textTracks[0];
         // the players Netflix has open: a browse-page preview and the episode being watched, which a test may close
         window.sessionIds = ['preview-1', 'watch-80000001'];
+        // the watched episode or film, which a test may change, and what Netflix has loaded about each
+        window.movieId = 80000001;
+        const show = {
+            _video: {
+                _video: {
+                    title: 'Show title',
+                    artwork: [{ url: '/show.jpg', w: 1280, h: 720 }],
+                    seasons: [{
+                        episodes: [
+                            { id: 80000001, title: 'Episode one', stills: [{ url: '/still-1.jpg', w: 1920, h: 1080 }] },
+                            { id: 80000002, title: 'Episode two', stills: [{ url: '/still-2.jpg', w: 1920, h: 1080 }] }
+                        ]
+                    }]
+                }
+            }
+        };
+        window.videoMetadata = {
+            80000001: show,
+            80000002: show,
+            70000001: { _video: { _video: { title: 'Film title', artwork: [{ url: '/film.jpg', w: 1280, h: 720 }] } } }
+        };
         const player = {
+            getMovieId: () => window.movieId,
             seek: (ms) => {
                 calls.push(['seek', ms]);
                 document.querySelector('video').currentTime = ms / 1000;
@@ -44,6 +66,11 @@
                             videoPlayer: {
                                 getAllPlayerSessionIds: () => window.sessionIds,
                                 getVideoPlayerBySessionId: (id) => (id == 'watch-80000001' ? player : null)
+                            }
+                        }),
+                        getState: () => ({
+                            videoPlayer: {
+                                videoMetadata: window.videoMetadata
                             }
                         })
                     }

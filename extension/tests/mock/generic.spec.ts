@@ -346,7 +346,7 @@ test.describe('one video per tab', () => {
         expect(await getToolbarState(background, page)).toBe('on');
         await pauseVideo(frame);
         await setVideo(frame, { currentTime: 12 });
-        await expect.poll(async () => (await askStatus(background, page))?.cur_time).toBe(12);
+        await expect.poll(async () => (await askStatus(background, page))?.playback.time).toBe(12);
     });
 
     test('a video in an iframe that starts playing takes over from the top page\'s', async ({ page, background }) => {
@@ -361,7 +361,7 @@ test.describe('one video per tab', () => {
         await page.keyboard.press('d');
         expect((await getVideo(page, '#top')).time).toBe(0);
         expect(await getToolbarState(background, page)).toBe('on');
-        await expect.poll(async () => (await askStatus(background, page))?.cur_time).toBe(12);
+        await expect.poll(async () => (await askStatus(background, page))?.playback.time).toBe(12);
     });
 });
 

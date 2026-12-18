@@ -32,7 +32,51 @@
             </nav>
 
             <main>
-                <section id="status" role="tabpanel" aria-labelledby="status_tab"></section>
+                <section id="status" role="tabpanel" aria-labelledby="status_tab">
+                    <div id="status_empty" class="status_empty" hidden>
+                        <div class="empty_icon">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M9 9l10.5 3.5-4.5 1.5-1.5 4.5z"/>
+                                <path d="M5 3v2M3 5h2M8.5 4.5l-1 1M4.5 8.5l-1 1"/>
+                            </svg>
+                        </div>
+                        <h3>No video turned on</h3>
+                        <p>Play or click a video to turn it on.</p>
+                        <button id="status_guide" class="guide_link"><span class="guide_mark">?</span>How to use</button>
+                    </div>
+
+                    <div id="status_video" hidden>
+                        <div id="now" class="now">
+                            <img id="cover_image" alt="">
+                            <span id="cover_letter" class="cover_letter"></span>
+                            <span id="play_state" class="play_state">
+                                <span id="play_symbol"></span>
+                                <span id="play_word"></span>
+                            </span>
+                            <div class="about">
+                                <div id="video_title" class="video_title"></div>
+                                <div id="video_site" class="video_site"></div>
+                            </div>
+                        </div>
+                        <div class="playback">
+                            <div class="row">
+                                <span class="row_label">Time</span>
+                                <div class="bar"><i id="time_bar"></i></div>
+                                <span class="row_value"><span id="time_value"></span><small id="time_unit"></small></span>
+                            </div>
+                            <div class="row">
+                                <span class="row_label">Speed</span>
+                                <div class="bar"><i id="speed_bar"></i></div>
+                                <span class="row_value"><span id="speed_value"></span><small id="speed_unit"></small></span>
+                            </div>
+                            <div class="row">
+                                <span class="row_label">Volume</span>
+                                <div class="bar"><i id="volume_bar"></i></div>
+                                <span class="row_value"><span id="volume_value"></span><small id="volume_unit"></small></span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
                 <section id="settings" role="tabpanel" aria-labelledby="settings_tab"></section>
                 <section id="support" role="tabpanel" aria-labelledby="support_tab"></section>
             </main>

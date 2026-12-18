@@ -9,8 +9,8 @@ test.describe('status request', () => {
         const frame = page.frame({ url: /video\.html$/ })!;
         await activate(page, background, page.frameLocator('#frame').locator('#first'));
         await setVideo(frame, { currentTime: 12 });
-        await expect.poll(() => askStatus(background, page)).toMatchObject({
-            cur_time: 12,
+        await expect.poll(async () => (await askStatus(background, page))?.playback).toMatchObject({
+            time: 12,
             duration: MEDIA_SECONDS
         });
     });
@@ -24,7 +24,7 @@ test.describe('status request', () => {
     test('is answered by Netflix while an episode plays, and not after leaving it', async ({ page, background }) => {
         await openNetflix(page, background);
         await setVideo(page, { playbackRate: 2 }, 'video');
-        await expect.poll(async () => (await askStatus(background, page))?.cur_speed).toBe(2);
+        await expect.poll(async () => (await askStatus(background, page))?.playback.speed).toBe(2);
 
         await leaveWatchPage(page);
         await expect.poll(() => askStatus(background, page)).toBeNull();

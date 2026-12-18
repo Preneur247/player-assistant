@@ -1,8 +1,9 @@
 // Netflix (netflix.ts and netflix-player.ts) on a stand-in watch page whose fake player API records each call:
-// turning on with the watch page's video, as on regular sites, off after leaving it, and every shortcut. Each test starts with the
+// turning on with the watch page's video, as on regular sites, off after leaving it, every shortcut, and the
+// watched episode's or film's title and image in the status. Each test starts with the
 // video clicked, which turns Player Assistant on. Default offsets: 5 seconds, 0.25x and 10%.
 import type { Page } from '@playwright/test';
-import { test, expect, getToolbarState, getVideo, leaveWatchPage, openNetflix, setVideo, MEDIA_SECONDS } from '../fixtures.ts';
+import { test, expect, askStatus, getToolbarState, getVideo, leaveWatchPage, openNetflix, setVideo, MEDIA_SECONDS } from '../fixtures.ts';
 
 const VIDEO = 'video';
 
@@ -266,4 +267,49 @@ test('shortcuts follow the new video once it plays, when Netflix replaces it for
     });
     await page.keyboard.press('d');
     await expect.poll(() => getCalls(page)).toEqual([['seek', 25000]]);
+});
+
+test.describe('video details', () => {
+    const NETFLIX = 'https://www.netflix.com';
+
+    test.beforeEach(async ({ page }) => {
+        await page.evaluate(() => document.querySelector('video')!.play());
+    });
+
+    test('the status names the watched episode, with its still', async ({ page, background }) => {
+        await expect.poll(async () => (await askStatus(background, page))?.details).toEqual({
+            site: 'netflix.com',
+            title: 'Episode one',
+            cover: {
+                src: NETFLIX + '/still-1.jpg',
+                kind: 'thumbnail'
+            }
+        });
+    });
+
+    test('the status follows the next episode, which plays in the same video', async ({ page, background }) => {
+        await expect.poll(async () => (await askStatus(background, page))?.details.title).toBe('Episode one');
+        await page.evaluate(() => window.movieId = 80000002);
+        await expect.poll(async () => (await askStatus(background, page))?.details).toMatchObject({
+            title: 'Episode two',
+            cover: { src: NETFLIX + '/still-2.jpg' }
+        });
+    });
+
+    test('a film is named by its title, with its artwork', async ({ page, background }) => {
+        await page.evaluate(() => window.movieId = 70000001);
+        await expect.poll(async () => (await askStatus(background, page))?.details).toMatchObject({
+            title: 'Film title',
+            cover: { src: NETFLIX + '/film.jpg' }
+        });
+    });
+
+    test('until Netflix has loaded the episode, the page is named as on other sites', async ({ page, background }) => {
+        await page.evaluate(() => window.movieId = 80000003);
+        await page.waitForTimeout(600);
+        expect((await askStatus(background, page))?.details).toMatchObject({
+            title: 'Netflix watch page stand-in',
+            cover: { kind: 'site-icon' }
+        });
+    });
 });
