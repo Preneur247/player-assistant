@@ -55,8 +55,11 @@ test.describe('Guide', () => {
 
     test('opens from the ? button, and Back returns to the tab selected before', async ({ context, page, background, extensionId }) => {
         const popup = await openPopup(context, background, extensionId, page);
+        const guide_button = popup.getByRole('button', { name: 'Guide' });
+        await expect(guide_button).toHaveAttribute('aria-pressed', 'false');
         await popup.click('#settings_tab');
-        await popup.getByRole('button', { name: 'Guide' }).click();
+        await guide_button.click();
+        await expect(guide_button).toHaveAttribute('aria-pressed', 'true');
         await expect(popup.locator('#guide_view')).toBeVisible();
         await expect(popup.locator('#guide_view h2')).toHaveText('Guide');
         await expect(popup.getByRole('tablist')).toBeHidden();
@@ -67,6 +70,20 @@ test.describe('Guide', () => {
         await expect(popup.locator('#guide_view')).toBeHidden();
         await expect(popup.getByRole('tablist')).toBeVisible();
         await expectSelected(popup, 'settings');
+        await expect(guide_button).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    test('a second click on ? closes it, back to the tab selected before', async ({ context, page, background, extensionId }) => {
+        const popup = await openPopup(context, background, extensionId, page);
+        const guide_button = popup.getByRole('button', { name: 'Guide' });
+        await popup.click('#settings_tab');
+        await guide_button.click();
+        await expect(popup.locator('#guide_view')).toBeVisible();
+        await guide_button.click();
+        await expect(popup.locator('#guide_view')).toBeHidden();
+        await expect(popup.getByRole('tablist')).toBeVisible();
+        await expectSelected(popup, 'settings');
+        await expect(guide_button).toHaveAttribute('aria-pressed', 'false');
     });
 
     test('gives the three How to use steps in order', async ({ context, page, background, extensionId }) => {

@@ -126,10 +126,12 @@ const initStatus = () => {
 
 // ==== 3. Guide ====
 
-// the tabs keep their selection while hidden, so Back returns to the same tab
+// the tabs keep their selection while hidden, so hiding the Guide returns to the same tab; ? is pressed while
+// the Guide is shown
 const showGuide = (shown: boolean) => {
     document.getElementById('tabs_view')!.hidden = shown;
     document.getElementById('guide_view')!.hidden = !shown;
+    document.getElementById('guide_button')!.ariaPressed = String(shown);
 };
 
 // each amount is marked with its offset's storage key, and shows the default until storage is read
@@ -141,7 +143,8 @@ const fillGuideAmounts = async () => {
 };
 
 const initGuide = () => {
-    document.getElementById('guide_button')!.addEventListener('click', () => showGuide(true));
+    const guide_button = document.getElementById('guide_button')!;
+    guide_button.addEventListener('click', () => showGuide(guide_button.ariaPressed != 'true'));
     document.getElementById('guide_back')!.addEventListener('click', () => showGuide(false));
     fillGuideAmounts();
 };
