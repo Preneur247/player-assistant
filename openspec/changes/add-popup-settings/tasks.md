@@ -20,6 +20,12 @@
 - [x] 3.2 Move the old stored keys to the new ones on update in `background.ts`, dropping an old volume fraction; verify with `tests/mock/background.spec.ts`
 - [ ] 3.3 Run `openspec validate --all --strict` and `npm test`; verify everything passes
 
+## 4. Click outside the video
+
+- [x] 4.1 Store the switch and leave the video on after a click outside while it is off, in `shared/activation.ts` and `popup.ts`
+- [x] 4.2 Leave keys to places for entering text on both site scripts, from one check in `shared/shortcuts.ts`; verify with mock tests on text fields, editable elements, shadow trees and the Netflix stand-in
+- [ ] 4.3 Run `openspec validate --all --strict` and `npm test`; verify everything passes
+
 ## Workflow follow-up
 
 - Archive `add-popup-shell` and `add-popup-guide` before this change.

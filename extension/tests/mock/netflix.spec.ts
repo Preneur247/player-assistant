@@ -116,6 +116,15 @@ test('W and S set the volume through Netflix\'s player', async ({ page }) => {
     ]);
 });
 
+test('keys typed into Netflix\'s search box are left to it', async ({ page }) => {
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<input id="search">'));
+    await page.focus('#search');
+    await page.keyboard.type('sad 1');
+    await expect(page.locator('#search')).toHaveValue('sad 1');
+    await page.waitForTimeout(300);
+    expect(await getCalls(page)).toEqual([]);
+});
+
 test('S is left to Netflix while the skip-intro button shows', async ({ page }) => {
     await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<button class="skip-credits">Skip Intro</button>'));
     await page.keyboard.press('s');

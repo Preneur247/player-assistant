@@ -343,6 +343,70 @@ test('a video already playing when the content script starts turns on', async ({
     await expect.poll(() => getToolbarState(background, page)).toBe('on');
 });
 
+test.describe('Click outside the video setting', () => {
+    test('off: a click outside leaves the video on, and its shortcuts work', async ({ page, background }) => {
+        await setStorage(background, { off_click_outside: false });
+        await openVideoPage(page);
+        await activate(page, background);
+        await page.click('#outside');
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('on');
+        await page.keyboard.press('d');
+        expect((await getVideo(page)).time).toBe(5);
+    });
+
+    test('off: text typed into a field clicked on the page reaches it, and the shortcuts work again once left', async ({ page, background }) => {
+        await setStorage(background, { off_click_outside: false });
+        await openVideoPage(page);
+        await activate(page, background);
+        await page.click('#text');
+        await page.keyboard.type('swde 1');
+        await page.keyboard.press('Enter');
+        await page.click('#editor');
+        await page.keyboard.type('a');
+        await expect(page.locator('#text')).toHaveValue('swde 1');
+        await expect(page.locator('#editor')).toContainText('a');
+        expect(await getVideo(page)).toMatchObject({
+            time: 0,
+            speed: 1,
+            paused: true
+        });
+        expect(await getToolbarState(background, page)).toBe('on');
+
+        await page.click('#outside');
+        await page.keyboard.press('d');
+        expect((await getVideo(page)).time).toBe(5);
+    });
+
+    test('a change applies at once to a page already open', async ({ page, background }) => {
+        await openVideoPage(page);
+        await activate(page, background);
+        await setStorage(background, { off_click_outside: false });
+        await page.waitForTimeout(TOGGLE_WAIT);
+        await page.click('#outside');
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('on');
+        await setStorage(background, { off_click_outside: true });
+        await page.waitForTimeout(TOGGLE_WAIT);
+        await page.click('#outside');
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+    });
+
+    test('off: a click on the page does not keep a video scrolled out of view off', async ({ page, background }) => {
+        await setStorage(background, {
+            off_click_outside: false,
+            off_out_of_view: true
+        });
+        await openVideoPage(page);
+        await activate(page, background);
+        await page.evaluate(() => window.scrollTo(0, 1000));
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        await page.mouse.click(600, 300);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    });
+});
+
 test.describe('several videos playing at once', () => {
     test.beforeEach(async ({ page }) => {
         await openVideoPage(page);
@@ -625,6 +689,33 @@ test.describe('shortcuts', () => {
         await page.keyboard.press('d');
         expect((await getVideo(page)).time).toBe(0);
         await expect(page.locator('#text')).toHaveValue('d');
+    });
+
+    test('keys typed into a text area, text inside an editable element, a text box role or a shadow tree are ignored', async ({ page }) => {
+        await page.evaluate(() => {
+            document.body.insertAdjacentHTML('beforeend', `
+                <textarea id="area"></textarea>
+                <div contenteditable="true"><p id="paragraph">text</p></div>
+                <div id="role_box" role="textbox" tabindex="0"></div>
+                <div id="host"></div>`);
+            document.getElementById('host')!.attachShadow({ mode: 'open' }).innerHTML = '<input id="shadow_input">';
+        });
+        await page.focus('#area');
+        await page.keyboard.type('d w');
+        await page.keyboard.press('Enter');
+        await page.locator('#paragraph').click({ position: { x: 1, y: 1 } });
+        await page.keyboard.press('d');
+        await page.focus('#role_box');
+        await page.keyboard.press('d');
+        await page.locator('#host').evaluate((host) => host.shadowRoot!.querySelector('input')!.focus());
+        await page.keyboard.type('se');
+        await expect(page.locator('#area')).toHaveValue('d w\n');
+        expect(await page.locator('#host').evaluate((host) => host.shadowRoot!.querySelector('input')!.value)).toBe('se');
+        expect(await getVideo(page)).toMatchObject({
+            time: 0,
+            speed: 1,
+            paused: true
+        });
     });
 
     test('seek, speed, volume, Home and End keys are kept from the site; the others reach it', async ({ page }) => {

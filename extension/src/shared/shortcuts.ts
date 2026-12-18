@@ -52,9 +52,18 @@ type KeyCode = keyof typeof ACTIONS_BY_CODE;
 // what a key does: every action in the table
 type Action = (typeof ACTIONS_BY_CODE)[KeyCode];
 
+// a key that goes to a place for entering text, or into text an input method is composing, types rather than runs a
+// shortcut; the composed path's first element is the target inside an open shadow tree, not its host
+const isTyping = (event: KeyboardEvent) => {
+    if (event.isComposing) return true;
+    const target = event.composedPath()[0];
+    return target instanceof HTMLElement
+        && (target.isContentEditable || target.matches('input, textarea, select, [role="textbox"], [role="searchbox"]'));
+};
+
 // null when the key is not a shortcut
 export const getAction = (event: KeyboardEvent): Action | null => {
-    if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return null;
+    if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey || isTyping(event)) return null;
     return Object.hasOwn(ACTIONS_BY_CODE, event.code) ? ACTIONS_BY_CODE[event.code as KeyCode] : null;
 };
 

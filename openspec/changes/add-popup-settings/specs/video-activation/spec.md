@@ -24,7 +24,7 @@ The "When a video starts playing" setting SHALL be stored in `chrome.storage.loc
 - **THEN** the playing video turns on
 
 ### Requirement: When it scrolls out of view
-The "When it scrolls out of view" setting SHALL be stored in `chrome.storage.local` as `off_out_of_view`, off by default. When it is on, the controlled video SHALL turn off once no part of it is in view, however it was turned on, and SHALL turn on again once part of it is back in view, whatever "When a video starts playing" is set to. It SHALL NOT turn on again if, while it was out of view, another video turned on or the user clicked the page. Every tab SHALL follow a change at once.
+The "When it scrolls out of view" setting SHALL be stored in `chrome.storage.local` as `off_out_of_view`, off by default. When it is on, the controlled video SHALL turn off once no part of it is in view, and turn on again once part of it is back, whatever "When a video starts playing" is set to. It SHALL stay off if meanwhile another video turned on, or the user clicked the page while "Click outside the video" was on. Every tab SHALL follow a change at once.
 
 #### Scenario: Scrolled away and back
 - **WHEN** the setting is on, the user clicked a video and scrolls until none of it shows, then scrolls back
@@ -49,3 +49,24 @@ The "When it scrolls out of view" setting SHALL be stored in `chrome.storage.loc
 #### Scenario: Turned on while out of view
 - **WHEN** the controlled video is out of view and the user turns the setting on
 - **THEN** it turns off
+
+## MODIFIED Requirements
+
+### Requirement: Turn off on a click outside any video
+The "Click outside the video" setting SHALL be stored in `chrome.storage.local` as `off_click_outside`, on by default. While it is on, a click that lands outside any video SHALL release the frame's active video and report `action: off`, so the toolbar icon shows whether the shortcuts work and the keys reach the page. While it is off, such a click SHALL leave the video on. A click inside a video, or a video that starts playing, SHALL turn it on. A click inside a video includes one on an element holding exactly one video, such as a player's control bar.
+
+#### Scenario: User clicks elsewhere on the page
+- **WHEN** the setting is on, a video is active and the user clicks outside any video
+- **THEN** the toolbar icon turns off and shortcut keys are passed through to the page untouched
+
+#### Scenario: Setting off
+- **WHEN** the setting is off, a video is active and the user clicks outside any video
+- **THEN** it stays on, and the shortcuts still act on it
+
+#### Scenario: User clicks back on the video
+- **WHEN** the user then clicks inside the video again
+- **THEN** it is activated and the toolbar icon turns on
+
+#### Scenario: A video starts playing after a click elsewhere
+- **WHEN** the user clicked outside any video and a video then starts playing
+- **THEN** that video is activated and shortcuts work without a click

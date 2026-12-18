@@ -256,10 +256,14 @@ test.describe('Settings', () => {
         await expect.poll(() => getStorage(background)).toEqual({ auto_activation: 'sound' });
     });
 
-    test('the scroll switch shows the stored setting', async ({ context, page, background, extensionId }) => {
-        await setStorage(background, { off_out_of_view: true });
+    test('the Turn off switches show the stored settings', async ({ context, page, background, extensionId }) => {
+        await setStorage(background, {
+            off_out_of_view: true,
+            off_click_outside: false
+        });
         const popup = await openSettings(context, background, extensionId, page);
         await expect(popup.getByRole('switch', { name: 'When it scrolls out of view' })).toHaveAttribute('aria-checked', 'true');
+        await expect(popup.getByRole('switch', { name: 'Click outside the video' })).toHaveAttribute('aria-checked', 'false');
     });
 
     test('the menu button shows the stored option', async ({ context, page, background, extensionId }) => {
@@ -290,7 +294,7 @@ test.describe('Settings', () => {
         await expect(button).toHaveText('Any Video');
     });
 
-    test('the scroll switch turns on and off; the always-on switches stay on', async ({ context, page, background, extensionId }) => {
+    test('the Turn off switches turn on and off and are stored; the Turn on switch stays on', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
         const scroll_switch = popup.getByRole('switch', { name: 'When it scrolls out of view' });
         await scroll_switch.click();
@@ -299,10 +303,16 @@ test.describe('Settings', () => {
         await scroll_switch.click();
         await expect(scroll_switch).toHaveAttribute('aria-checked', 'false');
         await expect.poll(() => getStorage(background)).toEqual({ off_out_of_view: false });
-        for (const name of ['Click a video', 'Click outside the video']) {
-            await expect(popup.getByRole('switch', { name })).toBeDisabled();
-            await expect(popup.getByRole('switch', { name })).toHaveAttribute('aria-checked', 'true');
-        }
+        const click_switch = popup.getByRole('switch', { name: 'Click outside the video' });
+        await expect(click_switch).toHaveAttribute('aria-checked', 'true');
+        await click_switch.click();
+        await expect(click_switch).toHaveAttribute('aria-checked', 'false');
+        await expect.poll(() => getStorage(background)).toEqual({
+            off_out_of_view: false,
+            off_click_outside: false
+        });
+        await expect(popup.getByRole('switch', { name: 'Click a video' })).toBeDisabled();
+        await expect(popup.getByRole('switch', { name: 'Click a video' })).toHaveAttribute('aria-checked', 'true');
     });
 });
 

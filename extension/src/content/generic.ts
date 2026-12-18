@@ -43,7 +43,7 @@ const html5Player = (video: HTMLVideoElement, signal: AbortSignal): Player => ({
 
 const onKeydown = (event: KeyboardEvent) => {
     const player = getActivePlayer();
-    if (!player || isEditing(event.target as HTMLElement)) return;
+    if (!player) return;
 
     const action = getAction(event);
     if (!action) return;
@@ -88,10 +88,6 @@ const toggleUnlessSiteDoes = (signal: AbortSignal, target: EventTarget, event_na
             signal
         });
     }
-};
-
-const isEditing = (element: HTMLElement) => {
-    return element.nodeName == 'INPUT' || element.contentEditable == 'true'
 };
 
 

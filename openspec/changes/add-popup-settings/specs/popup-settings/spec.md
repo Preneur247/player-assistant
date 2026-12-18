@@ -8,11 +8,11 @@ The Settings tab SHALL show three sections: "Shortcut steps", "Turn on" and "Tur
 - **THEN** it shows the shortcut steps 5, 0.25 and 10, the menu showing Any Video, and "When it scrolls out of view" off
 
 ### Requirement: Turn on and Turn off controls
-"Turn on" SHALL have "Click a video", a switch that is on and cannot be changed, and "When a video starts playing", a menu button showing the chosen option among Off, Any Video and With Sound. "Turn off" SHALL have "Click outside the video", a switch that is on and cannot be changed, and "When it scrolls out of view", a switch that turns on and off when clicked.
+"Turn on" SHALL have "Click a video", a switch that is on and cannot be changed, and "When a video starts playing", a menu button showing the chosen option among Off, Any Video and With Sound. "Turn off" SHALL have "Click outside the video" and "When it scrolls out of view", switches that turn on and off when clicked and show the stored setting.
 
 #### Scenario: Switches
-- **WHEN** the user clicks "Click a video", "Click outside the video" and "When it scrolls out of view"
-- **THEN** the first two stay on, and "When it scrolls out of view" turns on
+- **WHEN** nothing is stored and the user clicks "Click a video", "Click outside the video" and "When it scrolls out of view"
+- **THEN** "Click a video" stays on, `off_click_outside` becomes false and `off_out_of_view` becomes true
 
 ### Requirement: Shortcut step fields
 The shortcut step fields SHALL show the stored shortcut steps, or the defaults for those not stored. The popup SHALL save a field's value when the user presses Enter in it or leaves it, with the checks of Shortcut step checks, and then show the saved value; input that fails the checks SHALL put the current value back and save nothing. Content scripts SHALL pick up a saved shortcut step from the storage change, and the Guide's amounts SHALL show it.

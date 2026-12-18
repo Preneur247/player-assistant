@@ -7,7 +7,7 @@
 import { DEFAULT_STEPS, steps, loadSteps, saveStep } from '../shared/steps.ts';
 import type { Steps } from '../shared/steps.ts';
 import { PLAYBACK_LIMITS } from '../shared/limits.ts';
-import { DEFAULT_AUTO_ACTIVATION, DEFAULT_OFF_OUT_OF_VIEW } from '../shared/activation.ts';
+import { DEFAULT_AUTO_ACTIVATION, DEFAULT_OFF_CLICK_OUTSIDE, DEFAULT_OFF_OUT_OF_VIEW } from '../shared/activation.ts';
 import type { AutoActivation } from '../shared/activation.ts';
 import type { Details, Playback, Status } from '../shared/status.ts';
 
@@ -218,22 +218,23 @@ const initChoice = async () => {
     choose(auto_activation);
 };
 
-// the switch of "When it scrolls out of view"; the always-on switches are disabled
-const initOutOfView = async () => {
-    const control = document.getElementById('off_out_of_view')!;
+// a Turn off switch, whose id is its storage key; the always-on switch of Turn on is disabled
+const initSwitch = async (key: 'off_click_outside' | 'off_out_of_view', default_on: boolean) => {
+    const control = document.getElementById(key)!;
     control.addEventListener('click', () => {
         const on = control.ariaChecked != 'true';
         control.ariaChecked = String(on);
-        chrome.storage.local.set({ off_out_of_view: on });
+        chrome.storage.local.set({ [key]: on });
     });
-    const { off_out_of_view } = await chrome.storage.local.get({ off_out_of_view: DEFAULT_OFF_OUT_OF_VIEW });
-    control.ariaChecked = String(off_out_of_view);
+    const stored = await chrome.storage.local.get<Record<string, boolean>>({ [key]: default_on });
+    control.ariaChecked = String(stored[key]);
 };
 
 const initSettings = () => {
     initSteps();
     initChoice();
-    initOutOfView();
+    initSwitch('off_click_outside', DEFAULT_OFF_CLICK_OUTSIDE);
+    initSwitch('off_out_of_view', DEFAULT_OFF_OUT_OF_VIEW);
 };
 
 

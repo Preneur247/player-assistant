@@ -1,9 +1,9 @@
-// Which video Player Assistant controls, for both site scripts: on once clicked or playing, one per tab, until a
-// click outside it, the page removes or hides it, or, as the popup's setting allows, it scrolls out of view.
+// Which video Player Assistant controls, for both site scripts: on once clicked or playing, one per tab, until the
+// page removes or hides it, or, as the popup's settings allow, a click outside it or it scrolls out of view.
 // Importing this file runs nothing: a site script calls startActivation in Init with its player, and reads the
 // active one with getActivePlayer.
 //   1. Active            the controlled video, turned on and off; every way of turning it on or off below goes through it
-//   2. Click activation  on for the clicked video, off for a click outside any video
+//   2. Click activation  on for the clicked video, off for a click outside any video, as the popup's setting allows
 //   3. Auto activation   on for a video that starts playing, as the popup's setting allows
 //   4. Out of view       off once scrolled out of view and on again once back, as the popup's setting allows
 //   5. Messages          with the background worker and the popup
@@ -88,17 +88,30 @@ const findClickedVideo = (event: MouseEvent) => {
     return null;
 };
 
-// a click outside any video turns off, so the keys reach the page; clicks a page script makes are not the user's
+// "Click outside the video" in the popup's Settings, stored under this key
+export const DEFAULT_OFF_CLICK_OUTSIDE = true;
+
+let off_click_outside = DEFAULT_OFF_CLICK_OUTSIDE;
+
+const loadOffClickOutside = async () => {
+    ({ off_click_outside } = await chrome.storage.local.get({ off_click_outside: DEFAULT_OFF_CLICK_OUTSIDE }));
+};
+
+// as the setting allows, a click outside any video turns off, so the keys reach the page, and keeps a video
+// scrolled out of view off; clicks a page script makes are not the user's
 const onClick = (event: MouseEvent) => {
     if (!event.isTrusted) return;
 
     const clicked_video = findClickedVideo(event);
     if (clicked_video) activateVideo(clicked_video);
+    else if (!off_click_outside) return;
     else if (active) deactivateVideo();
     else forgetScrolledOut();
 };
 
 const startClickActivation = () => {
+    chrome.storage.local.onChanged.addListener(loadOffClickOutside);
+    loadOffClickOutside();
     // a content script may start after the page's load event
     if (document.readyState == 'complete') window.addEventListener('click', onClick, true);
     else window.addEventListener('load', () => window.addEventListener('click', onClick, true));
