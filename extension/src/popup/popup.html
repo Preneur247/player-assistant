@@ -10,31 +10,85 @@
             <h1>Player Assistant</h1>
         </header>
 
-        <nav role="tablist">
-            <button id="status_tab" role="tab" aria-controls="status" data-tab="status">
-                <svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-                Status
-            </button>
-            <button id="settings_tab" role="tab" aria-controls="settings" data-tab="settings">
-                <svg viewBox="0 0 24 24">
-                    <line x1="4" y1="7" x2="20" y2="7"/>
-                    <line x1="4" y1="17" x2="20" y2="17"/>
-                    <circle cx="9" cy="7" r="2.5" class="knob"/>
-                    <circle cx="15" cy="17" r="2.5" class="knob"/>
-                </svg>
-                Settings
-            </button>
-            <button id="support_tab" role="tab" aria-controls="support" data-tab="support">
-                <svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></svg>
-                Support
-            </button>
-        </nav>
+        <div id="tabs_view" class="view">
+            <nav role="tablist">
+                <button id="status_tab" role="tab" aria-controls="status" data-tab="status">
+                    <svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                    Status
+                </button>
+                <button id="settings_tab" role="tab" aria-controls="settings" data-tab="settings">
+                    <svg viewBox="0 0 24 24">
+                        <line x1="4" y1="7" x2="20" y2="7"/>
+                        <line x1="4" y1="17" x2="20" y2="17"/>
+                        <circle cx="9" cy="7" r="2.5" class="knob"/>
+                        <circle cx="15" cy="17" r="2.5" class="knob"/>
+                    </svg>
+                    Settings
+                </button>
+                <button id="support_tab" role="tab" aria-controls="support" data-tab="support">
+                    <svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></svg>
+                    Support
+                </button>
+            </nav>
 
-        <main>
-            <section id="status" role="tabpanel" aria-labelledby="status_tab"></section>
-            <section id="settings" role="tabpanel" aria-labelledby="settings_tab"></section>
-            <section id="support" role="tabpanel" aria-labelledby="support_tab"></section>
-        </main>
+            <main>
+                <section id="status" role="tabpanel" aria-labelledby="status_tab"></section>
+                <section id="settings" role="tabpanel" aria-labelledby="settings_tab"></section>
+                <section id="support" role="tabpanel" aria-labelledby="support_tab"></section>
+            </main>
+        </div>
+
+        <div id="guide_view" class="view" hidden>
+            <div class="guide_bar">
+                <button id="guide_back">← Back</button>
+                <h2>Guide</h2>
+            </div>
+            <div class="guide_content">
+                <section>
+                    <h3>How to use</h3>
+                    <ol class="steps">
+                        <li>
+                            <h4>Pin to toolbar</h4>
+                            <p>The icon is red when on, gray when off.</p>
+                        </li>
+                        <li>
+                            <h4>Turn it on</h4>
+                            <ul class="ways">
+                                <li>It turns on automatically when a video starts playing.</li>
+                                <li>You can also click a video to turn it on or switch to it.</li>
+                            </ul>
+                            <p class="note">Player Assistant controls only one video at a time.</p>
+                        </li>
+                        <li>
+                            <h4>Press any shortcut</h4>
+                            <p>Use the keys below to control the video.</p>
+                        </li>
+                    </ol>
+                </section>
+
+                <section>
+                    <h3>Shortcuts</h3>
+                    <h4>General</h4>
+                    <div class="shortcuts">
+                        <div class="shortcut"><span>Back / forward <span data-offset="time_offset">5</span> s</span><span class="keys"><kbd>A</kbd><kbd>D</kbd></span></div>
+                        <div class="shortcut"><span>Slower / faster <span data-offset="speed_offset">0.25</span>x</span><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span></div>
+                        <div class="shortcut"><span>Normal speed</span><span class="keys"><kbd>R</kbd></span></div>
+                        <div class="shortcut"><span>Volume down / up <span data-offset="volume_offset">10</span>%</span><span class="keys"><kbd>S</kbd><kbd>W</kbd></span></div>
+                        <div class="shortcut"><span>Play / pause</span><span class="keys"><kbd>Space</kbd></span></div>
+                        <div class="shortcut"><span>Mute</span><span class="keys"><kbd>M</kbd></span></div>
+                        <div class="shortcut"><span>Fullscreen</span><span class="keys"><kbd>F</kbd></span></div>
+                        <div class="shortcut"><span>Jump to start / end</span><span class="keys"><kbd>Home</kbd><kbd>End</kbd></span></div>
+                        <div class="shortcut"><span>Jump to 0–90%</span><span class="keys"><kbd>0</kbd>–<kbd>9</kbd></span></div>
+                    </div>
+                    <h4>Netflix</h4>
+                    <div class="shortcuts">
+                        <div class="shortcut"><span>Next episode</span><span class="keys"><kbd>N</kbd></span></div>
+                        <div class="shortcut"><span>Captions 繁中 ⇄ English</span><span class="keys"><kbd>C</kbd></span></div>
+                        <div class="shortcut"><span>Skip intro first, when shown</span><span class="keys"><kbd>S</kbd></span></div>
+                    </div>
+                </section>
+            </div>
+        </div>
 
         <footer>
             <span id="version"></span>
