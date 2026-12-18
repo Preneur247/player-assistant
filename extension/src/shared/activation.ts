@@ -1,11 +1,13 @@
 // Which video Player Assistant controls, for both site scripts: on once clicked or playing, one per tab, until a
-// click outside it or the page removes or hides it. Importing this file runs nothing: a site script calls
-// startActivation in Init with its player, and reads the active one with getActivePlayer.
-//   1. Active            the controlled video, turned on and off; both ways of turning it on below go through it
+// click outside it, the page removes or hides it, or, as the popup's setting allows, it scrolls out of view.
+// Importing this file runs nothing: a site script calls startActivation in Init with its player, and reads the
+// active one with getActivePlayer.
+//   1. Active            the controlled video, turned on and off; every way of turning it on or off below goes through it
 //   2. Click activation  on for the clicked video, off for a click outside any video
 //   3. Auto activation   on for a video that starts playing, as the popup's setting allows
-//   4. Messages          with the background worker and the popup
-//   5. Start             startActivation, which starts both ways and the messages
+//   4. Out of view       off once scrolled out of view and on again once back, as the popup's setting allows
+//   5. Messages          with the background worker and the popup
+//   6. Start             startActivation, which starts every way and the messages
 import { getStatus } from './status.ts';
 import type { Player } from './shortcuts.ts';
 import type { ActiveMessage, ReleaseMessage } from '../background/background.ts';
@@ -31,10 +33,12 @@ let active: ActiveVideo | null = null; // null until a video is clicked or plays
 
 export const getActivePlayer = () => active?.player ?? null;
 
-// lets the video go without reporting it, for when a video in another frame takes over
+// lets the video go without reporting it, for when a video in another frame takes over; a video waiting to scroll
+// back is let go too
 const releaseVideo = () => {
     active?.listeners.abort();
     active = null;
+    forgetScrolledOut();
 };
 
 const deactivateVideo = () => {
@@ -47,10 +51,11 @@ const deactivateIfGone = () => {
     if (active && (!active.video.isConnected || !active.video.checkVisibility())) deactivateVideo();
 };
 
-// the video takes over from the active one, if it is another
+// the video takes over from the active one, or from one waiting to scroll back, if it is another
 const activateVideo = (video: HTMLVideoElement) => {
     if (video === active?.video) return;
     if (active) deactivateVideo();
+    forgetScrolledOut();
 
     const listeners = new AbortController();
     active = {
@@ -61,6 +66,7 @@ const activateVideo = (video: HTMLVideoElement) => {
     const size_observer = new ResizeObserver(deactivateIfGone); // its size drops to 0 once removed or hidden
     size_observer.observe(video);
     listeners.signal.addEventListener('abort', () => size_observer.disconnect());
+    view_observer.observe(video);
     reportActive(true);
 };
 
@@ -89,6 +95,7 @@ const onClick = (event: MouseEvent) => {
     const clicked_video = findClickedVideo(event);
     if (clicked_video) activateVideo(clicked_video);
     else if (active) deactivateVideo();
+    else forgetScrolledOut();
 };
 
 const startClickActivation = () => {
@@ -150,7 +157,55 @@ const startAutoActivation = async () => {
 };
 
 
-// ==== 4. Messages ====
+// ==== 4. Out of view ====
+
+// "When it scrolls out of view" in the popup's Settings, stored under this key
+export const DEFAULT_OFF_OUT_OF_VIEW = false;
+
+let off_out_of_view = DEFAULT_OFF_OUT_OF_VIEW;
+
+// the video turned off for scrolling out of view, turned on again once back; null after a click or another video
+// turns on
+let scrolled_out: HTMLVideoElement | null = null;
+
+// watches the active video, and the one scrolled out; created in startOutOfView, so importing this file runs nothing
+let view_observer: IntersectionObserver;
+
+// the observer reports a video once on observing it, and then each time it comes into or goes fully out of view,
+// which switching tabs does not do
+const onViewChange = (entries: IntersectionObserverEntry[]) => {
+    for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting && target === active?.video && off_out_of_view) {
+            deactivateVideo();
+            scrolled_out = target as HTMLVideoElement;
+            view_observer.observe(target);
+        } else if (isIntersecting && target === scrolled_out) {
+            activateVideo(scrolled_out);
+        }
+    }
+};
+
+const forgetScrolledOut = () => {
+    scrolled_out = null;
+    view_observer.disconnect();
+};
+
+// observing the active video again reports where it is now, so turning the setting on turns off one out of view
+const loadOffOutOfView = async () => {
+    ({ off_out_of_view } = await chrome.storage.local.get({ off_out_of_view: DEFAULT_OFF_OUT_OF_VIEW }));
+    if (!active) return;
+    view_observer.unobserve(active.video);
+    view_observer.observe(active.video);
+};
+
+const startOutOfView = () => {
+    view_observer = new IntersectionObserver(onViewChange);
+    chrome.storage.local.onChanged.addListener(loadOffOutOfView);
+    loadOffOutOfView();
+};
+
+
+// ==== 5. Messages ====
 
 // tells this frame's reports apart from the tab's other frames'
 const FRAME_ID = Math.random().toString(36).slice(2);
@@ -173,10 +228,11 @@ const onMessage = (message: AskMessage | ReleaseMessage, sender: chrome.runtime.
 };
 
 
-// ==== 5. Start ====
+// ==== 6. Start ====
 
 export const startActivation = (site_script: Site) => {
     site = site_script;
+    startOutOfView();
     startClickActivation();
     startAutoActivation();
     chrome.runtime.onMessage.addListener(onMessage);

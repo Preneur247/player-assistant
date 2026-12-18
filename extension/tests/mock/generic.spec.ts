@@ -1,5 +1,5 @@
-// Regular sites (generic.ts): choosing the video by clicking it or by playing it, as the setting allows, one per tab, and
-// every shortcut on it. Default offsets: 5 seconds, 0.25x and 10%.
+// Regular sites (generic.ts): choosing the video by clicking it or by playing it, and letting it go out of view, as
+// the settings allow, one per tab, and every shortcut on it. Default offsets: 5 seconds, 0.25x and 10%.
 import type { Page, Worker } from '@playwright/test';
 import { test, expect, activate, askStatus, getToolbarState, getVideo, getVideoState, openVideoPage, pauseVideo, playVideo, setStorage, setVideo, MEDIA_SECONDS, VIDEO_SITE } from '../fixtures.ts';
 
@@ -245,6 +245,86 @@ test.describe('When a video starts playing setting', () => {
         await expectStaysOff(page, background);
         await setStorage(background, { auto_activation: 'any' });
         await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    });
+});
+
+test.describe('When it scrolls out of view setting', () => {
+    // the first video spans 55 to 235 pixels down the page, the second 243 to 423
+    const scrollTo = (page: Page, y: number) => page.evaluate((y) => window.scrollTo(0, y), y);
+
+    const expectStays = async (page: Page, background: Worker, state: string) => {
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe(state);
+    };
+
+    test('off by default: the controlled video stays on out of view', async ({ page, background }) => {
+        await openVideoPage(page);
+        await activate(page, background);
+        await scrollTo(page, 1000);
+        await expectStays(page, background, 'on');
+    });
+
+    test('on: the clicked video turns off fully out of view and on again once back, but not partly out', async ({ page, background }) => {
+        await setStorage(background, { off_out_of_view: true });
+        await openVideoPage(page);
+        await activate(page, background);
+        await scrollTo(page, 150);
+        await expectStays(page, background, 'on');
+        await scrollTo(page, 1000);
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        await scrollTo(page, 0);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await page.keyboard.press('d');
+        expect((await getVideo(page)).time).toBe(5);
+    });
+
+    test('on: a video turned on by playing turns off and on the same way', async ({ page, background }) => {
+        await setStorage(background, {
+            off_out_of_view: true,
+            auto_activation: 'off'
+        });
+        await openVideoPage(page);
+        await activate(page, background);
+        await playVideo(page);
+        await scrollTo(page, 1000);
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        await scrollTo(page, 0);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    });
+
+    test('a click on the page while it is out of view keeps it off once back', async ({ page, background }) => {
+        await setStorage(background, { off_out_of_view: true });
+        await openVideoPage(page);
+        await activate(page, background);
+        await scrollTo(page, 1000);
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        await page.mouse.click(600, 300); // the empty page below the videos
+        await scrollTo(page, 0);
+        await expectStays(page, background, 'off');
+    });
+
+    test('another video turned on while it is out of view keeps control once it is back', async ({ page, background }) => {
+        await setStorage(background, { off_out_of_view: true });
+        await openVideoPage(page);
+        await activate(page, background);
+        await scrollTo(page, 239); // only the second shows
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        await page.locator('#second').click();
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await scrollTo(page, 0);
+        await page.waitForTimeout(TOGGLE_WAIT);
+        await page.keyboard.press('d');
+        expect((await getVideo(page, '#second')).time).toBe(5);
+        expect((await getVideo(page, '#first')).time).toBe(0);
+    });
+
+    test('turning it on while the controlled video is out of view turns it off', async ({ page, background }) => {
+        await openVideoPage(page);
+        await activate(page, background);
+        await scrollTo(page, 1000);
+        await expectStays(page, background, 'on');
+        await setStorage(background, { off_out_of_view: true });
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
     });
 });
 

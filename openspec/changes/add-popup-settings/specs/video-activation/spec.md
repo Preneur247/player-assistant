@@ -22,3 +22,30 @@ The "When a video starts playing" setting SHALL be stored in `chrome.storage.loc
 #### Scenario: Changed while the page is open
 - **WHEN** the setting is Off, a video is playing, and the user chooses Any Video in the popup
 - **THEN** the playing video turns on
+
+### Requirement: When it scrolls out of view
+The "When it scrolls out of view" setting SHALL be stored in `chrome.storage.local` as `off_out_of_view`, off by default. When it is on, the controlled video SHALL turn off once no part of it is in view, however it was turned on, and SHALL turn on again once part of it is back in view, whatever "When a video starts playing" is set to. It SHALL NOT turn on again if, while it was out of view, another video turned on or the user clicked the page. Every tab SHALL follow a change at once.
+
+#### Scenario: Scrolled away and back
+- **WHEN** the setting is on, the user clicked a video and scrolls until none of it shows, then scrolls back
+- **THEN** it turns off, then on again
+
+#### Scenario: Partly in view
+- **WHEN** the setting is on and the user scrolls until only part of the controlled video shows
+- **THEN** it stays on
+
+#### Scenario: Setting off
+- **WHEN** the setting is off and the user scrolls the controlled video out of view
+- **THEN** it stays on
+
+#### Scenario: Another tab
+- **WHEN** the setting is on and the user switches to another tab and back
+- **THEN** the controlled video stays on
+
+#### Scenario: Click while out of view
+- **WHEN** the setting is on, the controlled video scrolled out of view, and the user clicks the page
+- **THEN** it stays off once it scrolls back
+
+#### Scenario: Turned on while out of view
+- **WHEN** the controlled video is out of view and the user turns the setting on
+- **THEN** it turns off

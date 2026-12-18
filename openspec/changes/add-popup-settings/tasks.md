@@ -12,7 +12,7 @@
 ## 2. Turn on and Turn off (one commit each, each adding its requirement)
 
 - [x] 2.1 When a video starts playing: store the option and apply Off and With Sound in `shared/activation.ts`
-- [ ] 2.2 When it scrolls out of view: store the switch, turn the controlled video off once fully out of view and on again once back
+- [x] 2.2 When it scrolls out of view: store the switch, turn the controlled video off once fully out of view and on again once back
 
 ## Workflow follow-up
 

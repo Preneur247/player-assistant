@@ -7,7 +7,7 @@
 import { DEFAULT_OFFSETS, offsets, loadOffsets, saveOffset } from '../shared/offsets.ts';
 import type { Offsets } from '../shared/offsets.ts';
 import { PLAYBACK_LIMITS } from '../shared/limits.ts';
-import { DEFAULT_AUTO_ACTIVATION } from '../shared/activation.ts';
+import { DEFAULT_AUTO_ACTIVATION, DEFAULT_OFF_OUT_OF_VIEW } from '../shared/activation.ts';
 import type { AutoActivation } from '../shared/activation.ts';
 import type { Details, Playback, Status } from '../shared/status.ts';
 
@@ -217,13 +217,22 @@ const initChoice = async () => {
     choose(auto_activation);
 };
 
+// the switch of "When it scrolls out of view"; the always-on switches are disabled
+const initOutOfView = async () => {
+    const control = document.getElementById('off_out_of_view')!;
+    control.addEventListener('click', () => {
+        const on = control.ariaChecked != 'true';
+        control.ariaChecked = String(on);
+        chrome.storage.local.set({ off_out_of_view: on });
+    });
+    const { off_out_of_view } = await chrome.storage.local.get({ off_out_of_view: DEFAULT_OFF_OUT_OF_VIEW });
+    control.ariaChecked = String(off_out_of_view);
+};
+
 const initSettings = () => {
     initOffsets();
     initChoice();
-    // the always-on switches are disabled
-    for (const control of document.querySelectorAll<HTMLElement>('#settings .switch:not(:disabled)')) {
-        control.addEventListener('click', () => control.ariaChecked = String(control.ariaChecked != 'true'));
-    }
+    initOutOfView();
 };
 
 
