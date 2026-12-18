@@ -3,7 +3,7 @@
 // startActivation in Init with its player, and reads the active one with getActivePlayer.
 //   1. Active            the controlled video, turned on and off; both ways of turning it on below go through it
 //   2. Click activation  on for the clicked video, off for a click outside any video
-//   3. Auto activation   on for a video that starts playing
+//   3. Auto activation   on for a video that starts playing, as the popup's setting allows
 //   4. Messages          with the background worker and the popup
 //   5. Start             startActivation, which starts both ways and the messages
 import { getStatus } from './status.ts';
@@ -100,16 +100,32 @@ const startClickActivation = () => {
 
 // ==== 3. Auto activation ====
 
-// A video turns on once each time it starts playing, muted or not, since many sites start muted until the user
-// interacts with the page. The set holds the videos seen playing, so one that keeps playing never turns on again:
-// not at the end of a buffering stall, which fires `playing` again, nor after a click outside.
+// "When a video starts playing" in the popup's Settings, stored under this key: never, any video (since many sites
+// start muted until the user interacts with the page), or only one with sound
+export type AutoActivation = 'off' | 'any' | 'sound';
+export const DEFAULT_AUTO_ACTIVATION: AutoActivation = 'any';
+
+let auto_activation: AutoActivation = DEFAULT_AUTO_ACTIVATION;
+
+const loadAutoActivation = async () => {
+    ({ auto_activation } = await chrome.storage.local.get({ auto_activation: DEFAULT_AUTO_ACTIVATION }));
+};
+
+const isAllowed = (video: HTMLVideoElement) => {
+    if (auto_activation == 'sound') return !video.muted && video.volume > 0;
+    return auto_activation == 'any';
+};
+
+// A video turns on once each time it starts playing. The set holds the videos seen playing, so one that keeps
+// playing never turns on again: not at the end of a buffering stall, which fires `playing` again, nor after a
+// click outside. A video the setting leaves off is not seen yet, so it turns on once the setting allows it.
 const seen_playing = new WeakSet<HTMLVideoElement>();
 
 // `playing` sees the start at once; `timeupdate`, a few times a second, also reaches a video started before this
-// script or before the page added it to the document, as Netflix does
+// script or before the page added it to the document, as Netflix does, or one the setting allows only later
 const onPlaying = (event: Event) => {
     const video = event.target;
-    if (!(video instanceof HTMLVideoElement) || video.paused || seen_playing.has(video)) return;
+    if (!(video instanceof HTMLVideoElement) || video.paused || seen_playing.has(video) || !isAllowed(video)) return;
 
     seen_playing.add(video);
     activateVideo(video);
@@ -121,7 +137,10 @@ const onStopped = (event: Event) => {
     if (event.target instanceof HTMLVideoElement) seen_playing.delete(event.target);
 };
 
-const startAutoActivation = () => {
+// listens once the setting is read, so that a video already playing is not turned on against it
+const startAutoActivation = async () => {
+    chrome.storage.local.onChanged.addListener(loadAutoActivation);
+    await loadAutoActivation();
     // media events do not bubble, but a capture listener on the window still receives them; `playing` rather
     // than `play`, which also fires when the browser then blocks the playback
     window.addEventListener('playing', onPlaying, true);

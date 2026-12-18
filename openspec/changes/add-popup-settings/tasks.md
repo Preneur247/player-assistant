@@ -3,15 +3,15 @@
 ## 1. Settings page
 
 - [x] 1.1 Restore `saveOffset`, `toOffset`, `clampOffset` and the exported `DEFAULT_OFFSETS` in `shared/offsets.ts`, and `OFFSET_LIMITS` in `shared/limits.ts`, as they were before `add-popup-shell`; verify `npm run build` type-checks
-- [x] 1.2 Add the Settings markup and styles to `popup.html` and `popup.css`: Step sizes, Turn on and Turn off; verify by rendering the built popup
-- [x] 1.3 In `popup.ts`, show and save the step sizes (Enter, leaving the field, − and +), reset them, refresh the Guide's amounts, and run the menu and the switch as controls only; verify `npm run build` type-checks
-- [x] 1.4 Add tests to `tests/mock/popup.spec.ts` for Settings layout, Step size fields, Step size checks, Step size buttons, Reset to defaults and Settings menu; verify they pass
+- [x] 1.2 Add the Settings markup and styles to `popup.html` and `popup.css`: Shortcut steps, Turn on and Turn off; verify by rendering the built popup
+- [x] 1.3 In `popup.ts`, show and save the shortcut steps (Enter, leaving the field, − and +), reset them, refresh the Guide's amounts, and run the menu and the switch as controls only; verify `npm run build` type-checks
+- [x] 1.4 Add tests to `tests/mock/popup.spec.ts` for Settings layout, Shortcut step fields, Shortcut step checks, Shortcut step buttons, Reset to defaults and Settings menu; verify they pass
 - [x] 1.5 Update the popup and `offsets.ts` descriptions in `.claude/CLAUDE.md`; verify they match the code
 - [ ] 1.6 Run `openspec validate --all --strict` and `npm test`; verify everything passes, and report skipped real-site tests as not checked
 
 ## 2. Turn on and Turn off (one commit each, each adding its requirement)
 
-- [ ] 2.1 When a video starts playing: store the option and apply Off and With Sound in `shared/activation.ts`
+- [x] 2.1 When a video starts playing: store the option and apply Off and With Sound in `shared/activation.ts`
 - [ ] 2.2 When it scrolls out of view: store the switch, turn the controlled video off once fully out of view and on again once back
 
 ## Workflow follow-up

@@ -366,7 +366,7 @@ main {
     background: var(--red);
 }
 
-/* Settings: step sizes, then how a video turns on and off; one setting per row, its control on the right */
+/* Settings: shortcut steps, then how a video turns on and off; one setting per row, its control on the right */
 
 .set_title {
     margin-bottom: 2px;
@@ -399,7 +399,7 @@ main {
     font-weight: 600;
 }
 
-/* a step size between its − and + */
+/* a shortcut step between its − and + */
 .stepper {
     display: flex;
     align-items: center;

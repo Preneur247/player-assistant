@@ -1,7 +1,7 @@
-// Regular sites (generic.ts): choosing the video by clicking it or by playing it, muted or not, one per tab, and
+// Regular sites (generic.ts): choosing the video by clicking it or by playing it, as the setting allows, one per tab, and
 // every shortcut on it. Default offsets: 5 seconds, 0.25x and 10%.
-import type { Page } from '@playwright/test';
-import { test, expect, activate, askStatus, getToolbarState, getVideo, getVideoState, openVideoPage, pauseVideo, playVideo, setVideo, MEDIA_SECONDS, VIDEO_SITE } from '../fixtures.ts';
+import type { Page, Worker } from '@playwright/test';
+import { test, expect, activate, askStatus, getToolbarState, getVideo, getVideoState, openVideoPage, pauseVideo, playVideo, setStorage, setVideo, MEDIA_SECONDS, VIDEO_SITE } from '../fixtures.ts';
 
 // the toggles run this long after the key unless the site handled it (SITE_HANDLE_DELAY), plus a margin
 const TOGGLE_WAIT = 600;
@@ -195,6 +195,56 @@ test.describe('auto activation', () => {
         expect(await getToolbarState(background, page)).toBe('on');
         await page.keyboard.press('d');
         expect((await getVideo(page)).time).toBe(5);
+    });
+});
+
+test.describe('When a video starts playing setting', () => {
+    // the toolbar icon once the content script had time to see the video playing
+    const expectStaysOff = async (page: Page, background: Worker) => {
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('off');
+    };
+
+    test('Off: a video that starts playing stays off until it is clicked', async ({ page, background }) => {
+        await setStorage(background, { auto_activation: 'off' });
+        await openVideoPage(page);
+        await playVideo(page);
+        await expectStaysOff(page, background);
+        await activate(page, background);
+    });
+
+    test('With Sound: a video playing muted or at volume 0 stays off, one with sound turns on', async ({ page, background }) => {
+        await setStorage(background, { auto_activation: 'sound' });
+        await openVideoPage(page);
+        await playVideo(page, { muted: true });
+        await playVideo(page, { volume: 0 }, '#second');
+        await expectStaysOff(page, background);
+
+        await pauseVideo(page, '#second');
+        await playVideo(page, { volume: 0.5 }, '#second');
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await pauseVideo(page, '#second');
+        const { time } = await getVideo(page, '#second');
+        await page.keyboard.press('d');
+        expect((await getVideo(page, '#second')).time).toBeCloseTo(time + 5);
+    });
+
+    test('With Sound: a video playing muted turns on once unmuted', async ({ page, background }) => {
+        await setStorage(background, { auto_activation: 'sound' });
+        await openVideoPage(page);
+        await playVideo(page, { muted: true });
+        await expectStaysOff(page, background);
+        await setVideo(page, { muted: false });
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    });
+
+    test('a change applies at once to a page already open', async ({ page, background }) => {
+        await setStorage(background, { auto_activation: 'off' });
+        await openVideoPage(page);
+        await playVideo(page);
+        await expectStaysOff(page, background);
+        await setStorage(background, { auto_activation: 'any' });
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
     });
 });
 

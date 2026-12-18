@@ -1,12 +1,14 @@
 // Popup.
 //   1. Tabs      Status, Settings and Support; one main area is shown at a time, Status when the popup opens
 //   2. Status    the controlled video and its playback, asked from the tab twice a second
-//   3. Settings  the step sizes, saved to storage, and the controls for how a video turns on and off
+//   3. Settings  the shortcut steps, saved to storage, and the controls for how a video turns on and off
 //   4. Guide     shown in place of the tabs from the ? button, with the stored offsets as its amounts
 //   5. Footer    the version
 import { DEFAULT_OFFSETS, offsets, loadOffsets, saveOffset } from '../shared/offsets.ts';
 import type { Offsets } from '../shared/offsets.ts';
 import { PLAYBACK_LIMITS } from '../shared/limits.ts';
+import { DEFAULT_AUTO_ACTIVATION } from '../shared/activation.ts';
+import type { AutoActivation } from '../shared/activation.ts';
 import type { Details, Playback, Status } from '../shared/status.ts';
 
 // the status request; the frame with the activated video answers it with a Status (see shared/status.ts)
@@ -164,8 +166,8 @@ const initOffsets = async () => {
     showOffsets();
 };
 
-// the menu of "When a video starts playing"; its checked option is shown on its button
-const initChoice = () => {
+// the menu of "When a video starts playing"; its checked option is shown on its button and stored
+const initChoice = async () => {
     const button = document.getElementById('auto_on')!;
     const menu = document.getElementById('auto_on_menu')!;
     const options = [...menu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
@@ -195,6 +197,7 @@ const initChoice = () => {
     for (const option of options) {
         option.addEventListener('click', () => {
             choose(option.dataset.value!);
+            chrome.storage.local.set({ auto_activation: option.dataset.value });
             closeMenu(true);
         });
     }
@@ -209,7 +212,9 @@ const initChoice = () => {
     menu.addEventListener('focusout', (event) => {
         if (!button.parentElement!.contains(event.relatedTarget as Node)) closeMenu(false);
     });
-    choose('any');
+    choose(DEFAULT_AUTO_ACTIVATION);
+    const { auto_activation } = await chrome.storage.local.get<{ auto_activation: AutoActivation }>({ auto_activation: DEFAULT_AUTO_ACTIVATION });
+    choose(auto_activation);
 };
 
 const initSettings = () => {

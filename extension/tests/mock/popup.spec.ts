@@ -137,10 +137,10 @@ test.describe('Settings', () => {
         for (const [i, field] of FIELDS.entries()) await expect(popup.locator(field)).toHaveValue(values[i]);
     };
 
-    test('shows the step sizes, the defaults for those not stored, and the Turn on and Turn off controls', async ({ context, page, background, extensionId }) => {
+    test('shows the shortcut steps, the defaults for those not stored, and the Turn on and Turn off controls', async ({ context, page, background, extensionId }) => {
         await setStorage(background, { time_offset: 8 });
         const popup = await openSettings(context, background, extensionId, page);
-        await expect(popup.locator('#settings .set_title')).toHaveText(['Step sizes', 'Turn on', 'Turn off']);
+        await expect(popup.locator('#settings .set_title')).toHaveText(['Shortcut steps', 'Turn on', 'Turn off']);
         await expectFields(popup, ['8', '0.25', '10']);
         await expect(popup.locator('#settings .unit')).toHaveText(['s', 'x', '%']);
         await expect(popup.locator('#auto_on')).toHaveText('Any Video');
@@ -149,7 +149,7 @@ test.describe('Settings', () => {
         expect(await popup.locator('main').evaluate((main) => main.scrollHeight - main.clientHeight)).toBe(0);
     });
 
-    test('Enter saves the typed step size, and the shortcuts and the Guide use it at once', async ({ context, page, background, extensionId }) => {
+    test('Enter saves the typed shortcut step, and the shortcuts and the Guide use it at once', async ({ context, page, background, extensionId }) => {
         await activate(page, background);
         const popup = await openSettings(context, background, extensionId, page);
         await enterOffset(popup, '#time_offset', '12');
@@ -180,7 +180,7 @@ test.describe('Settings', () => {
         await expect.poll(() => getStorage(background)).toEqual({ speed_offset: 0.5 });
     });
 
-    test('a step size above its maximum is saved as the maximum, and the volume as a whole percent', async ({ context, page, background, extensionId }) => {
+    test('a shortcut step above its maximum is saved as the maximum, and the volume as a whole percent', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
         await enterOffset(popup, '#time_offset', '99999');
         await enterOffset(popup, '#speed_offset', '17');
@@ -193,7 +193,7 @@ test.describe('Settings', () => {
         await expectFields(popup, ['99999', '16', '6']);
     });
 
-    test('unusable input puts the current step size back and saves nothing', async ({ context, page, background, extensionId }) => {
+    test('unusable input puts the current shortcut step back and saves nothing', async ({ context, page, background, extensionId }) => {
         await setStorage(background, { time_offset: 7 });
         const popup = await openSettings(context, background, extensionId, page);
         for (const text of ['0', '-1', 'abc', '', '123456']) {
@@ -253,6 +253,15 @@ test.describe('Settings', () => {
         await expect(button).toHaveText('With Sound');
         await expect(button).toHaveAttribute('aria-expanded', 'false');
         await expect(button).toBeFocused();
+        await expect.poll(() => getStorage(background)).toEqual({ auto_activation: 'sound' });
+    });
+
+    test('the menu button shows the stored option', async ({ context, page, background, extensionId }) => {
+        await setStorage(background, { auto_activation: 'off' });
+        const popup = await openSettings(context, background, extensionId, page);
+        await expect(popup.locator('#auto_on')).toHaveText('Off');
+        await popup.locator('#auto_on').click();
+        await expect(popup.getByRole('menuitemradio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true');
     });
 
     test('Escape, a click outside or Tab out of the menu closes it without a change', async ({ context, page, background, extensionId }) => {
