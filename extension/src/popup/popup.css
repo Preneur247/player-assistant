@@ -544,3 +544,9 @@ footer {
     font-weight: 800;
     line-height: 1;
 }
+
+/* while the Guide is shown */
+#guide_button[aria-pressed="true"] {
+    background: var(--red);
+    color: #fff;
+}
