@@ -5,7 +5,7 @@
 //   w3schools   a plain <video> with the browser's controls, on the page itself
 // A site that cannot be reached, or asks to confirm the visitor is human, skips its tests instead of failing.
 // YouTube is skipped on CI, whose cloud servers it treats as bots; it runs locally.
-// Default offsets: 5 seconds, 0.25x and 10%.
+// Default steps: 5 seconds, 0.25x and 10%.
 import { test, expect, activate, getToolbarState, getVideoState, type Position } from '../fixtures.ts';
 import type { Locator, Page, Worker } from '@playwright/test';
 

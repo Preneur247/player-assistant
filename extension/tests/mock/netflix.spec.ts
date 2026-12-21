@@ -1,7 +1,7 @@
 // Netflix (netflix.ts and netflix-player.ts) on a stand-in watch page whose fake player API records each call:
 // turning on with the watch page's video, as on regular sites, off after leaving it, every shortcut, and the
 // watched episode's or film's title and image in the status. Each test starts with the
-// video clicked, which turns Player Assistant on. Default offsets: 5 seconds, 0.25x and 10%.
+// video clicked, which turns Player Assistant on. Default steps: 5 seconds, 0.25x and 10%.
 import type { Page } from '@playwright/test';
 import { test, expect, askStatus, getToolbarState, getVideo, leaveWatchPage, openNetflix, setVideo, MEDIA_SECONDS } from '../fixtures.ts';
 
@@ -114,6 +114,15 @@ test('W and S set the volume through Netflix\'s player', async ({ page }) => {
         ['setVolume', 0.9],
         ['setVolume', 1]
     ]);
+});
+
+test('keys typed into Netflix\'s search box are left to it', async ({ page }) => {
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<input id="search">'));
+    await page.focus('#search');
+    await page.keyboard.type('sad 1');
+    await expect(page.locator('#search')).toHaveValue('sad 1');
+    await page.waitForTimeout(300);
+    expect(await getCalls(page)).toEqual([]);
 });
 
 test('S is left to Netflix while the skip-intro button shows', async ({ page }) => {

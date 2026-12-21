@@ -1,4 +1,4 @@
-// Messages between the scripts: the status request and who answers it, stored offsets reaching open
+// Messages between the scripts: the status request and who answers it, stored steps reaching open
 // pages, and the window channel from netflix.ts to netflix-player.ts accepting only its own messages.
 import type { Page } from '@playwright/test';
 import { test, expect, activate, askStatus, getVideo, leaveWatchPage, openNetflix, openVideoPage, setStorage, setVideo, MEDIA_SECONDS } from '../fixtures.ts';
@@ -31,11 +31,11 @@ test.describe('status request', () => {
     });
 });
 
-test.describe('stored offsets', () => {
+test.describe('stored steps', () => {
     test('reach a regular site without reloading it', async ({ page, background }) => {
         await openVideoPage(page);
         await activate(page, background);
-        await setStorage(background, { time_offset: 9 });
+        await setStorage(background, { time_step: 9 });
         await expect(async () => {
             await setVideo(page, { currentTime: 0 });
             await page.keyboard.press('d');
@@ -45,7 +45,7 @@ test.describe('stored offsets', () => {
 
     test('reach Netflix without reloading it', async ({ page, background }) => {
         await openNetflix(page, background);
-        await setStorage(background, { speed_offset: 0.5 });
+        await setStorage(background, { speed_step: 0.5 });
         await expect(async () => {
             await setVideo(page, { playbackRate: 1 }, 'video');
             await page.keyboard.press('e');

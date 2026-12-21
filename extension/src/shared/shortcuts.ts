@@ -3,7 +3,7 @@
 //   2. Player   the action runs on the Player each site script provides
 import { PLAYBACK_LIMITS } from './limits.ts';
 import type { Limit } from './limits.ts';
-import type { Offsets } from './offsets.ts';
+import type { Steps } from './steps.ts';
 
 
 // ==== 1. Keys ====
@@ -52,9 +52,18 @@ type KeyCode = keyof typeof ACTIONS_BY_CODE;
 // what a key does: every action in the table
 type Action = (typeof ACTIONS_BY_CODE)[KeyCode];
 
+// a key that goes to a place for entering text, or into text an input method is composing, types rather than runs a
+// shortcut; the composed path's first element is the target inside an open shadow tree, not its host
+const isTyping = (event: KeyboardEvent) => {
+    if (event.isComposing) return true;
+    const target = event.composedPath()[0];
+    return target instanceof HTMLElement
+        && (target.isContentEditable || target.matches('input, textarea, select, [role="textbox"], [role="searchbox"]'));
+};
+
 // null when the key is not a shortcut
 export const getAction = (event: KeyboardEvent): Action | null => {
-    if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return null;
+    if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey || isTyping(event)) return null;
     return Object.hasOwn(ACTIONS_BY_CODE, event.code) ? ACTIONS_BY_CODE[event.code as KeyCode] : null;
 };
 
@@ -92,20 +101,20 @@ const nextSpeed = (current: number, delta: number) => clampPlayback(current + de
 // volume in whole percent (0-100)
 const nextVolume = (current: number, delta: number) => clampPlayback(current + delta, PLAYBACK_LIMITS.volume);
 
-type PlayerAction = (player: Player, offsets: Offsets, action: Action) => void;
+type PlayerAction = (player: Player, steps: Steps, action: Action) => void;
 
 // every action, as the Player operations it runs
 const PLAYER_ACTIONS: Readonly<Record<Action['name'], PlayerAction>> = Object.freeze({
-    seekForward: (player, offsets) => player.seek(nextTime(player.getTime(), offsets.time_offset)),
-    seekBackward: (player, offsets) => player.seek(nextTime(player.getTime(), -offsets.time_offset)),
-    speedUp: (player, offsets) => player.setSpeed(nextSpeed(player.getSpeed(), offsets.speed_offset)),
-    speedDown: (player, offsets) => player.setSpeed(nextSpeed(player.getSpeed(), -offsets.speed_offset)),
+    seekForward: (player, steps) => player.seek(nextTime(player.getTime(), steps.time_step)),
+    seekBackward: (player, steps) => player.seek(nextTime(player.getTime(), -steps.time_step)),
+    speedUp: (player, steps) => player.setSpeed(nextSpeed(player.getSpeed(), steps.speed_step)),
+    speedDown: (player, steps) => player.setSpeed(nextSpeed(player.getSpeed(), -steps.speed_step)),
     speedReset: (player) => player.setSpeed(1),
-    volumeUp: (player, offsets) => player.setVolume(nextVolume(player.getVolume(), offsets.volume_offset)),
-    volumeDown: (player, offsets) => player.setVolume(nextVolume(player.getVolume(), -offsets.volume_offset)),
+    volumeUp: (player, steps) => player.setVolume(nextVolume(player.getVolume(), steps.volume_step)),
+    volumeDown: (player, steps) => player.setVolume(nextVolume(player.getVolume(), -steps.volume_step)),
     jumpToStart: (player) => player.seek(0),
     jumpToEnd: (player) => player.seek(player.getDuration()),
-    jumpToFraction: (player, offsets, action) => {
+    jumpToFraction: (player, steps, action) => {
         if ('fraction' in action) player.seek(player.getDuration() * action.fraction);
     },
     togglePlay: (player) => player.togglePlay(),
@@ -115,6 +124,6 @@ const PLAYER_ACTIONS: Readonly<Record<Action['name'], PlayerAction>> = Object.fr
     toggleCaptions: (player) => player.toggleCaptions()
 });
 
-export const runPlayerAction = (action: Action, player: Player, offsets: Offsets) => {
-    PLAYER_ACTIONS[action.name](player, offsets, action);
+export const runPlayerAction = (action: Action, player: Player, steps: Steps) => {
+    PLAYER_ACTIONS[action.name](player, steps, action);
 };

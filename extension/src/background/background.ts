@@ -1,7 +1,6 @@
 // Service worker.
 //   1. Toolbar icon      each tab's icon follows whether Player Assistant is on in it
-//   2. Update clean-up   removes a stored value an older version saved in another unit
-import type { Offsets } from '../shared/offsets.ts';
+//   2. Update migration  moves the shortcut steps an older version stored to their keys now
 
 // ==== 1. Toolbar icon ====
 
@@ -48,14 +47,24 @@ chrome.runtime.onMessage.addListener((message: ActiveMessage, sender) => {
 });
 
 
-// ==== 2. Update clean-up ====
+// ==== 2. Update migration ====
 
-// volume_offset is stored in whole percent (1 or more); a value below 1 is a 0-1 fraction saved by an older
-// version, removed so the default applies
+// the keys older versions stored the shortcut steps under, and their keys now
+const OLD_STEP_KEYS: Readonly<Record<string, string>> = Object.freeze({
+    time_offset: 'time_step',
+    speed_offset: 'speed_step',
+    volume_offset: 'volume_step'
+});
+
+// a volume_offset below 1 is a 0-1 fraction saved by an even older version, dropped so the default applies
+const moveOldSteps = async () => {
+    const old_keys = Object.keys(OLD_STEP_KEYS);
+    const stored = await chrome.storage.local.get<Record<string, number>>(old_keys);
+    if (stored.volume_offset < 1) delete stored.volume_offset;
+    await chrome.storage.local.set(Object.fromEntries(Object.entries(stored).map(([key, value]) => [OLD_STEP_KEYS[key], value])));
+    await chrome.storage.local.remove(old_keys);
+};
+
 chrome.runtime.onInstalled.addListener(({ reason }) => {
-    if (reason != 'update') return;
-
-    chrome.storage.local.get<Partial<Offsets>>('volume_offset', ({ volume_offset }) => {
-        if (volume_offset !== undefined && volume_offset < 1) chrome.storage.local.remove('volume_offset');
-    });
+    if (reason == 'update') moveOldSteps();
 });

@@ -3,7 +3,7 @@
 //   2. Init         runs last, once every section above is defined
 import { getActivePlayer, startActivation } from '../shared/activation.ts';
 import { getAction, runPlayerAction } from '../shared/shortcuts.ts';
-import { offsets, keepOffsetsUpToDate } from '../shared/offsets.ts';
+import { steps, keepStepsUpToDate } from '../shared/steps.ts';
 import type { Player } from '../shared/shortcuts.ts';
 
 // ms to wait before toggling on our own, so the site can handle the key first
@@ -43,12 +43,12 @@ const html5Player = (video: HTMLVideoElement, signal: AbortSignal): Player => ({
 
 const onKeydown = (event: KeyboardEvent) => {
     const player = getActivePlayer();
-    if (!player || isEditing(event.target as HTMLElement)) return;
+    if (!player) return;
 
     const action = getAction(event);
     if (!action) return;
 
-    runPlayerAction(action, player, offsets);
+    runPlayerAction(action, player, steps);
     if (PREVENT_SCROLLING.has(action.name)) event.preventDefault();
     if (STOP_SITE_HANDLING.has(action.name)) event.stopImmediatePropagation();
 };
@@ -90,13 +90,9 @@ const toggleUnlessSiteDoes = (signal: AbortSignal, target: EventTarget, event_na
     }
 };
 
-const isEditing = (element: HTMLElement) => {
-    return element.nodeName == 'INPUT' || element.contentEditable == 'true'
-};
-
 
 // ==== 2. Init ====
 
-keepOffsetsUpToDate();
+keepStepsUpToDate();
 window.addEventListener('keydown', onKeydown, true);
 startActivation({ createPlayer: html5Player });
