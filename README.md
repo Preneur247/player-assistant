@@ -2,56 +2,64 @@
 Player Assistant is a **Chrome extension** which acts as an auxiliary tool for **video watching**. Because not every video player provides the same keyboard shortcuts, the goal of Player Assistant is to integrate common shortcuts of these players, make every video player can have the same integrated features, and give users a better viewing experience.
 
 # Installation
-### Install through Chrome Web Store
-[![install-on-chrome-web-store](./.github/assets/install-on-chrome-web-store.png)](https://chrome.google.com/webstore/detail/player-assistant/igdagoipdgdcidbkflnildofndcbnfff?hl=zh-TW&authuser=1)
+[![install-on-chrome-web-store](./.github/assets/install-on-chrome-web-store.png)](https://chromewebstore.google.com/detail/igdagoipdgdcidbkflnildofndcbnfff)
 
 # Usage
-### Enable Player Assistant
-Click the video to enable Player Assistant.\
-*(Note: Click within the video itself & Player Assistant is activated only when the video is selected)*
+## How to use
+### 1. Pin to toolbar
++ The icon is red when on, gray when off.
 
-    
-### Keyboard shortcuts
-When Player Assistant is enabled and the video is selected, you can use following shortcuts for a specific action. Also note that some players icon wouldn't react to actions taken by Player Assistant, but that doesn't mean actions haven't been taken.
-+ Shortcuts for **normal websites**
-    | Shortcut                  | Action                                     |
-    |---------------------------|--------------------------------------------|
-    | <kbd>a</kbd>              | Skip backward(5 seconds in default)        |
-    | <kbd>d</kbd>              | Skip forward(5 seconds in default)         |
-    | <kbd>q</kbd>              | Decrease playback speed(0.25x in default)  |
-    | <kbd>e</kbd>              | Increase playback speed(0.25x in default)  |
-    | <kbd>r</kbd>              | Reset playback speed to 1.0x               |
-    | <kbd>s</kbd>              | Decrease volume(10% in default)            |
-    | <kbd>w</kbd>              | Increase volume(10% in default)            |
-    | <kbd>space</kbd>          | Play/Pause                                 |
-    | <kbd>f</kbd>              | Toggle fullscreen                          |
-    | <kbd>m</kbd>              | Toggle mute                                |
-    | <kbd>home</kbd>           | Go to beginning  of video                  |
-    | <kbd>end</kbd>            | Go to end of video                         |
-    | <kbd>0</kbd>-<kbd>9</kbd> | Go to 0% - 90% of video                    |
+    | Icon | Description |
+    |:----:|-------------|
+    | <img src="./extension/src/assets/action-on-32.png" width="24" alt="On"> | On: Player Assistant controls a video on this page |
+    | <img src="./extension/src/assets/action-off-32.png" width="24" alt="Off"> | Off: no video on this page is turned on |
 
-+ **Additional** shortcuts for **Netflix**\
-*(Note: All of the original Netflix shortcuts are **still available**. You can still use <kbd>s</kbd> to skip intro or recap.)*
-    | Shortcut                  | Action                                                  |
-    | --------------------------|---------------------------------------------------------|
-    | <kbd>n</kbd>              | Play next episode(if available)                         |
-    | <kbd>c</kbd>              | Toggle caption between 'Traditional Chinese' and 'English'(if available) |
-    
-    
+### 2. Turn it on
++ It turns on automatically when a video starts playing.
++ You can also click a video to turn it on or switch to it.
 
-### Popup window
-+ When Player Assistant is enabled, you can hover over the progress bars **for the current time/speed/volume**.
-    <kbd>![bars](./.github/assets/github_bars.gif)</kbd>
-+ When Player Assistant is enabled, you can click the rightmost buttons, enter the value, and press <kbd>enter</kbd> to **edit time/speed/volume offset**. If the edit is valid, you will see the background color of the button change to yellow for a second, that means the offset has been changed successfully and it will immediately affect every website that Player Assistant is currently enabled.
-    <kbd>![buttons](./.github/assets/github_buttons.gif)</kbd>
+*Player Assistant controls only one video at a time.*
 
-### Pin the extension
-Pin the extension on Chrome to check the current status by the icon.
+### 3. Press any shortcut
++ Use the keys below to control the video.
 
-| Icon                                               | Description                                                             |
-|----------------------------------------------------|-------------------------------------------------------------------------|
-|![action_on](./.github/assets/github_on.png)        |Indicates that Player Assistant has been enabled on the current page     |
-|![action_off](./.github/assets/github_off.png)      |Indicates that Player Assistant has NOT been enabled on the current page |
+## Shortcuts
+### General
+| Action                 | Keys                         |
+|------------------------|------------------------------|
+| Back / forward 5 s     | <kbd>A</kbd> <kbd>D</kbd>    |
+| Slower / faster 0.25x  | <kbd>Q</kbd> <kbd>E</kbd>    |
+| Normal speed           | <kbd>R</kbd>                 |
+| Volume down / up 10 %  | <kbd>S</kbd> <kbd>W</kbd>    |
+| Play / pause           | <kbd>Space</kbd>             |
+| Mute                   | <kbd>M</kbd>                 |
+| Fullscreen             | <kbd>F</kbd>                 |
+| Jump to start / end    | <kbd>Home</kbd> <kbd>End</kbd> |
+| Jump to 0–90%          | <kbd>0</kbd> – <kbd>9</kbd>  |
+
+### Netflix
+| Action                     | Keys         |
+|----------------------------|--------------|
+| Next episode               | <kbd>N</kbd> |
+| Captions 繁中 ⇄ English      | <kbd>C</kbd> |
+| Skip intro first, when shown | <kbd>S</kbd> |
+
+## Popup window
+Click the toolbar icon to open the popup on any page.
++ **Status** shows the video being controlled: its cover, title, site, time, speed and volume.
++ **Settings** sets how far each shortcut moves the time, speed and volume, and when a video turns on and off. Settings follow your Chrome profile to your other computers.
++ **Support** links to feedback, sharing, rating and tips.
++ The <kbd>?</kbd> button opens the **Guide**: how to turn it on and every shortcut.
+
+<img src="./.github/assets/popup.gif" width="700" alt="Opening the popup from the toolbar icon, then Settings, Support and the Guide">
+
+## Support
+### Send feedback
+Found a bug, or have an idea for a site or a shortcut? [Send feedback](https://forms.gle/6r7diaLqmvScGToE6). Every message is read.
+
+### Support it on Ko-fi
+Player Assistant is free and open source. If it makes your videos easier to watch, you can [support it on Ko-fi](https://ko-fi.com/V3Z72CNXCL) to keep it going.
+
 
 # License
 This project is under the [MIT License](./LICENSE).
