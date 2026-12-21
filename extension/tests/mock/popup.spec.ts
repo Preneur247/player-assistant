@@ -316,6 +316,78 @@ test.describe('Settings', () => {
     });
 });
 
+test.describe('Support', () => {
+    const openSupport = async (...args: Parameters<typeof openPopup>) => {
+        const popup = await openPopup(...args);
+        await popup.click('#support_tab');
+        return popup;
+    };
+
+    test('shows the tip card and the four ways to help, filling the tab without scrolling', async ({ context, page, background, extensionId }) => {
+        const popup = await openSupport(context, background, extensionId, page);
+        await expect(popup.locator('.tip_card h3')).toHaveText('Enjoying Player Assistant?');
+        await expect(popup.locator('.tip_card p')).toHaveText('It\'s free and open source.A small tip keeps it going.');
+        await expect(popup.locator('#tip_link')).toHaveText('Support me on Ko-fi');
+        await expect(popup.locator('#tip_link img')).toHaveAttribute('src', 'https://storage.ko-fi.com/cdn/cup-border.png');
+        await expect(popup.locator('.help_row')).toHaveText([
+            'Send feedback',
+            'Share Player Assistant with Friends',
+            'Rate it on the Chrome Web Store',
+            'Star it on GitHub'
+        ]);
+        const main = await popup.locator('main').evaluate((main) => main.scrollHeight - main.clientHeight);
+        expect(main).toBe(0);
+        // the rows share the height below the card, down to the bottom of the tab
+        const [list, tab] = await Promise.all(['.help_list', '#support'].map((selector) => {
+            return popup.locator(selector).evaluate((element) => element.getBoundingClientRect().bottom);
+        }));
+        expect(Math.abs(list - tab)).toBeLessThan(1);
+    });
+
+    test('links to the store\'s reviews, the repository and the Ko-fi tip panel', async ({ context, page, background, extensionId }) => {
+        const popup = await openSupport(context, background, extensionId, page);
+        await expect(popup.locator('#tip_link')).toHaveAttribute('href', 'https://ko-fi.com/V3Z72CNXCL/?hidefeed=true&widget=true&embed=true');
+        await expect(popup.locator('#rate_link')).toHaveAttribute('href', 'https://chromewebstore.google.com/detail/igdagoipdgdcidbkflnildofndcbnfff/reviews');
+        await expect(popup.locator('#github_link')).toHaveAttribute('href', 'https://github.com/Preneur247/player-assistant');
+        for (const id of ['#rate_link', '#github_link', '#tip_link']) {
+            await expect(popup.locator(id)).toHaveAttribute('target', '_blank');
+        }
+    });
+
+    test('Share copies the store link and says so for two seconds', async ({ context, page, background, extensionId }) => {
+        const popup = await openSupport(context, background, extensionId, page);
+        await popup.evaluate(() => {
+            window.copied = [];
+            navigator.clipboard.writeText = async (text: string) => { window.copied.push(text); };
+        });
+        await popup.click('#share_store');
+        await expect(popup.locator('#share_label')).toHaveText('Link copied');
+        expect(await popup.evaluate(() => window.copied)).toEqual(['https://chromewebstore.google.com/detail/igdagoipdgdcidbkflnildofndcbnfff']);
+        await expect(popup.locator('#share_label')).toHaveText('Share Player Assistant with Friends', { timeout: 3000 });
+    });
+
+    test('Send feedback opens the form with the version, browser and settings filled in', async ({ context, page, background, extensionId }) => {
+        await context.route('https://docs.google.com/**', (route) => route.fulfill({ body: '' }));
+        await setStorage(background, {
+            time_step: 8,
+            auto_activation: 'sound'
+        });
+        const popup = await openSupport(context, background, extensionId, page);
+        const [form] = await Promise.all([context.waitForEvent('page'), popup.click('#send_feedback')]);
+        const url = new URL(form.url());
+        expect(url.origin + url.pathname).toBe('https://docs.google.com/forms/d/e/1FAIpQLSe654jP8zWixo0l9AqfRu7ip-QZfHJ-4W2N3w3KBd1OrS-qaw/viewform');
+        expect(url.searchParams.get('usp')).toBe('pp_url');
+        const manifest = await background.evaluate(() => chrome.runtime.getManifest());
+        expect(url.searchParams.get('entry.606574146')).toBe(manifest.version_name ?? manifest.version);
+        expect(url.searchParams.get('entry.327787348')).toMatch(/^\S.* \d+ · \S+/);
+        expect(url.searchParams.get('entry.33127104')).toBe([
+            'Shortcut steps: Seek 8s · Speed 0.25x · Volume 10%',
+            'Turn on: When a video starts playing: With Sound',
+            'Turn off: Click outside the video: on · When it scrolls out of view: off'
+        ].join('\n'));
+    });
+});
+
 test.describe('Status', () => {
     test('shows how to turn a video on when none is, and How to use opens the Guide', async ({ context, page, background, extensionId }) => {
         const popup = await openPopup(context, background, extensionId, page);

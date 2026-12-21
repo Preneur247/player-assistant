@@ -261,7 +261,7 @@ main {
 /* playing or paused, at the top right of the cover */
 .play_state {
     position: absolute;
-    top: 8px;
+    top: 0.5px;
     right: 8px;
     z-index: 1;
     display: flex;
@@ -470,7 +470,7 @@ main {
 .switch::after {
     content: "";
     position: absolute;
-    top: 2px;
+    top: 0.5px;
     left: 2px;
     width: 16px;
     height: 16px;
@@ -667,11 +667,15 @@ main {
     counter-increment: none;
 }
 
+/* in the first line, hanging in the padding, at the middle of its lowercase letters in any font */
 .steps .points li::before {
     content: '';
-    top: 8px;
+    position: static;
+    display: inline-block;
+    vertical-align: middle;
     width: 4px;
     height: 4px;
+    margin: 0 8px 0 -12px;
     background: var(--red);
 }
 
@@ -743,4 +747,154 @@ footer {
 #guide_button[aria-pressed="true"] {
     background: var(--red);
     color: #fff;
+}
+
+
+/* Support: a card asking for a tip, then the other ways to help, whose rows share the height left */
+
+#support {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: 100%;
+}
+
+#support[hidden] {
+    display: none;
+}
+
+.tip_card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--red-tint);
+    text-align: center;
+}
+
+.tip_heart {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin-bottom: 8px;
+    border-radius: 50%;
+    background: #fff;
+}
+
+.tip_heart svg {
+    width: 17px;
+    height: 17px;
+    fill: var(--red);
+}
+
+.tip_card h3 {
+    margin-bottom: 5px;
+    font-size: 15.5px;
+    font-weight: 800;
+}
+
+.tip_card p {
+    margin-bottom: 12px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+/* with Ko-fi's cup, loaded from Ko-fi */
+.tip_button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 39px;
+    padding: 0 24px 2px; /* the bottom lifts the text, whose capitals sit below the line's middle, to the button's middle */
+    border-radius: 9px;
+    background: var(--red);
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+    text-decoration: none;
+}
+
+.tip_button img {
+    height: 15px;
+}
+
+#support .set_title {
+    margin-bottom: -4px;
+}
+
+.help_list {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+.help_row {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 0 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    text-align: left;
+    text-decoration: none;
+}
+
+.help_row + .help_row {
+    border-top: 1px solid var(--line);
+}
+
+.help_row:hover {
+    background: var(--soft);
+}
+
+/* the arrow at the end of every row */
+.help_row::after {
+    content: "›";
+    font-size: 16px;
+    color: #b5b5b5;
+}
+
+.help_icon {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--soft);
+    color: var(--red);
+}
+
+.help_row:hover .help_icon {
+    background: #fff;
+}
+
+.help_icon svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.help_icon svg.filled {
+    fill: currentColor;
+    stroke: none;
+}
+
+.help_name {
+    flex: 1;
 }

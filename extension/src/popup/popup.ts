@@ -2,8 +2,9 @@
 //   1. Tabs      Status, Settings and Support; one main area is shown at a time, Status when the popup opens
 //   2. Status    the controlled video and its playback, asked from the tab twice a second
 //   3. Settings  the shortcut steps, saved to storage, and the controls for how a video turns on and off
-//   4. Guide     shown in place of the tabs from the ? button, with the stored steps as its amounts
-//   5. Footer    the version
+//   4. Support   links to tip, share, rate and star the extension, and the feedback form with its details filled in
+//   5. Guide     shown in place of the tabs from the ? button, with the stored steps as its amounts
+//   6. Footer    the version
 import { DEFAULT_STEPS, steps, loadSteps, saveStep } from '../shared/steps.ts';
 import type { Steps } from '../shared/steps.ts';
 import { PLAYBACK_LIMITS } from '../shared/limits.ts';
@@ -238,7 +239,93 @@ const initSettings = () => {
 };
 
 
-// ==== 4. Guide ====
+// ==== 4. Support ====
+
+const STORE_URL = 'https://chromewebstore.google.com/detail/igdagoipdgdcidbkflnildofndcbnfff';
+
+const LINKS = Object.freeze({
+    tip_link: 'https://ko-fi.com/V3Z72CNXCL/?hidefeed=true&widget=true&embed=true',
+    rate_link: STORE_URL + '/reviews',
+    github_link: 'https://github.com/Preneur247/player-assistant'
+});
+
+// the feedback form, and the ids of the answers filled in
+const FEEDBACK_FORM = Object.freeze({
+    url: 'https://docs.google.com/forms/d/e/1FAIpQLSe654jP8zWixo0l9AqfRu7ip-QZfHJ-4W2N3w3KBd1OrS-qaw/viewform',
+    version: 'entry.606574146',
+    browser: 'entry.327787348',
+    settings: 'entry.33127104'
+});
+
+const SHARE_CONFIRM_TIME = 2000; // ms
+
+interface UserAgentData {
+    brands: { brand: string; version: string }[];
+    platform: string;
+}
+
+// "Chrome 143 · macOS"; the browser's own brand, or Chromium for one that hides it
+const describeBrowser = () => {
+    const agent = (navigator as Navigator & { userAgentData?: UserAgentData }).userAgentData;
+    if (!agent) return navigator.userAgent;
+    const brands = agent.brands.filter((entry) => !/not.?a.?brand/i.test(entry.brand));
+    const brand = brands.find((entry) => entry.brand != 'Chromium') ?? brands[0];
+    return `${brand ? `${brand.brand.replace('Google ', '')} ${brand.version}` : 'Unknown browser'} · ${agent.platform}`;
+};
+
+// one line per Settings section, in the tab's own words:
+//   Shortcut steps: Seek 5s · Speed 0.25x · Volume 10%
+//   Turn on: When a video starts playing: Any Video
+//   Turn off: Click outside the video: on · When it scrolls out of view: off
+const describeSettings = async () => {
+    const stored = await chrome.storage.sync.get<Steps & {
+        auto_activation: AutoActivation;
+        off_click_outside: boolean;
+        off_out_of_view: boolean;
+    }>({
+        ...DEFAULT_STEPS,
+        auto_activation: DEFAULT_AUTO_ACTIVATION,
+        off_click_outside: DEFAULT_OFF_CLICK_OUTSIDE,
+        off_out_of_view: DEFAULT_OFF_OUT_OF_VIEW
+    });
+    const auto = document.querySelector(`#auto_on_menu [data-value="${stored.auto_activation}"]`)?.textContent;
+    const on_off = (on: boolean) => (on ? 'on' : 'off');
+    return [
+        `Shortcut steps: Seek ${stored.time_step}s · Speed ${stored.speed_step}x · Volume ${stored.volume_step}%`,
+        `Turn on: When a video starts playing: ${auto}`,
+        `Turn off: Click outside the video: ${on_off(stored.off_click_outside)} · When it scrolls out of view: ${on_off(stored.off_out_of_view)}`
+    ].join('\n');
+};
+
+const openFeedbackForm = async () => {
+    const manifest = chrome.runtime.getManifest();
+    const url = new URL(FEEDBACK_FORM.url);
+    url.searchParams.set('usp', 'pp_url');
+    url.searchParams.set(FEEDBACK_FORM.version, manifest.version_name ?? manifest.version);
+    url.searchParams.set(FEEDBACK_FORM.browser, describeBrowser());
+    url.searchParams.set(FEEDBACK_FORM.settings, await describeSettings());
+    chrome.tabs.create({ url: url.href });
+};
+
+// copies the store link and says so for a moment
+const shareStore = async () => {
+    const label = document.getElementById('share_label')!;
+    await navigator.clipboard.writeText(STORE_URL);
+    label.dataset.name ??= label.textContent!;
+    label.textContent = 'Link copied';
+    setTimeout(() => { label.textContent = label.dataset.name!; }, SHARE_CONFIRM_TIME);
+};
+
+const initSupport = () => {
+    for (const [id, url] of Object.entries(LINKS)) {
+        if (url) (document.getElementById(id) as HTMLAnchorElement).href = url;
+    }
+    document.getElementById('send_feedback')!.addEventListener('click', openFeedbackForm);
+    document.getElementById('share_store')!.addEventListener('click', shareStore);
+};
+
+
+// ==== 5. Guide ====
 
 // the tabs keep their selection while hidden, so hiding the Guide returns to the same tab; ? is pressed while
 // the Guide is shown
@@ -262,7 +349,7 @@ const initGuide = () => {
 };
 
 
-// ==== 5. Footer ====
+// ==== 6. Footer ====
 
 const initFooter = () => {
     document.getElementById('version')!.textContent = 'v' + chrome.runtime.getManifest().version;
@@ -273,6 +360,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initTabs();
     initStatus();
     initSettings();
+    initSupport();
     initGuide();
     initFooter();
 });

@@ -26,6 +26,7 @@ declare global {
         sessionIds: string[];
         movieId: number;
         textTrack: { bcp47: string };
+        copied: string[];
     }
 }
 
