@@ -271,10 +271,10 @@ export const getToolbarState = async (background: Worker, page: Page) => {
     });
 };
 
-export const getStorage = (background: Worker) => background.evaluate(() => chrome.storage.local.get());
+export const getStorage = (background: Worker) => background.evaluate(() => chrome.storage.sync.get());
 
 export const setStorage = (background: Worker, items: Record<string, unknown>) => {
-    return background.evaluate((items) => chrome.storage.local.set(items), items);
+    return background.evaluate((items) => chrome.storage.sync.set(items), items);
 };
 
 // the answer to a status request sent to the page's tab, as the popup sends it, or null when no frame answers

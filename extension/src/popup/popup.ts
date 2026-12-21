@@ -198,7 +198,7 @@ const initChoice = async () => {
     for (const option of options) {
         option.addEventListener('click', () => {
             choose(option.dataset.value!);
-            chrome.storage.local.set({ auto_activation: option.dataset.value });
+            chrome.storage.sync.set({ auto_activation: option.dataset.value });
             closeMenu(true);
         });
     }
@@ -214,7 +214,7 @@ const initChoice = async () => {
         if (!button.parentElement!.contains(event.relatedTarget as Node)) closeMenu(false);
     });
     choose(DEFAULT_AUTO_ACTIVATION);
-    const { auto_activation } = await chrome.storage.local.get<{ auto_activation: AutoActivation }>({ auto_activation: DEFAULT_AUTO_ACTIVATION });
+    const { auto_activation } = await chrome.storage.sync.get<{ auto_activation: AutoActivation }>({ auto_activation: DEFAULT_AUTO_ACTIVATION });
     choose(auto_activation);
 };
 
@@ -224,9 +224,9 @@ const initSwitch = async (key: 'off_click_outside' | 'off_out_of_view', default_
     control.addEventListener('click', () => {
         const on = control.ariaChecked != 'true';
         control.ariaChecked = String(on);
-        chrome.storage.local.set({ [key]: on });
+        chrome.storage.sync.set({ [key]: on });
     });
-    const stored = await chrome.storage.local.get<Record<string, boolean>>({ [key]: default_on });
+    const stored = await chrome.storage.sync.get<Record<string, boolean>>({ [key]: default_on });
     control.ariaChecked = String(stored[key]);
 };
 

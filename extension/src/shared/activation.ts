@@ -94,7 +94,7 @@ export const DEFAULT_OFF_CLICK_OUTSIDE = true;
 let off_click_outside = DEFAULT_OFF_CLICK_OUTSIDE;
 
 const loadOffClickOutside = async () => {
-    ({ off_click_outside } = await chrome.storage.local.get({ off_click_outside: DEFAULT_OFF_CLICK_OUTSIDE }));
+    ({ off_click_outside } = await chrome.storage.sync.get({ off_click_outside: DEFAULT_OFF_CLICK_OUTSIDE }));
 };
 
 // as the setting allows, a click outside any video turns off, so the keys reach the page, and keeps a video
@@ -110,7 +110,7 @@ const onClick = (event: MouseEvent) => {
 };
 
 const startClickActivation = () => {
-    chrome.storage.local.onChanged.addListener(loadOffClickOutside);
+    chrome.storage.sync.onChanged.addListener(loadOffClickOutside);
     loadOffClickOutside();
     // a content script may start after the page's load event
     if (document.readyState == 'complete') window.addEventListener('click', onClick, true);
@@ -128,7 +128,7 @@ export const DEFAULT_AUTO_ACTIVATION: AutoActivation = 'any';
 let auto_activation: AutoActivation = DEFAULT_AUTO_ACTIVATION;
 
 const loadAutoActivation = async () => {
-    ({ auto_activation } = await chrome.storage.local.get({ auto_activation: DEFAULT_AUTO_ACTIVATION }));
+    ({ auto_activation } = await chrome.storage.sync.get({ auto_activation: DEFAULT_AUTO_ACTIVATION }));
 };
 
 const isAllowed = (video: HTMLVideoElement) => {
@@ -159,7 +159,7 @@ const onStopped = (event: Event) => {
 
 // listens once the setting is read, so that a video already playing is not turned on against it
 const startAutoActivation = async () => {
-    chrome.storage.local.onChanged.addListener(loadAutoActivation);
+    chrome.storage.sync.onChanged.addListener(loadAutoActivation);
     await loadAutoActivation();
     // media events do not bubble, but a capture listener on the window still receives them; `playing` rather
     // than `play`, which also fires when the browser then blocks the playback
@@ -205,7 +205,7 @@ const forgetScrolledOut = () => {
 
 // observing the active video again reports where it is now, so turning the setting on turns off one out of view
 const loadOffOutOfView = async () => {
-    ({ off_out_of_view } = await chrome.storage.local.get({ off_out_of_view: DEFAULT_OFF_OUT_OF_VIEW }));
+    ({ off_out_of_view } = await chrome.storage.sync.get({ off_out_of_view: DEFAULT_OFF_OUT_OF_VIEW }));
     if (!active) return;
     view_observer.unobserve(active.video);
     view_observer.observe(active.video);
@@ -213,7 +213,7 @@ const loadOffOutOfView = async () => {
 
 const startOutOfView = () => {
     view_observer = new IntersectionObserver(onViewChange);
-    chrome.storage.local.onChanged.addListener(loadOffOutOfView);
+    chrome.storage.sync.onChanged.addListener(loadOffOutOfView);
     loadOffOutOfView();
 };
 

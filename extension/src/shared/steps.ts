@@ -30,12 +30,12 @@ export const steps: Steps = { ...DEFAULT_STEPS };
 
 // stored steps, defaults for anything not stored
 export const loadSteps = async () => {
-    Object.assign(steps, await chrome.storage.local.get<Steps>(DEFAULT_STEPS));
+    Object.assign(steps, await chrome.storage.sync.get<Steps>(DEFAULT_STEPS));
 };
 
 // for the content scripts, whose keys must follow what the popup saves
 export const keepStepsUpToDate = () => {
-    chrome.storage.local.onChanged.addListener(loadSteps);
+    chrome.storage.sync.onChanged.addListener(loadSteps);
     loadSteps();
 };
 
@@ -63,6 +63,6 @@ export const saveStep = (key: keyof Steps, value: number) => {
     if (step === null) return null;
 
     steps[key] = step;
-    chrome.storage.local.set({ [key]: step });
+    chrome.storage.sync.set({ [key]: step });
     return step;
 };
