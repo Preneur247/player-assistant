@@ -667,11 +667,15 @@ main {
     counter-increment: none;
 }
 
+/* in the first line, hanging in the padding, at the middle of its lowercase letters in any font */
 .steps .points li::before {
     content: '';
-    top: 0.5px;
+    position: static;
+    display: inline-block;
+    vertical-align: middle;
     width: 4px;
     height: 4px;
+    margin: 0 8px 0 -12px;
     background: var(--red);
 }
 
