@@ -805,9 +805,8 @@ footer {
     align-items: center;
     justify-content: center;
     gap: 7px;
-    width: 100%;
     height: 39px;
-    padding-bottom: 2px; /* lifts the text, whose capitals sit below the line's middle, to the button's middle */
+    padding: 0 24px 2px; /* the bottom lifts the text, whose capitals sit below the line's middle, to the button's middle */
     border-radius: 9px;
     background: var(--red);
     font-size: 13px;
