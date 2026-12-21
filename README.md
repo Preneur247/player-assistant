@@ -48,8 +48,8 @@ Click the toolbar icon to open the popup on any page.
 <img src="./.github/assets/popup.gif" width="700" alt="Opening the popup from the toolbar icon, then Settings, Support and the Guide">
 
 ## Feedback & Support
-+ Found a bug, or have an idea for a site or a shortcut? [Send feedback](https://forms.gle/6r7diaLqmvScGToE6). We read every message. <br>
-+ Player Assistant is free and open source. If it makes your videos easier to watch, you can [support it on Ko-fi](https://ko-fi.com/V3Z72CNXCL) to keep it going.
+Found a bug, or have an idea for a site or a shortcut? [Send feedback](https://forms.gle/6r7diaLqmvScGToE6). We read every message. <br>
+Player Assistant is free and open source. If it makes your videos easier to watch, you can [support it on Ko-fi](https://ko-fi.com/V3Z72CNXCL) to keep it going.
 
 # License
 This project is under the [MIT License](./LICENSE).
