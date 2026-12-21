@@ -11,8 +11,8 @@ Player Assistant is a **Chrome extension** which acts as an auxiliary tool for *
 
         | Icon | Description |
         |:----:|-------------|
-        | <img src="./extension/src/assets/action-on-32.png" width="24" alt="On"> | Indicates that Player Assistant has been enabled on the current page |
-        | <img src="./extension/src/assets/action-off-32.png" width="24" alt="Off"> | Indicates that Player Assistant has NOT been enabled on the current page |
+        | <img src="./.github/assets/action-on-32.png" width="24" alt="On"> | Indicates that Player Assistant has been enabled on the current page |
+        | <img src="./.github/assets/action-off-32.png" width="24" alt="Off"> | Indicates that Player Assistant has NOT been enabled on the current page |
 
 2. Turn it on
     + It turns on automatically when a video starts playing.
