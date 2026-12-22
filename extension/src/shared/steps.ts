@@ -2,7 +2,7 @@
 // script loads the steps itself.
 //   1. Steps     their type, defaults and the live values the scripts read
 //   2. Loading   reading them from storage, once or kept up to date
-//   3. Saving    checking and saving a step typed in the popup
+//   3. Saving    checking, changing and saving a step from the popup
 import { STEP_LIMITS } from './limits.ts';
 import type { Limit } from './limits.ts';
 
@@ -56,13 +56,17 @@ const toStep = (key: keyof Steps, value: number) => {
     return clampStep(value, STEP_LIMITS[key]);
 };
 
-// saves a typed step and returns what was saved, or null when the input cannot be used;
+// changes a step without saving it and returns it, or null when the value cannot be used
+export const changeStep = (key: keyof Steps, value: number) => {
+    const step = toStep(key, value);
+    if (step !== null) steps[key] = step;
+    return step;
+};
+
+// changes a step, saves it and returns it, or null when the value cannot be used;
 // the content scripts pick it up from storage.onChanged
 export const saveStep = (key: keyof Steps, value: number) => {
-    const step = toStep(key, value);
-    if (step === null) return null;
-
-    steps[key] = step;
-    chrome.storage.sync.set({ [key]: step });
+    const step = changeStep(key, value);
+    if (step !== null) chrome.storage.sync.set({ [key]: step });
     return step;
 };

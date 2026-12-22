@@ -5,7 +5,7 @@
 //   4. Support   links to tip, share, rate and star the extension, and the feedback form with its details filled in
 //   5. Guide     shown in place of the tabs from the ? button, with the stored steps as its amounts
 //   6. Footer    the version
-import { DEFAULT_STEPS, steps, loadSteps, saveStep } from '../shared/steps.ts';
+import { DEFAULT_STEPS, steps, loadSteps, changeStep, saveStep } from '../shared/steps.ts';
 import type { Steps } from '../shared/steps.ts';
 import { PLAYBACK_LIMITS } from '../shared/limits.ts';
 import { DEFAULT_AUTO_ACTIVATION, DEFAULT_OFF_CLICK_OUTSIDE, DEFAULT_OFF_OUT_OF_VIEW } from '../shared/activation.ts';
@@ -131,6 +131,8 @@ const initStatus = () => {
 // ==== 3. Settings ====
 
 const STEP_KEYS = Object.keys(DEFAULT_STEPS) as (keyof Steps)[];
+const SCROLL_DISTANCE = 60; // px scrolled for each change of a step
+const SCROLL_PAUSE = 200; // ms without scrolling that end a scroll
 
 // each field's id is its storage key
 const showSteps = () => {
@@ -144,20 +146,61 @@ const enterStep = (key: keyof Steps, value: number) => {
     showSteps();
 };
 
-// − and + move the current step down or up by the stepper's increment, rounded to hundredths to drop floating-point
+// the current step moved up (1) or down (-1) by the stepper's increment, rounded to hundredths to drop floating-point
 // error
-const incrementStep = (stepper: HTMLElement, direction: number) => {
+const getNextStep = (stepper: HTMLElement, direction: number) => {
+    const step = steps[stepper.dataset.key as keyof Steps];
+    return Math.round((step + direction * Number(stepper.dataset.increment)) * 100) / 100;
+};
+
+// Scrolling up over a stepper raises its step and scrolling down lowers it: once when the scroll starts, so one notch
+// of any mouse wheel counts, then once every SCROLL_DISTANCE. The step is saved when the scroll ends, since sync
+// storage limits how often it is written.
+const initScroll = (stepper: HTMLElement) => {
     const key = stepper.dataset.key as keyof Steps;
-    enterStep(key, Math.round((steps[key] + direction * Number(stepper.dataset.increment)) * 100) / 100);
+    let scroll_timer: number | undefined; // set while scrolling
+    let distance = 0; // px scrolled since the last change, positive downwards
+    let changed = false;
+
+    const endScroll = () => {
+        clearTimeout(scroll_timer);
+        scroll_timer = undefined;
+        distance = 0;
+        if (changed) saveStep(key, steps[key]);
+        changed = false;
+    };
+
+    stepper.addEventListener('wheel', (event) => {
+        if (!event.deltaY) return;
+        event.preventDefault();
+        const starting = scroll_timer === undefined;
+        clearTimeout(scroll_timer);
+        scroll_timer = window.setTimeout(endScroll, SCROLL_PAUSE);
+        // leaves the field being typed in, which saves it
+        if (starting) (document.activeElement as HTMLElement | null)?.blur();
+
+        distance += event.deltaY;
+        if (!starting && Math.abs(distance) < SCROLL_DISTANCE) return;
+        const direction = distance < 0 ? 1 : -1;
+        distance = 0;
+        const step = steps[key];
+        changeStep(key, getNextStep(stepper, direction));
+        if (steps[key] == step) return;
+        changed = true;
+        showSteps();
+    });
+    window.addEventListener('pagehide', endScroll);
 };
 
 const initSteps = async () => {
     for (const stepper of document.querySelectorAll<HTMLElement>('.stepper')) {
+        const key = stepper.dataset.key as keyof Steps;
         const input = stepper.querySelector('input')!;
         // on Enter and on leaving the field
-        input.addEventListener('change', () => enterStep(input.id as keyof Steps, parseFloat(input.value)));
-        stepper.querySelector('.step_down')!.addEventListener('click', () => incrementStep(stepper, -1));
-        stepper.querySelector('.step_up')!.addEventListener('click', () => incrementStep(stepper, 1));
+        input.addEventListener('change', () => enterStep(key, parseFloat(input.value)));
+        stepper.querySelector('.step_down')!.addEventListener('click', () => enterStep(key, getNextStep(stepper, -1)));
+        stepper.querySelector('.step_up')!.addEventListener('click', () => enterStep(key, getNextStep(stepper, 1)));
+        initScroll(stepper);
     }
     document.getElementById('reset_steps')!.addEventListener('click', () => {
         for (const key of STEP_KEYS) saveStep(key, DEFAULT_STEPS[key]);
