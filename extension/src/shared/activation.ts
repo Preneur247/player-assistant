@@ -51,6 +51,14 @@ const deactivateIfGone = () => {
     if (active && (!active.video.isConnected || !active.video.checkVisibility())) deactivateVideo();
 };
 
+// hides the focus ring, which Chrome draws around a clicked video that has controls once a key is pressed, until
+// the video is released
+const hideOutline = (video: HTMLVideoElement, signal: AbortSignal) => {
+    const site_outline = video.style.outline;
+    video.style.setProperty('outline', 'none', 'important');
+    signal.addEventListener('abort', () => { video.style.outline = site_outline; });
+};
+
 // the video takes over from the active one, or from one waiting to scroll back, if it is another
 const activateVideo = (video: HTMLVideoElement) => {
     if (video === active?.video) return;
@@ -67,6 +75,7 @@ const activateVideo = (video: HTMLVideoElement) => {
     size_observer.observe(video);
     listeners.signal.addEventListener('abort', () => size_observer.disconnect());
     view_observer.observe(video);
+    hideOutline(video, listeners.signal);
     reportActive(true);
 };
 
