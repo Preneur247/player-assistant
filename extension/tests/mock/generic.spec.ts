@@ -53,6 +53,34 @@ test.describe('activation', () => {
     });
 });
 
+test('the controlled video shows no focus ring, in the page or in fullscreen, until it is turned off', async ({ page, background }) => {
+    const video = page.locator('#first');
+    const getOutline = () => video.evaluate((video) => getComputedStyle(video).outlineStyle);
+    const isFocusVisible = () => video.evaluate((video) => video.matches(':focus-visible'));
+    await openVideoPage(page);
+    await setVideo(page, { controls: true });
+    await page.addStyleTag({ content: 'video:focus-visible { outline: 2px solid green !important; }' });
+
+    await activate(page, background);
+    await page.keyboard.press('d');
+    expect(await isFocusVisible()).toBe(true);
+    expect(await getOutline()).toBe('none');
+
+    await page.keyboard.press('f');
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+    expect(await isFocusVisible()).toBe(true);
+    expect(await getOutline()).toBe('none');
+    await page.keyboard.press('f');
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(false);
+
+    await page.click('#outside');
+    await expect.poll(() => getToolbarState(background, page)).toBe('off');
+    await video.focus();
+    await page.keyboard.press('d');
+    expect(await isFocusVisible()).toBe(true);
+    expect(await getOutline()).toBe('solid');
+});
+
 test.describe('auto activation', () => {
     test.beforeEach(async ({ page }) => {
         await openVideoPage(page);

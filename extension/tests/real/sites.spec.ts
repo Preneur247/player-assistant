@@ -138,6 +138,10 @@ for (const site of SITES) {
                 await expect.poll(async () => (await getState()).time).toBeCloseTo(0, 1);
             });
 
+            await test.step('the keys draw no focus ring around the video', async () => {
+                expect(await video.evaluate((video) => getComputedStyle(video).outlineStyle)).toBe('none');
+            });
+
             await test.step('E and R change the speed', async () => {
                 await page.keyboard.press('e');
                 await expect.poll(async () => (await getState()).speed).toBe(1.25);
