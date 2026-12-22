@@ -1,3 +1,8 @@
+## v2.0.0
++ New popup on every tab: Status shows the video being controlled, Settings sets the shortcut steps and when a video turns on and off, and Support links to feedback and tips; the ? button opens a guide to every shortcut
++ Turns on automatically when a video starts playing
++ Settings follow your Chrome profile to other computers
++ Refreshed icon, with sharp toolbar icons on high-resolution screens
 ## v1.2.1
 + No longer asks for access to the browsing history at install
 ## v1.2.0
