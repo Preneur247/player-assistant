@@ -3,6 +3,7 @@
 //   YouTube     its own player, which handles Space, M and F itself, and starts the video by itself
 //   MDN         a plain <video> with the browser's controls, in an iframe from another site
 //   w3schools   a plain <video> with the browser's controls, on the page itself
+//   Archive.org a <video> inside a web component's shadow root
 // A site that cannot be reached, or asks to confirm the visitor is human, skips its tests instead of failing.
 // YouTube is skipped on CI, whose cloud servers it treats as bots; it runs locally.
 // Default steps: 5 seconds, 0.25x and 10%.
@@ -85,6 +86,20 @@ const SITES: RealSite[] = [
         clickAt: {
             x: 20,
             y: 20
+        }
+    },
+    {
+        name: 'Archive.org',
+        url: 'https://archive.org/details/BigBuckBunny_124',
+        findVideo: async (page) => {
+            const video = page.locator('play-av video');
+            // the film loads once played; Player Assistant ignores this click, as a script makes it
+            const play_button = page.locator('play-av .jw-display-icon-display .jw-icon-display');
+            await expect(async () => {
+                await play_button.evaluate((button: HTMLElement) => button.click());
+                await expect.poll(() => video.evaluate((video: HTMLVideoElement) => video.readyState), { timeout: 5000 }).toBeGreaterThanOrEqual(1);
+            }).toPass({ timeout: 30_000 });
+            return video;
         }
     }
 ];

@@ -85,10 +85,16 @@ const activateVideo = (video: HTMLVideoElement) => {
 const isWithin = (x: number, y: number, rect: DOMRect) =>
     rect.left <= x && x <= rect.right && rect.top <= y && y <= rect.bottom;
 
+// every element under the pointer, topmost first, those inside an open shadow root before the element holding it
+const getElementsAt = (root: DocumentOrShadowRoot & Node, x: number, y: number): Element[] =>
+    root.elementsFromPoint(x, y)
+        .filter((element) => element.getRootNode() == root) // a shadow root also lists the elements around it
+        .flatMap((element) => element.shadowRoot ? [...getElementsAt(element.shadowRoot, x, y), element] : [element]);
+
 // the clicked <video>, also when the click lands on an element holding exactly one video; null if none
 const findClickedVideo = (event: MouseEvent) => {
     const document = (event.target as Element).ownerDocument;
-    for (const element of document.elementsFromPoint(event.clientX, event.clientY)) {
+    for (const element of getElementsAt(document, event.clientX, event.clientY)) {
         const videos = element.tagName == 'VIDEO'
             ? [element as HTMLVideoElement]
             : element.getElementsByTagName('video');
