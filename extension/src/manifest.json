@@ -1,6 +1,6 @@
 {
     "name": "Player Assistant",
-    "description": "Unified keyboard shortcuts for HTML5 video players, with Netflix support",
+    "description": "One set of keyboard shortcuts for every video on every website",
     "version": "2.0.0",
     "manifest_version": 3,
     "minimum_chrome_version": "111",
