@@ -81,6 +81,25 @@ test('the controlled video shows no focus ring, in the page or in fullscreen, un
     expect(await getOutline()).toBe('solid');
 });
 
+test.describe('a video inside a shadow root', () => {
+    test.beforeEach(({ page }) => openVideoPage(page, '/shadow.html'));
+
+    const CASES = [
+        { name: 'a click on a component\'s video turns it on', clicked: '#controls', video: '#first' },
+        { name: 'a click on the page\'s play button over a nested component\'s video turns it on', clicked: '#play_button', video: '#second' }
+    ];
+    for (const { name, clicked, video } of CASES) {
+        test(`${name}, and a click outside turns it off`, async ({ page, background }) => {
+            await activate(page, background, page.locator(clicked));
+            await page.keyboard.press('d');
+            expect((await getVideoState(page.locator(video))).time).toBe(5);
+
+            await page.click('#outside');
+            await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        });
+    }
+});
+
 test.describe('auto activation', () => {
     test.beforeEach(async ({ page }) => {
         await openVideoPage(page);

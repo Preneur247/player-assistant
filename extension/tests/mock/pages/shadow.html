@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Shadow DOM test page</title>
+    <style>
+        body { height: 3000px; }
+        .player { position: relative; width: 320px; height: 180px; margin: 8px; }
+        #play_button { position: absolute; inset: 60px 130px; }
+        #outside { height: 60px; }
+    </style>
+</head>
+<body>
+    <!-- as Archive.org: the video inside a component, under the component's own controls -->
+    <div class="player" id="component"></div>
+    <!-- as the BBC: the video inside a component of a component, under a play button of the page -->
+    <div class="player">
+        <div id="outer_component"></div>
+        <button id="play_button">Play</button>
+    </div>
+    <div id="outside">outside the videos</div>
+    <script>
+        const VIDEO_STYLE = '<style>video { display: block; width: 320px; height: 180px; background: black; }</style>';
+
+        document.querySelector('#component').attachShadow({ mode: 'open' }).innerHTML = VIDEO_STYLE
+            + '<video id="first" src="/media.wav"></video><div id="controls" style="position: absolute; inset: 0"></div>';
+
+        const outer_root = document.querySelector('#outer_component').attachShadow({ mode: 'open' });
+        outer_root.innerHTML = '<div id="inner_component"></div>';
+        outer_root.querySelector('#inner_component').attachShadow({ mode: 'open' }).innerHTML = VIDEO_STYLE
+            + '<video id="second" src="/media.wav"></video>';
+    </script>
+</body>
+</html>
