@@ -218,6 +218,100 @@ test.describe('Settings', () => {
         });
     });
 
+    test.describe('scrolling over a step', () => {
+        const NOTCH = 100; // px a mouse wheel scrolls per notch
+
+        // the Settings tab, recording every save of a step in `saves`
+        const openScrollable = async (context: BrowserContext, background: Worker, extensionId: string, page: Page) => {
+            const popup = await openSettings(context, background, extensionId, page);
+            await popup.bringToFront();
+            await popup.evaluate(() => {
+                const saves: unknown[] = [];
+                Object.assign(window, { saves });
+                chrome.storage.sync.onChanged.addListener((changes) => {
+                    for (const change of Object.values(changes)) saves.push(change.newValue);
+                });
+            });
+            return popup;
+        };
+
+        const getSaves = (popup: Page) => popup.evaluate(() => (window as unknown as { saves: unknown[] }).saves);
+
+        const scroll = async (popup: Page, key: string, distance: number) => {
+            await popup.locator(`[data-key="${key}"]`).hover();
+            await popup.mouse.wheel(0, distance);
+        };
+
+        // wheel events sent in one go, so no pause between them ends the scroll
+        const scrollBy = (popup: Page, key: string, distances: number[]) =>
+            popup.locator(`[data-key="${key}"]`).evaluate((stepper, distances) => {
+                const input = stepper.querySelector('input')!;
+                return distances.map((deltaY) => {
+                    stepper.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }));
+                    return input.value;
+                });
+            }, distances);
+
+        test('up raises it and down lowers it, by the amounts of + and −, and saves it', async ({ context, page, background, extensionId }) => {
+            const popup = await openScrollable(context, background, extensionId, page);
+            await scroll(popup, 'time_step', -NOTCH);
+            await expect(popup.locator('#time_step')).toHaveValue('10');
+            await scroll(popup, 'speed_step', -NOTCH);
+            await expect(popup.locator('#speed_step')).toHaveValue('0.5');
+            await scroll(popup, 'volume_step', NOTCH);
+            await expectFields(popup, ['10', '0.5', '5']);
+            await expect(popup.locator('[data-step]')).toHaveText(['10', '0.5', '5']);
+            await expect.poll(() => getStorage(background)).toEqual({
+                time_step: 10,
+                speed_step: 0.5,
+                volume_step: 5
+            });
+        });
+
+        test('changes it at the first small movement, then every 60 pixels', async ({ context, page, background, extensionId }) => {
+            const popup = await openScrollable(context, background, extensionId, page);
+            expect(await scrollBy(popup, 'time_step', [-4, -28, -28, -4])).toEqual(['10', '10', '10', '15']);
+        });
+
+        test('saves only the last step of a scroll', async ({ context, page, background, extensionId }) => {
+            const popup = await openScrollable(context, background, extensionId, page);
+            expect(await scrollBy(popup, 'volume_step', Array(6).fill(-NOTCH))).toEqual(['15', '20', '25', '30', '35', '40']);
+            await expect.poll(() => getSaves(popup)).toEqual([40]);
+        });
+
+        test('saves it when the popup closes during the scroll', async ({ context, page, background, extensionId }) => {
+            const popup = await openScrollable(context, background, extensionId, page);
+            await scrollBy(popup, 'time_step', [-NOTCH]);
+            await popup.close();
+            await expect.poll(() => getStorage(background)).toEqual({ time_step: 10 });
+        });
+
+        test('stops at the smallest and the largest step', async ({ context, page, background, extensionId }) => {
+            await setStorage(background, {
+                time_step: 5,
+                volume_step: 95
+            });
+            const popup = await openScrollable(context, background, extensionId, page);
+            await expectFields(popup, ['5', '0.25', '95']);
+            expect(await scrollBy(popup, 'time_step', [NOTCH, NOTCH])).toEqual(['5', '5']);
+            expect(await scrollBy(popup, 'volume_step', [-NOTCH, -NOTCH])).toEqual(['100', '100']);
+            await expect.poll(() => getSaves(popup)).toEqual([100]);
+        });
+
+        test('goes on from a typed value, and changes nothing elsewhere', async ({ context, page, background, extensionId }) => {
+            const popup = await openScrollable(context, background, extensionId, page);
+            await popup.locator('#time_step').fill('12');
+            await scroll(popup, 'time_step', -NOTCH);
+            await expect(popup.locator('#time_step')).toHaveValue('17');
+            await expect.poll(() => getStorage(background)).toEqual({ time_step: 17 });
+
+            await popup.locator('#reset_steps').hover();
+            await popup.mouse.wheel(0, -NOTCH);
+            await popup.waitForTimeout(400);
+            expect(await getStorage(background)).toEqual({ time_step: 17 });
+        });
+    });
+
     test('Reset to defaults saves and shows 5, 0.25 and 10', async ({ context, page, background, extensionId }) => {
         await setStorage(background, {
             time_step: 12,
