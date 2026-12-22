@@ -35,7 +35,8 @@ const netflixPlayer = (video: HTMLVideoElement): Player => ({
     toggleCaptions: () => postToPlayer('toggleCaptions')
 });
 
-// bubble phase and no stopPropagation, so Netflix's own keys keep working
+// runs before Netflix's own handlers, which may stop the key or remove the skip-intro button; the key is never
+// stopped here, so Netflix's own keys keep working
 const onKeydown = (event: KeyboardEvent) => {
     const player = getActivePlayer();
     if (!player) return;
@@ -75,5 +76,5 @@ const postToPlayer = (command: PlayerCommand, value?: number) => {
 // ==== 3. Init ====
 
 keepStepsUpToDate();
-window.addEventListener('keydown', onKeydown);
+window.addEventListener('keydown', onKeydown, true);
 startActivation({ createPlayer: netflixPlayer });

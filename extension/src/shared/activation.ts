@@ -129,7 +129,7 @@ const startClickActivation = () => {
     loadOffClickOutside();
     // a content script may start after the page's load event
     if (document.readyState == 'complete') window.addEventListener('click', onClick, true);
-    else window.addEventListener('load', () => window.addEventListener('click', onClick, true));
+    else window.addEventListener('load', () => window.addEventListener('click', onClick, true), true);
 };
 
 

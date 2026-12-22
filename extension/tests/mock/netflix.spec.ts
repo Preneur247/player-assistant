@@ -132,6 +132,30 @@ test('S is left to Netflix while the skip-intro button shows', async ({ page }) 
     await expect.poll(() => getCalls(page)).toEqual([['setVolume', 1]]);
 });
 
+test('S leaves the volume when Netflix removes the skip-intro button as it handles the key', async ({ page }) => {
+    await page.evaluate(() => {
+        document.body.insertAdjacentHTML('beforeend', '<button class="skip-credits">Skip Intro</button>');
+        document.addEventListener('keydown', () => document.querySelector('.skip-credits')?.remove(), true);
+    });
+    await page.keyboard.press('s');
+    await expect(page.locator('.skip-credits')).toHaveCount(0);
+    await page.keyboard.press('d');
+    await expect.poll(() => getCalls(page)).toEqual([['seek', 5000]]);
+});
+
+test('a key Netflix stops still runs its shortcut, and Netflix still receives it', async ({ page }) => {
+    await page.evaluate(() => {
+        window.siteKeys = [];
+        document.addEventListener('keydown', (event) => {
+            window.siteKeys.push({ code: event.code, prevented: event.defaultPrevented });
+            event.stopImmediatePropagation();
+        }, true);
+    });
+    await page.keyboard.press('d');
+    await expect.poll(() => getCalls(page)).toEqual([['seek', 5000]]);
+    expect(await page.evaluate(() => window.siteKeys)).toEqual([{ code: 'KeyD', prevented: false }]);
+});
+
 test('E, Q and R change the video\'s speed', async ({ page }) => {
     await page.keyboard.press('e');
     expect((await getVideo(page, VIDEO)).speed).toBe(1.25);

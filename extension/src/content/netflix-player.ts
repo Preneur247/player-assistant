@@ -122,7 +122,7 @@ const CHANNEL = 'player-assistant'; // marks our messages on the window, which N
 window.addEventListener('message', (event) => {
     if (event.source !== window || event.data?.channel !== CHANNEL) return;
     if (Object.hasOwn(COMMANDS, event.data.command)) runCommand(event.data.command, event.data.value);
-});
+}, true);
 
 
 // ==== 4. Media session ====
