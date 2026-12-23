@@ -616,6 +616,8 @@ test.describe('one video per tab', () => {
         const frame = page.frame({ url: /video\.html$/ })!;
         await activate(page, background, page.locator('#top'));
         await playVideo(frame);
+        // the iframe's script may still be reading its settings; the top page's video stays at 0
+        await expect.poll(async () => (await askStatus(background, page))?.playback.time).toBeGreaterThan(0);
         await pauseVideo(frame);
         await setVideo(frame, { currentTime: 12 });
         await page.waitForTimeout(TOGGLE_WAIT); // the iframe reports itself on, then the top page is told
