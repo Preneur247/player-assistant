@@ -1,9 +1,11 @@
 // Shortcuts shared by the site scripts, in the order a key is handled:
 //   1. Keys     a key is read into an action
 //   2. Player   the action runs on the Player each site script provides
-import { PLAYBACK_LIMITS } from './limits.ts';
-import type { Limit } from './limits.ts';
-import type { Steps } from './steps.ts';
+
+
+import { PLAYBACK_LIMITS } from '../shared/limits.ts';
+import type { Limit } from '../shared/limits.ts';
+import type { Steps } from '../shared/settings.ts';
 
 
 // ==== 1. Keys ====

@@ -2,15 +2,13 @@
 //   1. Status     the video's playback and details
 //   2. Playback   time, speed, volume and whether it is paused, read on every request
 //   3. Details    the video's site, title and cover, read once per video source and media session metadata
+
+
 import type { Player } from './shortcuts.ts';
+import type { Cover, Details, Playback, Status } from '../shared/messages.ts';
 
 
 // ==== 1. Status ====
-
-export interface Status {
-    playback: Playback;
-    details: Details;
-}
 
 export const getStatus = (player: Player, video: HTMLVideoElement): Status => ({
     playback: getPlayback(player, video),
@@ -19,15 +17,6 @@ export const getStatus = (player: Player, video: HTMLVideoElement): Status => ({
 
 
 // ==== 2. Playback ====
-
-// time and duration in seconds, volume in whole percent; the bars' ranges are PLAYBACK_LIMITS (shared/limits.ts)
-export interface Playback {
-    time: number;
-    duration: number;
-    speed: number;
-    volume: number;
-    paused: boolean;
-}
 
 const getPlayback = (player: Player, video: HTMLVideoElement): Playback => ({
     time: player.getTime(),
@@ -39,18 +28,6 @@ const getPlayback = (player: Player, video: HTMLVideoElement): Playback => ({
 
 
 // ==== 3. Details ====
-
-// a thumbnail of the video, or the site's icon when there is none
-export interface Cover {
-    src: string;
-    kind: 'thumbnail' | 'site-icon';
-}
-
-export interface Details {
-    site: string;
-    title: string;
-    cover: Cover;
-}
 
 const COVER_WIDTH = 640; // px of a captured frame: the cover is about 330 px wide, drawn at twice that on high-density screens
 

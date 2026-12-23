@@ -1,10 +1,12 @@
-// Content script for regular sites, in every frame. Which video is active is decided in shared/activation.ts.
+// Content script for regular sites, in every frame. Which video is active is decided in activation.ts.
 //   1. Shortcuts    the active <video> as a Player, controlled by the keys
 //   2. Init         runs last, once every section above is defined
-import { getActivePlayer, startActivation } from '../shared/activation.ts';
-import { getAction, isScrollingKey, isStandardKey, runPlayerAction } from '../shared/shortcuts.ts';
-import { steps, keepStepsUpToDate } from '../shared/steps.ts';
-import type { Player } from '../shared/shortcuts.ts';
+
+
+import { getActivePlayer, startActivation } from './activation.ts';
+import { getAction, isScrollingKey, isStandardKey, runPlayerAction } from './shortcuts.ts';
+import { settings } from '../shared/settings.ts';
+import type { Player } from './shortcuts.ts';
 
 // ms to wait before toggling on our own, so the site can handle the key first
 const STANDARD_KEY_DELAY = 300;
@@ -45,7 +47,7 @@ const onKeydown = (event: KeyboardEvent) => {
     const action = getAction(event);
     if (!action) return;
 
-    runPlayerAction(action, player, steps);
+    runPlayerAction(action, player, settings);
     if (isScrollingKey(event)) event.preventDefault();
     if (!isStandardKey(event)) event.stopImmediatePropagation();
 };
@@ -72,6 +74,5 @@ const toggleUnlessSiteDoes = (signal: AbortSignal, target: EventTarget, event_na
 
 // ==== 2. Init ====
 
-keepStepsUpToDate();
 window.addEventListener('keydown', onKeydown, true);
 startActivation({ createPlayer: html5Player });

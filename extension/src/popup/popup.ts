@@ -5,17 +5,12 @@
 //   4. Support   links to tip, share, rate and star the extension, and the feedback form with its details filled in
 //   5. Guide     shown in place of the tabs from the ? button, with the stored steps as its amounts
 //   6. Footer    the version
-import { DEFAULT_STEPS, steps, loadSteps, changeStep, saveStep } from '../shared/steps.ts';
-import type { Steps } from '../shared/steps.ts';
-import { PLAYBACK_LIMITS } from '../shared/limits.ts';
-import { DEFAULT_AUTO_ACTIVATION, DEFAULT_OFF_CLICK_OUTSIDE, DEFAULT_OFF_OUT_OF_VIEW } from '../shared/activation.ts';
-import type { AutoActivation } from '../shared/activation.ts';
-import type { Details, Playback, Status } from '../shared/status.ts';
 
-// the status request; the frame with the activated video answers it with a Status (see shared/status.ts)
-export interface AskMessage {
-    msg: 'ask';
-}
+
+import { DEFAULT_SETTINGS, settings, loadSettings, saveSetting, changeStep, saveStep } from '../shared/settings.ts';
+import type { AutoActivation, Steps } from '../shared/settings.ts';
+import { PLAYBACK_LIMITS } from '../shared/limits.ts';
+import type { AskMessage, Details, Playback, Status } from '../shared/messages.ts';
 
 
 // ==== 1. Tabs ====
@@ -130,13 +125,14 @@ const initStatus = () => {
 
 // ==== 3. Settings ====
 
-const STEP_KEYS = Object.keys(DEFAULT_STEPS) as (keyof Steps)[];
+// each field's and switch's id is its setting's name
+const STEP_KEYS = ['time_step', 'speed_step', 'volume_step'] as const;
+const SWITCH_KEYS = ['off_click_outside', 'off_out_of_view'] as const;
 const SCROLL_DISTANCE = 60; // px scrolled for each change of a step
 const SCROLL_PAUSE = 200; // ms without scrolling that end a scroll
 
-// each field's id is its storage key
 const showSteps = () => {
-    for (const key of STEP_KEYS) (document.getElementById(key) as HTMLInputElement).value = String(steps[key]);
+    for (const key of STEP_KEYS) (document.getElementById(key) as HTMLInputElement).value = String(settings[key]);
     showGuideAmounts();
 };
 
@@ -149,7 +145,7 @@ const enterStep = (key: keyof Steps, value: number) => {
 // the next multiple of the stepper's increment above (1) or below (-1) the current step: from 6 by 5s, 10 or 5
 const getNextStep = (stepper: HTMLElement, direction: number) => {
     const increment = Number(stepper.dataset.increment);
-    const count = steps[stepper.dataset.key as keyof Steps] / increment;
+    const count = settings[stepper.dataset.key as keyof Steps] / increment;
     const next_count = direction > 0 ? Math.floor(count) + 1 : Math.ceil(count) - 1;
     return next_count * increment;
 };
@@ -167,7 +163,7 @@ const initScroll = (stepper: HTMLElement) => {
         clearTimeout(scroll_timer);
         scroll_timer = undefined;
         distance = 0;
-        if (changed) saveStep(key, steps[key]);
+        if (changed) saveSetting(key, settings[key]);
         changed = false;
     };
 
@@ -184,16 +180,16 @@ const initScroll = (stepper: HTMLElement) => {
         if (!starting && Math.abs(distance) < SCROLL_DISTANCE) return;
         const direction = distance < 0 ? 1 : -1;
         distance = 0;
-        const step = steps[key];
+        const step = settings[key];
         changeStep(key, getNextStep(stepper, direction));
-        if (steps[key] == step) return;
+        if (settings[key] == step) return;
         changed = true;
         showSteps();
     });
     window.addEventListener('pagehide', endScroll);
 };
 
-const initSteps = async () => {
+const initSteps = () => {
     for (const stepper of document.querySelectorAll<HTMLElement>('.stepper')) {
         const key = stepper.dataset.key as keyof Steps;
         const input = stepper.querySelector('input')!;
@@ -204,32 +200,34 @@ const initSteps = async () => {
         initScroll(stepper);
     }
     document.getElementById('reset_steps')!.addEventListener('click', () => {
-        for (const key of STEP_KEYS) saveStep(key, DEFAULT_STEPS[key]);
+        for (const key of STEP_KEYS) saveSetting(key, DEFAULT_SETTINGS[key]);
         showSteps();
     });
-
-    await loadSteps();
-    showSteps();
 };
 
-// the menu of "When a video starts playing"; its checked option is shown on its button and stored
-const initChoice = async () => {
+const getChoices = () => [...document.querySelectorAll<HTMLElement>('#auto_on_menu [role="menuitemradio"]')];
+
+const getChosen = () => getChoices().find((option) => option.dataset.value == settings.auto_activation)!;
+
+// checks the chosen option in the menu and shows it on the button
+const showChoice = () => {
+    const chosen = getChosen();
+    for (const option of getChoices()) option.ariaChecked = String(option == chosen);
+    setText('auto_on_value', chosen.textContent!);
+};
+
+// the menu of "When a video starts playing"
+const initChoice = () => {
     const button = document.getElementById('auto_on')!;
     const menu = document.getElementById('auto_on_menu')!;
-    const options = [...menu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
-
-    const choose = (value: string) => {
-        for (const option of options) option.ariaChecked = String(option.dataset.value == value);
-        document.getElementById('auto_on_value')!.textContent = options.find((option) => option.dataset.value == value)!.textContent;
-    };
 
     // opens with the checked option over the button, as macOS menus do
     const openMenu = () => {
         menu.hidden = false;
         button.ariaExpanded = 'true';
-        const checked = options.find((option) => option.ariaChecked == 'true')!;
-        menu.style.top = `${button.offsetTop + (button.offsetHeight - checked.offsetHeight) / 2 - checked.offsetTop}px`;
-        checked.focus();
+        const chosen = getChosen();
+        menu.style.top = `${button.offsetTop + (button.offsetHeight - chosen.offsetHeight) / 2 - chosen.offsetTop}px`;
+        chosen.focus();
     };
 
     // focus goes back to the button, unless the user moved it elsewhere
@@ -240,10 +238,10 @@ const initChoice = async () => {
     };
 
     button.addEventListener('click', () => (menu.hidden ? openMenu() : closeMenu(true)));
-    for (const option of options) {
+    for (const option of getChoices()) {
         option.addEventListener('click', () => {
-            choose(option.dataset.value!);
-            chrome.storage.sync.set({ auto_activation: option.dataset.value });
+            saveSetting('auto_activation', option.dataset.value as AutoActivation);
+            showChoice();
             closeMenu(true);
         });
     }
@@ -258,28 +256,36 @@ const initChoice = async () => {
     menu.addEventListener('focusout', (event) => {
         if (!button.parentElement!.contains(event.relatedTarget as Node)) closeMenu(false);
     });
-    choose(DEFAULT_AUTO_ACTIVATION);
-    const { auto_activation } = await chrome.storage.sync.get<{ auto_activation: AutoActivation }>({ auto_activation: DEFAULT_AUTO_ACTIVATION });
-    choose(auto_activation);
 };
 
-// a Turn off switch, whose id is its storage key; the always-on switch of Turn on is disabled
-const initSwitch = async (key: 'off_click_outside' | 'off_out_of_view', default_on: boolean) => {
-    const control = document.getElementById(key)!;
-    control.addEventListener('click', () => {
-        const on = control.ariaChecked != 'true';
-        control.ariaChecked = String(on);
-        chrome.storage.sync.set({ [key]: on });
-    });
-    const stored = await chrome.storage.sync.get<Record<string, boolean>>({ [key]: default_on });
-    control.ariaChecked = String(stored[key]);
+const showSwitches = () => {
+    for (const key of SWITCH_KEYS) document.getElementById(key)!.ariaChecked = String(settings[key]);
 };
 
-const initSettings = () => {
+// the Turn off switches; the always-on switch of Turn on is disabled
+const initSwitches = () => {
+    for (const key of SWITCH_KEYS) {
+        document.getElementById(key)!.addEventListener('click', () => {
+            saveSetting(key, !settings[key]);
+            showSwitches();
+        });
+    }
+};
+
+const showSettings = () => {
+    showSteps();
+    showChoice();
+    showSwitches();
+};
+
+// shows the defaults until storage is read
+const initSettings = async () => {
     initSteps();
     initChoice();
-    initSwitch('off_click_outside', DEFAULT_OFF_CLICK_OUTSIDE);
-    initSwitch('off_out_of_view', DEFAULT_OFF_OUT_OF_VIEW);
+    initSwitches();
+    showSettings();
+    await loadSettings();
+    showSettings();
 };
 
 
@@ -321,33 +327,22 @@ const describeBrowser = () => {
 //   Shortcut steps: Time 5s · Speed 0.25x · Volume 10%
 //   Turn on: When a video starts playing: Any Video
 //   Turn off: Click outside the video: on · When it scrolls out of view: off
-const describeSettings = async () => {
-    const stored = await chrome.storage.sync.get<Steps & {
-        auto_activation: AutoActivation;
-        off_click_outside: boolean;
-        off_out_of_view: boolean;
-    }>({
-        ...DEFAULT_STEPS,
-        auto_activation: DEFAULT_AUTO_ACTIVATION,
-        off_click_outside: DEFAULT_OFF_CLICK_OUTSIDE,
-        off_out_of_view: DEFAULT_OFF_OUT_OF_VIEW
-    });
-    const auto = document.querySelector(`#auto_on_menu [data-value="${stored.auto_activation}"]`)?.textContent;
+const describeSettings = () => {
     const on_off = (on: boolean) => (on ? 'on' : 'off');
     return [
-        `Shortcut steps: Time ${stored.time_step}s · Speed ${stored.speed_step}x · Volume ${stored.volume_step}%`,
-        `Turn on: When a video starts playing: ${auto}`,
-        `Turn off: Click outside the video: ${on_off(stored.off_click_outside)} · When it scrolls out of view: ${on_off(stored.off_out_of_view)}`
+        `Shortcut steps: Time ${settings.time_step}s · Speed ${settings.speed_step}x · Volume ${settings.volume_step}%`,
+        `Turn on: When a video starts playing: ${getChosen().textContent}`,
+        `Turn off: Click outside the video: ${on_off(settings.off_click_outside)} · When it scrolls out of view: ${on_off(settings.off_out_of_view)}`
     ].join('\n');
 };
 
-const openFeedbackForm = async () => {
+const openFeedbackForm = () => {
     const manifest = chrome.runtime.getManifest();
     const url = new URL(FEEDBACK_FORM.url);
     url.searchParams.set('usp', 'pp_url');
     url.searchParams.set(FEEDBACK_FORM.version, manifest.version_name ?? manifest.version);
     url.searchParams.set(FEEDBACK_FORM.browser, describeBrowser());
-    url.searchParams.set(FEEDBACK_FORM.settings, await describeSettings());
+    url.searchParams.set(FEEDBACK_FORM.settings, describeSettings());
     chrome.tabs.create({ url: url.href });
 };
 
@@ -379,10 +374,10 @@ const showGuide = (shown: boolean) => {
     document.getElementById('guide_button')!.ariaPressed = String(shown);
 };
 
-// each amount is marked with its step's storage key, and shows the default until storage is read
+// each amount is marked with its step's name
 const showGuideAmounts = () => {
     for (const amount of document.querySelectorAll<HTMLElement>('[data-step]')) {
-        amount.textContent = String(steps[amount.dataset.step as keyof Steps]);
+        amount.textContent = String(settings[amount.dataset.step as keyof Steps]);
     }
 };
 

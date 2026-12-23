@@ -1,12 +1,14 @@
 // Isolated-world content script on Netflix, next to netflix-player.js in the main world. Which video is active is
-// decided in shared/activation.ts, as on regular sites.
+// decided in activation.ts, as on regular sites.
 //   1. Shortcuts    Netflix's <video> as a Player, controlled by the keys while it is active
 //   2. Messages     with netflix-player.js
 //   3. Init         runs last, once every section above is defined
-import { getActivePlayer, startActivation } from '../shared/activation.ts';
-import { getAction, isScrollingKey, isStandardKey, runPlayerAction } from '../shared/shortcuts.ts';
-import { steps, keepStepsUpToDate } from '../shared/steps.ts';
-import type { Player } from '../shared/shortcuts.ts';
+
+
+import { getActivePlayer, startActivation } from './activation.ts';
+import { getAction, isScrollingKey, isStandardKey, runPlayerAction } from './shortcuts.ts';
+import { settings } from '../shared/settings.ts';
+import type { Player } from './shortcuts.ts';
 import type { PlayerCommand } from './netflix-player.ts';
 
 
@@ -44,7 +46,7 @@ const onKeydown = (event: KeyboardEvent) => {
     const action = getAction(event, NETFLIX_KEYS);
     if (!action) return;
 
-    runPlayerAction(action, player, steps);
+    runPlayerAction(action, player, settings);
     if (isScrollingKey(event)) event.preventDefault();
     if (!isStandardKey(event)) event.stopImmediatePropagation();
 };
@@ -87,6 +89,5 @@ const postToPlayer = (command: PlayerCommand, value?: number) => {
 
 // ==== 3. Init ====
 
-keepStepsUpToDate();
 window.addEventListener('keydown', onKeydown, true);
 startActivation({ createPlayer: netflixPlayer });

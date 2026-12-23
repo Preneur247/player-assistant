@@ -1,4 +1,4 @@
-// The ranges the scripts keep values in: the video's playback, and the steps typed in the popup.
+// The ranges the video's playback is kept in.
 
 // a range of values
 export interface Limit {
@@ -17,22 +17,6 @@ export const PLAYBACK_LIMITS = Object.freeze({
         max: 16
     }),
     volume: Object.freeze({
-        min: 0,
-        max: 100
-    })
-});
-
-// range of a step typed in the popup, by storage key, min excluded and max included
-export const STEP_LIMITS = Object.freeze({
-    time_step: Object.freeze({
-        min: 0,
-        max: 99999
-    }),
-    speed_step: Object.freeze({
-        min: 0,
-        max: 16
-    }),
-    volume_step: Object.freeze({
         min: 0,
         max: 100
     })

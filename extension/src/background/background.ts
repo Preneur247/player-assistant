@@ -1,6 +1,8 @@
 // Service worker.
 //   1. Toolbar icon      each tab's icon follows whether Player Assistant is on in it
 //   2. Update migration  moves the settings an older version stored in local storage to sync storage
+import type { ActiveMessage, ReleaseMessage } from '../shared/messages.ts';
+
 
 // ==== 1. Toolbar icon ====
 
@@ -14,21 +16,6 @@ const ICON_OFF = {
     32: '../assets/action-off-32.png'
 };
 
-// generic.js and netflix.js report whether Player Assistant is on in their tab; generic.js, which runs in every
-// frame, names its frame
-export interface ActiveMessage {
-    msg: 'action';
-    value: 'on' | 'off';
-    frame?: string;
-}
-
-// sent to every frame of a tab when one of them turns on: the others release their video, so one video per tab
-// is controlled
-export interface ReleaseMessage {
-    msg: 'release';
-    keep: string; // the frame that turned on
-}
-
 chrome.runtime.onMessage.addListener((message: ActiveMessage, sender) => {
     const tabId = sender.tab?.id;
     if (message.msg != 'action' || (message.value != 'on' && message.value != 'off') || tabId === undefined) return;
@@ -38,7 +25,7 @@ chrome.runtime.onMessage.addListener((message: ActiveMessage, sender) => {
         path: on ? ICON_ON : ICON_OFF,
         tabId
     });
-    if (on && message.frame) {
+    if (on) {
         chrome.tabs.sendMessage<ReleaseMessage>(tabId, {
             msg: 'release',
             keep: message.frame
