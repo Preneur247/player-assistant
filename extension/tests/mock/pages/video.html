@@ -26,6 +26,8 @@
         document.addEventListener('keydown', (event) => {
             siteKeys.push({ code: event.code, prevented: event.defaultPrevented });
         });
+        window.siteKeypresses = [];
+        document.addEventListener('keypress', (event) => siteKeypresses.push(event.code));
     </script>
 </body>
 </html>

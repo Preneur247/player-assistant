@@ -86,6 +86,8 @@
         // keys as Netflix's own handlers see them
         window.netflixKeys = [];
         document.addEventListener('keydown', (event) => netflixKeys.push(event.code));
+        window.netflixKeypresses = [];
+        document.addEventListener('keypress', (event) => netflixKeypresses.push(event.code));
     </script>
 </body>
 </html>
