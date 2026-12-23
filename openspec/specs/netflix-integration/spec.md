@@ -6,74 +6,59 @@ Provide Player Assistant shortcuts on Netflix through Netflix's own in-page play
 ## Requirements
 
 ### Requirement: Page-context script injection
-On `https://*.netflix.com/*` the extension SHALL run `content/netflix-player.js` as a content script in the page's main world at `document_start`, so it can reach `netflix.appContext.state.playerApp.getAPI().videoPlayer` and is listening before the isolated-world content script `content/netflix.js` starts at `document_idle`. The extension SHALL NOT expose any of its files as web-accessible resources.
+On `https://*.netflix.com/*` the extension SHALL run `content/netflix-player.js` as a content script in the page's main world, so it can reach `netflix.appContext.state.playerApp.getAPI().videoPlayer`, and `content/netflix.js` as one in the isolated world, both at `document_start`. The extension SHALL NOT expose any of its files as web-accessible resources.
 
 #### Scenario: Netflix page load
 - **WHEN** any `netflix.com` page loads
-- **THEN** `netflix-player.js` runs in the page's own JavaScript context before `netflix.js` runs
+- **THEN** `netflix-player.js` runs in the page's own JavaScript context and `netflix.js` in the extension's, both before the page's own scripts
 
 #### Scenario: Extension files not reachable from pages
 - **WHEN** a page requests `chrome-extension://<extension id>/content/netflix-player.js`
 - **THEN** the request fails
 
 ### Requirement: Message relay
-The content script SHALL read the offsets from `chrome.storage.local` on start and whenever it changes, with defaults for anything not stored, and SHALL answer the popup's `ask` itself from the `<video>`. It SHALL report `action` to the background worker itself (see Automatic activation on watch pages). It SHALL send the page script only player commands: `seek` (milliseconds), `setVolume` (0–1) and `toggleCaptions`. The page script SHALL NOT post messages.
+The content script SHALL read the shortcut steps from `chrome.storage.sync` on start and whenever it changes, with defaults for anything not stored, and SHALL answer a status request (`ask`) itself from the `<video>`. It SHALL report `action` to the background worker itself (see Activation as on regular sites). It SHALL send the page script only player commands: `seek` (milliseconds), `setVolume` (0–1) and `toggleCaptions`. The page script SHALL NOT post messages.
 
 #### Scenario: Steps loaded on start
-- **WHEN** a Netflix page loads with a stored time offset of 10
+- **WHEN** a Netflix page loads with a stored time step of 10
 - **THEN** `d` seeks 10 seconds
 
 #### Scenario: Content script starts after the page script
-- **WHEN** the content script starts after the page script, with a stored time offset of 10
-- **THEN** `d` seeks 10 seconds, since the content script reads the offsets and the page script needs none
+- **WHEN** the content script starts after the page script, with a stored time step of 10
+- **THEN** `d` seeks 10 seconds, since the content script reads the shortcut steps and the page script needs none
 
 #### Scenario: Step saved while Netflix is open
-- **WHEN** the user saves a time offset of 10 in the popup while a Netflix tab is open
+- **WHEN** a time step of 10 is saved to storage while a Netflix tab is open
 - **THEN** `d` on that tab seeks 10 seconds without reloading
 
 #### Scenario: Status asked from the popup
-- **WHEN** the popup sends `ask` to a Netflix tab that is playing an episode
+- **WHEN** a status request is sent to a Netflix tab that is playing an episode
 - **THEN** the content script answers with the `<video>`'s time, duration, speed and volume, without asking the page script
 
-### Requirement: Automatic activation on watch pages
-The content script SHALL treat Player Assistant as on while the URL matches `https://(www.)netflix.com/watch/...` and the page has a `<video>`, and off otherwise. It SHALL check again when the DOM changes, at most once every 100 ms, and report `action: on`/`off` to the background worker only when the state changes. The page script SHALL NOT wrap `history` functions. No click on the video is required on Netflix.
-
-#### Scenario: Opening an episode from the browse page
-- **WHEN** the user navigates from `/browse` to `/watch/12345` without a full page reload
-- **THEN** the toolbar icon turns on once the video element appears
-
-#### Scenario: Leaving the watch page
-- **WHEN** the user navigates from `/watch/...` back to `/browse`
-- **THEN** the toolbar icon turns off
-
-#### Scenario: Trailer on the browse page
-- **WHEN** the user leaves a watch page before its video appears and a trailer `<video>` then plays on `/browse`
-- **THEN** the toolbar icon stays off
-
-#### Scenario: Next episode
-- **WHEN** playback moves from `/watch/1` to `/watch/2` and a `<video>` stays on the page
-- **THEN** the toolbar icon stays on and no new `action` is sent
-
 ### Requirement: Netflix shortcut gating
-The content script SHALL handle `keydown` only while Player Assistant is on (see Automatic activation on watch pages). It SHALL listen in the bubble phase, never stop propagation, and ignore keys held with Ctrl/Alt/Shift/Meta. The page script SHALL run a command only while a player session whose id starts with `watch` exists, and SHALL swallow errors thrown by the player API.
+The content script SHALL handle `keydown` on `window` only while a video is active (see Activation as on regular sites), in the capture phase, so that it sees a key before Netflix does, and ignore keys held with Ctrl/Alt/Shift/Meta. The page script SHALL run a command only while a player session whose id starts with `watch` exists, and SHALL swallow errors thrown by the player API.
 
 #### Scenario: Native Netflix shortcuts keep working
 - **WHEN** the user presses a key that Netflix itself handles, such as `Space` or `F`
-- **THEN** Netflix's native behavior runs, since Player Assistant does not handle those keys on Netflix nor stop propagation
+- **THEN** Netflix's native behavior runs, since Player Assistant neither acts on those keys on Netflix nor stops their propagation
+
+#### Scenario: Netflix stops a key
+- **WHEN** a video is active and Netflix's own handler stops the propagation of `d`
+- **THEN** the shortcut still seeks forward
 
 #### Scenario: Key on the browse page
-- **WHEN** the user presses `d` on `/browse` while a trailer plays
-- **THEN** nothing is sent to the page script
+- **WHEN** a trailer on `/browse` is active and the user presses `d`
+- **THEN** the page script runs no command, since no episode is being watched
 
 ### Requirement: Netflix seek, speed and volume shortcuts
-`D`/`A` SHALL seek forward/backward by the time offset from the `<video>`'s current time, through the player API in milliseconds. `E`/`Q` SHALL change the `<video>` element's `playbackRate` by the speed offset (clamped 0–16) and `R` SHALL reset it to 1. `W`/`S` SHALL change the volume by the volume offset in whole percent (clamped 0–100%), starting from the `<video>`'s volume and set through the player API.
+`D`/`A` SHALL seek forward/backward by the time step from the `<video>`'s current time, through the player API in milliseconds. `E`/`Q` SHALL change the `<video>` element's `playbackRate` by the speed step (clamped 0–16) and `R` SHALL reset it to 1. `W`/`S` SHALL change the volume by the volume step in whole percent (clamped 0–100%), starting from the `<video>`'s volume and set through the player API.
 
 #### Scenario: Seek on Netflix
-- **WHEN** the time offset is 5 and the user presses `d`
+- **WHEN** the time step is 5 and the user presses `d`
 - **THEN** the player seeks 5000 ms forward through `videoPlayer.seek`
 
 #### Scenario: Volume up on Netflix
-- **WHEN** the volume is 0.5, the volume offset is 10 and the user presses `w`
+- **WHEN** the volume is 0.5, the volume step is 10 and the user presses `w`
 - **THEN** the player volume is set to 0.6 through `videoPlayer.setVolume`
 
 ### Requirement: Netflix jump shortcuts
@@ -84,11 +69,15 @@ The content script SHALL handle `keydown` only while Player Assistant is on (see
 - **THEN** the player seeks to 500000 ms through `videoPlayer.seek`
 
 ### Requirement: S skips intro before lowering volume
-When a "skip credits/intro" button (element with class `skip-credits`) is present, `S` SHALL NOT change the volume, so Netflix's native skip-intro behavior applies.
+While Netflix's button to skip an intro, a recap or the like is present, `S` SHALL click it and SHALL NOT change the volume. Otherwise `S` SHALL lower the volume. Netflix SHALL NOT receive the key in either case. The button is an element whose `data-uia` starts with `player-skip-`, or with class `watch-video--skip-content-button`.
 
 #### Scenario: Skip intro button visible
 - **WHEN** the skip-intro button is on screen and the user presses `s`
-- **THEN** the volume is unchanged and Netflix skips the intro
+- **THEN** the button is clicked, which skips the intro, and the volume is unchanged
+
+#### Scenario: No skip intro button
+- **WHEN** no skip-intro button is on screen and the user presses `s`
+- **THEN** the volume is lowered and Netflix does not receive the key
 
 ### Requirement: Next episode
 `N` SHALL click the first available next-episode control among `[data-uia="control-next"]`, `[data-uia="next-episode-seamless-button"]` and `[data-uia="next-episode-seamless-button-draining"]`. If none exists, it SHALL log and do nothing.
@@ -134,3 +123,60 @@ Messages from the content script to the page script SHALL carry a Player Assista
 #### Scenario: Netflix's own messages
 - **WHEN** Netflix's scripts post messages on the same window without the marker
 - **THEN** the page script does not react to them
+
+### Requirement: Activation as on regular sites
+The content script SHALL use the same activation as regular sites, with the same settings (see `video-activation`), on every Netflix page: by default a `<video>` turns on when it starts playing, muted or not, or when the user clicks inside it, and turns off after a click outside any video or once it is removed or hidden. The page script SHALL NOT wrap `history` functions.
+
+#### Scenario: Opening an episode from the browse page
+- **WHEN** the user navigates from `/browse` to `/watch/12345` without a full page reload and the episode plays
+- **THEN** the toolbar icon turns on
+
+#### Scenario: Episode playing muted
+- **WHEN** an episode plays muted
+- **THEN** the toolbar icon turns on
+
+#### Scenario: Clicking an episode that is not playing
+- **WHEN** a watch page shows an episode that has not started playing and the user clicks inside it
+- **THEN** the toolbar icon turns on
+
+#### Scenario: Leaving the watch page
+- **WHEN** the user navigates from `/watch/...` back to `/browse` and Netflix removes or hides the player
+- **THEN** the toolbar icon turns off
+
+#### Scenario: Trailer on the browse page
+- **WHEN** a trailer `<video>` plays on `/browse`
+- **THEN** the toolbar icon turns on, as for any video that starts playing
+
+#### Scenario: Next episode
+- **WHEN** Netflix replaces the `<video>` for the next episode and the new one starts playing
+- **THEN** the toolbar icon turns off with the old video and on again with the new one, and the shortcuts act on the new one
+
+### Requirement: Watched video in the media session
+The page script SHALL set the browser's media session metadata to the watched episode's title and still, or a film's title and artwork, from the video metadata Netflix has loaded for the watched player's movie id. It SHALL check on every time update of a video, set it again when the id changes, and clear it when no episode is watched. Until Netflix has loaded the id's metadata, it SHALL leave the media session as it is.
+
+#### Scenario: Episode
+- **WHEN** an episode plays on a watch page
+- **THEN** the status names the episode by its own title, without the show's, and its cover is the episode's still
+
+#### Scenario: Next episode in the same video
+- **WHEN** Netflix moves on to the next episode without replacing the video
+- **THEN** the status names the next episode, with its still
+
+#### Scenario: Film
+- **WHEN** a film plays
+- **THEN** the status names the film, and its cover is the film's artwork
+
+### Requirement: Netflix keys and keys kept from Netflix
+Besides the standard and assistant keys (see Standard keys and assistant keys in `keyboard-shortcuts`), the content script SHALL handle the Netflix keys, shortcuts only on Netflix: `C`, `S` while an intro can be skipped, and `N`. It SHALL stop the propagation of every Netflix key and assistant key and prevent its default, so that no `keypress` follows, and never stop a standard key. The page SHALL NOT scroll with `Space`, `Home` and `End`.
+
+#### Scenario: Assistant key on Netflix
+- **WHEN** a video is active and the user presses `d`
+- **THEN** the shortcut seeks forward and Netflix does not receive the key
+
+#### Scenario: Netflix key
+- **WHEN** a video is active and the user presses `c`
+- **THEN** the captions switch and Netflix does not receive the key
+
+#### Scenario: Scrolling keys
+- **WHEN** a video is active and the user presses `Space`, `Home` or `End`
+- **THEN** the page does not scroll
