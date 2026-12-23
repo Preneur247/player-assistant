@@ -125,35 +125,41 @@ test('keys typed into Netflix\'s search box are left to it', async ({ page }) =>
     expect(await getCalls(page)).toEqual([]);
 });
 
-test('S is left to Netflix while the skip-intro button shows', async ({ page }) => {
-    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<button class="skip-credits">Skip Intro</button>'));
+// Netflix removes its button once clicked
+for (const button of [
+    '<button data-uia="player-skip-intro" onclick="calls.push([\'skip\']); this.remove()">Skip Intro</button>',
+    '<button data-uia="player-skip-recap" onclick="calls.push([\'skip\']); this.remove()">Skip Recap</button>',
+    '<button class="watch-video--skip-content-button" onclick="calls.push([\'skip\']); this.remove()">Skip Intro</button>'
+]) {
+    const name = button.match(/(?:data-uia|class)="([^"]+)"/)![1];
+    test(`S clicks the ${name} button and leaves the volume, then lowers it once the button is gone`, async ({ page }) => {
+        await page.evaluate((button) => document.body.insertAdjacentHTML('beforeend', button), button);
+        await page.keyboard.press('s');
+        await page.waitForTimeout(300);
+        expect(await getCalls(page)).toEqual([['skip']]);
+
+        await page.keyboard.press('s');
+        await expect.poll(() => getCalls(page)).toEqual([
+            ['skip'],
+            ['setVolume', 0.9]
+        ]);
+        expect(await page.evaluate(() => window.netflixKeys)).toEqual([]);
+    });
+}
+
+test('S lowers the volume while the end of an episode offers its credits and the next one', async ({ page }) => {
+    await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', `
+        <button data-uia="watch-credits-seamless-button" onclick="calls.push(['watchCredits'])">Watch Credits</button>
+        <button data-uia="next-episode-seamless-button" onclick="calls.push(['seamlessNextEpisode'])">Next Episode</button>
+    `));
     await page.keyboard.press('s');
-    await page.keyboard.press('w');
-    await expect.poll(() => getCalls(page)).toEqual([['setVolume', 1]]);
+    await expect.poll(() => getCalls(page)).toEqual([['setVolume', 0.9]]);
 });
 
-test('S leaves the volume when Netflix removes the skip-intro button as it handles the key', async ({ page }) => {
-    await page.evaluate(() => {
-        document.body.insertAdjacentHTML('beforeend', '<button class="skip-credits">Skip Intro</button>');
-        document.addEventListener('keydown', () => document.querySelector('.skip-credits')?.remove(), true);
-    });
-    await page.keyboard.press('s');
-    await expect(page.locator('.skip-credits')).toHaveCount(0);
+test('a key Netflix would stop still runs its shortcut', async ({ page }) => {
+    await page.evaluate(() => document.addEventListener('keydown', (event) => event.stopImmediatePropagation(), true));
     await page.keyboard.press('d');
     await expect.poll(() => getCalls(page)).toEqual([['seek', 5000]]);
-});
-
-test('a key Netflix stops still runs its shortcut, and Netflix still receives it', async ({ page }) => {
-    await page.evaluate(() => {
-        window.siteKeys = [];
-        document.addEventListener('keydown', (event) => {
-            window.siteKeys.push({ code: event.code, prevented: event.defaultPrevented });
-            event.stopImmediatePropagation();
-        }, true);
-    });
-    await page.keyboard.press('d');
-    await expect.poll(() => getCalls(page)).toEqual([['seek', 5000]]);
-    expect(await page.evaluate(() => window.siteKeys)).toEqual([{ code: 'KeyD', prevented: false }]);
 });
 
 test('E, Q and R change the video\'s speed', async ({ page }) => {
@@ -247,9 +253,23 @@ test('F, M and Space are left to Netflix', async ({ page }) => {
     expect(await page.evaluate(() => document.fullscreenElement)).toBe(null);
 });
 
-test('Netflix\'s own handlers still see every key', async ({ page }) => {
-    for (const key of ['d', 'w', 'e', '5', 'c']) await page.keyboard.press(key);
-    expect(await page.evaluate(() => window.netflixKeys)).toEqual(['KeyD', 'KeyW', 'KeyE', 'Digit5', 'KeyC']);
+test('Netflix keys and assistant keys are kept from Netflix; standard keys and Netflix\'s own reach it', async ({ page }) => {
+    for (const key of ['d', 'a', 'e', 'q', 'r', 'w', 's', 'n', 'c', 'Home', 'End', '5', 'm', 'f', 'Space', 'ArrowRight']) {
+        await page.keyboard.press(key);
+    }
+    expect(await page.evaluate(() => window.netflixKeys)).toEqual(['KeyM', 'KeyF', 'Space', 'ArrowRight']);
+});
+
+test('Space, Home and End do not scroll the page', async ({ page }) => {
+    await page.evaluate(() => {
+        document.body.style.height = '5000px';
+        window.scrollTo(0, 100);
+    });
+    for (const key of ['Space', 'Home', 'End']) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(300);
+        expect(await page.evaluate(() => window.scrollY), key).toBe(100);
+    }
 });
 
 test('keys with a modifier are ignored', async ({ page }) => {

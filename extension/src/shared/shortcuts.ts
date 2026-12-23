@@ -9,8 +9,17 @@ import type { Steps } from './steps.ts';
 // ==== 1. Keys ====
 
 // Each key's action, by the key's position (event.code), so it works with any keyboard layout or input method.
-// The number keys, on the top row and the keypad, jump to that many tenths of the video.
-const ACTIONS_BY_CODE = Object.freeze({
+
+// Standard keys: a video player's usual ones, which sites often have themselves, so they always reach the site
+const STANDARD_KEYS = Object.freeze({
+    Space: { name: 'togglePlay' },
+    KeyM: { name: 'toggleMute' },
+    KeyF: { name: 'toggleFullscreen' }
+} as const);
+
+// Assistant keys: Player Assistant's own, kept from the site. The number keys, on the top row and the
+// keypad, jump to that many tenths of the video.
+const ASSISTANT_KEYS = Object.freeze({
     KeyD: { name: 'seekForward' },
     KeyA: { name: 'seekBackward' },
     KeyE: { name: 'speedUp' },
@@ -18,11 +27,6 @@ const ACTIONS_BY_CODE = Object.freeze({
     KeyR: { name: 'speedReset' },
     KeyW: { name: 'volumeUp' },
     KeyS: { name: 'volumeDown' },
-    KeyF: { name: 'toggleFullscreen' },
-    KeyM: { name: 'toggleMute' },
-    Space: { name: 'togglePlay' },
-    KeyN: { name: 'nextEpisode' },
-    KeyC: { name: 'toggleCaptions' },
     Home: { name: 'jumpToStart' },
     End: { name: 'jumpToEnd' },
     Digit0: { name: 'jumpToFraction', fraction: 0 },
@@ -47,10 +51,33 @@ const ACTIONS_BY_CODE = Object.freeze({
     Numpad9: { name: 'jumpToFraction', fraction: 0.9 }
 } as const);
 
-type KeyCode = keyof typeof ACTIONS_BY_CODE;
+// Site keys: Player Assistant's own that only one site has, which its site script passes to getAction. One can also be
+// a key above, and with `when` it does the site's action only while that is true, and the one above otherwise.
+interface SiteAction {
+    name: keyof SiteOperations;
+    when?(): boolean;
+}
 
-// what a key does: every action in the table
-type Action = (typeof ACTIONS_BY_CODE)[KeyCode];
+type SiteKeys = Readonly<Record<string, SiteAction>>;
+
+// the shortcut keys a browser also scrolls the page with
+const SCROLLING_KEYS = new Set([
+    'Space',
+    'Home',
+    'End'
+]);
+
+// what a key does: every action in the tables above, or a site's own
+type Action =
+    | (typeof STANDARD_KEYS)[keyof typeof STANDARD_KEYS]
+    | (typeof ASSISTANT_KEYS)[keyof typeof ASSISTANT_KEYS]
+    | SiteAction;
+
+// the keys every site shares
+const SHARED_KEYS: Readonly<Record<string, Action>> = Object.freeze({
+    ...STANDARD_KEYS,
+    ...ASSISTANT_KEYS
+});
 
 // a key that goes to a place for entering text, or into text an input method is composing, types rather than runs a
 // shortcut; the composed path's first element is the target inside an open shadow tree, not its host
@@ -61,18 +88,33 @@ const isTyping = (event: KeyboardEvent) => {
         && (target.isContentEditable || target.matches('input, textarea, select, [role="textbox"], [role="searchbox"]'));
 };
 
+const applies = (action: SiteAction) => action.when ? action.when() : true;
+
 // null when the key is not a shortcut
-export const getAction = (event: KeyboardEvent): Action | null => {
+export const getAction = (event: KeyboardEvent, site_keys: SiteKeys = {}): Action | null => {
     if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey || isTyping(event)) return null;
-    return Object.hasOwn(ACTIONS_BY_CODE, event.code) ? ACTIONS_BY_CODE[event.code as KeyCode] : null;
+
+    const site_action = site_keys[event.code];
+    if (site_action && applies(site_action)) return site_action;
+    return SHARED_KEYS[event.code] ?? null;
 };
+
+export const isStandardKey = (event: KeyboardEvent) => Object.hasOwn(STANDARD_KEYS, event.code);
+
+export const isScrollingKey = (event: KeyboardEvent) => SCROLLING_KEYS.has(event.code);
 
 
 // ==== 2. Player ====
 
-// A site's video, as each site script adapts it, with every operation a shortcut can trigger; time in seconds,
-// volume in whole percent. A site leaves an operation it does not have, or leaves to its own shortcut, empty.
-export interface Player {
+// for the standard keys; a site leaves the ones its own shortcut does empty
+interface StandardOperations {
+    togglePlay(): void;
+    toggleMute(): void;
+    toggleFullscreen(): void;
+}
+
+// for the assistant keys; time in seconds, volume in whole percent
+interface AssistantOperations {
     getTime(): number;
     seek(seconds: number): void;
     getDuration(): number;
@@ -80,12 +122,17 @@ export interface Player {
     setSpeed(speed: number): void;
     getVolume(): number;
     setVolume(percent: number): void;
-    togglePlay(): void;
-    toggleMute(): void;
-    toggleFullscreen(): void;
-    nextEpisode(): void;
-    toggleCaptions(): void;
 }
+
+// for the site keys; a site leaves out the ones it does not have
+interface SiteOperations {
+    toggleCaptions?(): void;
+    skipIntro?(): void;
+    playNextEpisode?(): void;
+}
+
+// a site's video, as each site script adapts it
+export interface Player extends StandardOperations, AssistantOperations, SiteOperations {}
 
 // out-of-range values, including NaN, fall back to the nearest bound (NaN to min)
 const clampPlayback = (value: number, limit: Limit) => {
@@ -120,8 +167,9 @@ const PLAYER_ACTIONS: Readonly<Record<Action['name'], PlayerAction>> = Object.fr
     togglePlay: (player) => player.togglePlay(),
     toggleMute: (player) => player.toggleMute(),
     toggleFullscreen: (player) => player.toggleFullscreen(),
-    nextEpisode: (player) => player.nextEpisode(),
-    toggleCaptions: (player) => player.toggleCaptions()
+    toggleCaptions: (player) => player.toggleCaptions?.(),
+    skipIntro: (player) => player.skipIntro?.(),
+    playNextEpisode: (player) => player.playNextEpisode?.()
 });
 
 export const runPlayerAction = (action: Action, player: Player, steps: Steps) => {

@@ -765,12 +765,12 @@ test.describe('shortcuts', () => {
         });
     });
 
-    test('seek, speed, volume, Home and End keys are kept from the site; the others reach it', async ({ page }) => {
-        for (const key of ['d', 'a', 'e', 'q', 'r', 'w', 's', 'Home', 'End', '5', 'm', 'f', 'Space', 'n', 'c']) {
+    test('assistant keys are kept from the site; standard keys, and N and C, reach it', async ({ page }) => {
+        for (const key of ['d', 'a', 'e', 'q', 'r', 'w', 's', 'Home', 'End', '5', 'Numpad7', 'm', 'f', 'Space', 'n', 'c']) {
             await page.keyboard.press(key);
         }
         const site_codes = await page.evaluate(() => window.siteKeys.map(({ code }) => code));
-        expect(site_codes).toEqual(['Digit5', 'KeyM', 'KeyF', 'Space', 'KeyN', 'KeyC']);
+        expect(site_codes).toEqual(['KeyM', 'KeyF', 'Space', 'KeyN', 'KeyC']);
     });
 
     test('Space, Home and End do not scroll the page', async ({ page }) => {
