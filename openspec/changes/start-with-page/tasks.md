@@ -8,4 +8,4 @@
 ## 2. Checks
 
 - [x] 2.1 Run `openspec validate --all --strict` and `npm test`; verify everything passes
-- [ ] 2.2 On the real Netflix in Chrome, which the tests cannot reach, try the shortcuts and turning on by playing and by clicking
+- [x] 2.2 On the real Netflix in Chrome, which the tests cannot reach, try the shortcuts and turning on by playing and by clicking

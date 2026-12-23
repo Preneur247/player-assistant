@@ -9,4 +9,4 @@
 ## 2. Checks
 
 - [x] 2.1 Run `openspec validate --all --strict` and `npm test`; verify everything passes
-- [ ] 2.2 On the real Netflix in Chrome, which the tests cannot reach, try every shortcut, and `S` during an intro: it skips and leaves the volume
+- [x] 2.2 On the real Netflix in Chrome, which the tests cannot reach, try every shortcut, and `S` during an intro: it skips and leaves the volume
