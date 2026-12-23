@@ -2,12 +2,12 @@
 //   1. Shortcuts    the active <video> as a Player, controlled by the keys
 //   2. Init         runs last, once every section above is defined
 import { getActivePlayer, startActivation } from '../shared/activation.ts';
-import { getAction, runPlayerAction } from '../shared/shortcuts.ts';
+import { getAction, isScrollingKey, isStandardKey, runPlayerAction } from '../shared/shortcuts.ts';
 import { steps, keepStepsUpToDate } from '../shared/steps.ts';
 import type { Player } from '../shared/shortcuts.ts';
 
 // ms to wait before toggling on our own, so the site can handle the key first
-const SITE_HANDLE_DELAY = 300;
+const STANDARD_KEY_DELAY = 300;
 
 
 // ==== 1. Shortcuts ====
@@ -33,12 +33,9 @@ const html5Player = (video: HTMLVideoElement, signal: AbortSignal): Player => ({
         video.muted = !video.muted;
     }),
     toggleFullscreen: () => toggleUnlessSiteDoes(signal, document, FULLSCREEN_EVENTS, () => {
-        if (document.fullscreen) document.exitFullscreen();
+        if (document.fullscreenElement) document.exitFullscreen();
         else video.requestFullscreen();
-    }),
-    // regular sites have no next episode or captions to switch
-    nextEpisode: () => {},
-    toggleCaptions: () => {}
+    })
 });
 
 const onKeydown = (event: KeyboardEvent) => {
@@ -49,8 +46,8 @@ const onKeydown = (event: KeyboardEvent) => {
     if (!action) return;
 
     runPlayerAction(action, player, steps);
-    if (PREVENT_SCROLLING.has(action.name)) event.preventDefault();
-    if (STOP_SITE_HANDLING.has(action.name)) event.stopImmediatePropagation();
+    if (isScrollingKey(event)) event.preventDefault();
+    if (!isStandardKey(event)) event.stopImmediatePropagation();
 };
 
 const FULLSCREEN_EVENTS = [
@@ -58,28 +55,10 @@ const FULLSCREEN_EVENTS = [
     'webkitfullscreenchange'
 ];
 
-const PREVENT_SCROLLING = new Set([
-    'togglePlay',
-    'jumpToStart',
-    'jumpToEnd'
-]);
-
-const STOP_SITE_HANDLING = new Set([
-    'seekForward',
-    'seekBackward',
-    'speedUp',
-    'speedDown',
-    'speedReset',
-    'volumeUp',
-    'volumeDown',
-    'jumpToStart',
-    'jumpToEnd'
-]);
-
 const toggleUnlessSiteDoes = (signal: AbortSignal, target: EventTarget, event_names: string[], toggle: () => void) => {
     const timer = setTimeout(() => {
         if (!signal.aborted) toggle();
-    }, SITE_HANDLE_DELAY);
+    }, STANDARD_KEY_DELAY);
 
     for (const name of event_names) {
         target.addEventListener(name, () => clearTimeout(timer), {

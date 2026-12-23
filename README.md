@@ -39,9 +39,9 @@ Player Assistant is a **Chrome extension** which acts as an auxiliary tool for *
 + Netflix
     | Action                     | Keys         |
     |----------------------------|--------------|
-    | Next episode               | <kbd>N</kbd> |
     | Captions 繁中 ⇄ English      | <kbd>C</kbd> |
     | Skip intro first, when shown | <kbd>S</kbd> |
+    | Next episode               | <kbd>N</kbd> |
 
 ### Popup window
 Click the toolbar icon to open the popup on any page.

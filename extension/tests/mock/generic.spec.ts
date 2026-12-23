@@ -1,9 +1,9 @@
 // Regular sites (generic.ts): choosing the video by clicking it or by playing it, and letting it go out of view, as
 // the settings allow, one per tab, and every shortcut on it. Default steps: 5 seconds, 0.25x and 10%.
 import type { Page, Worker } from '@playwright/test';
-import { test, expect, activate, askStatus, getToolbarState, getVideo, getVideoState, openVideoPage, pauseVideo, playVideo, setStorage, setVideo, MEDIA_SECONDS, VIDEO_SITE } from '../fixtures.ts';
+import { test, expect, activate, askStatus, getToolbarState, getVideo, getVideoState, openVideoPage, pauseVideo, playVideo, setStorage, setVideo, waitForMedia, MEDIA_SECONDS, VIDEO_SITE } from '../fixtures.ts';
 
-// the toggles run this long after the key unless the site handled it (SITE_HANDLE_DELAY), plus a margin
+// the toggles run this long after the key unless the site handled it (STANDARD_KEY_DELAY), plus a margin
 const TOGGLE_WAIT = 600;
 
 test.describe('activation', () => {
@@ -375,18 +375,40 @@ test.describe('When it scrolls out of view setting', () => {
     });
 });
 
-test('a video already playing when the content script starts turns on', async ({ page, background }) => {
-    // holds back DOMContentLoaded, and so the content script, until the video plays
-    await page.route('**/slow.js', async (route) => {
-        await page.locator('#first').evaluate((video: HTMLVideoElement) => {
-            if (video.paused) return new Promise((resolve) => video.addEventListener('playing', resolve, { once: true }));
-        });
-        await route.fulfill({
-            contentType: 'text/javascript',
-            body: ''
-        });
+test.describe('while the page still loads', () => {
+    test.beforeEach(async ({ page }) => {
+        await page.route('**/slow.js', () => {}); // never answered, so the page never finishes loading
+        await page.goto(VIDEO_SITE + '/playing.html', { waitUntil: 'commit' });
+        await waitForMedia(page);
     });
-    await page.goto(VIDEO_SITE + '/playing.html');
+
+    test('a video that plays turns on', async ({ page, background }) => {
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        expect(await page.evaluate(() => document.readyState)).toBe('loading');
+    });
+
+    test('a click outside turns it off, and a click on the video on again', async ({ page, background }) => {
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        const video = (await page.locator('#first').boundingBox())!;
+        await page.mouse.click(video.x + 20, video.y + video.height + 100);
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        await page.mouse.click(video.x + 20, video.y + 20);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        expect(await page.evaluate(() => document.readyState)).toBe('loading');
+    });
+});
+
+test('a video that starts playing while the page hides it turns on once shown', async ({ page, background }) => {
+    await openVideoPage(page);
+    await page.evaluate(() => {
+        const video = document.querySelector<HTMLVideoElement>('#first')!;
+        video.style.display = 'none';
+        return video.play();
+    });
+    await page.waitForTimeout(TOGGLE_WAIT);
+    expect(await getToolbarState(background, page)).toBe('off');
+
+    await page.evaluate(() => { document.querySelector<HTMLVideoElement>('#first')!.style.display = ''; });
     await expect.poll(() => getToolbarState(background, page)).toBe('on');
 });
 
@@ -765,12 +787,18 @@ test.describe('shortcuts', () => {
         });
     });
 
-    test('seek, speed, volume, Home and End keys are kept from the site; the others reach it', async ({ page }) => {
-        for (const key of ['d', 'a', 'e', 'q', 'r', 'w', 's', 'Home', 'End', '5', 'm', 'f', 'Space', 'n', 'c']) {
+    test('assistant keys are kept from the site; standard keys, and N and C, reach it', async ({ page }) => {
+        for (const key of ['d', 'a', 'e', 'q', 'r', 'w', 's', 'Home', 'End', '5', 'Numpad7', 'm', 'f', 'Space', 'n', 'c']) {
             await page.keyboard.press(key);
         }
         const site_codes = await page.evaluate(() => window.siteKeys.map(({ code }) => code));
-        expect(site_codes).toEqual(['Digit5', 'KeyM', 'KeyF', 'Space', 'KeyN', 'KeyC']);
+        expect(site_codes).toEqual(['KeyM', 'KeyF', 'Space', 'KeyN', 'KeyC']);
+    });
+
+    test('a key the site stops from its first script on still runs its shortcut', async ({ page }) => {
+        await page.evaluate(() => { window.stopKeys = true; });
+        await page.keyboard.press('d');
+        expect((await getVideo(page)).time).toBe(5);
     });
 
     test('Space, Home and End do not scroll the page', async ({ page }) => {

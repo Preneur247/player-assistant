@@ -10,7 +10,7 @@
 import { test, expect, activate, getToolbarState, getVideoState, type Position } from '../fixtures.ts';
 import type { Locator, Page, Worker } from '@playwright/test';
 
-// the toggles run this long after the key unless the site handled it (SITE_HANDLE_DELAY), plus a margin for
+// the toggles run this long after the key unless the site handled it (STANDARD_KEY_DELAY), plus a margin for
 // a real site
 const TOGGLE_WAIT = 1000;
 
