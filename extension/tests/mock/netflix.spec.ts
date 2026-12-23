@@ -258,6 +258,7 @@ test('Netflix keys and assistant keys are kept from Netflix; standard keys and N
         await page.keyboard.press(key);
     }
     expect(await page.evaluate(() => window.netflixKeys)).toEqual(['KeyM', 'KeyF', 'Space', 'ArrowRight']);
+    expect(await page.evaluate(() => window.netflixKeypresses)).toEqual(['KeyM', 'KeyF']);
 });
 
 test('Space, Home and End do not scroll the page', async ({ page }) => {

@@ -7,7 +7,7 @@ A key both Player Assistant and the site act on runs twice. On regular sites mos
 ## What Changes
 
 - The keys have three named groups: standard keys (`Space`, `M`, `F`), which sites often have themselves; assistant keys, Player Assistant's own on every site; and Netflix keys (`C`, `S` while the skip-intro button shows, and `N`), which exist only on Netflix.
-- Assistant keys are kept from the site: the number keys now too, and on Netflix all of them. Netflix keys are kept from Netflix.
+- Assistant keys are kept from the site: the number keys now too, and on Netflix all of them. Netflix keys are kept from Netflix. This covers the `keypress` the browser sends after `keydown`, which some sites listen to, such as Vimeo for its debug panel.
 - `S` skips the intro by clicking Netflix's button, instead of leaving the key to Netflix, so every key follows the same rule.
 - The skip-intro button is found by the names it has now, not by the class it had in 2020.
 - `Space`, `Home` and `End` do not scroll the page on Netflix either.

@@ -17,6 +17,13 @@ The shortcut keys on every site SHALL form two groups. Standard keys, `Space`, `
 - **WHEN** a video on a regular site is active and the user presses `c`
 - **THEN** Player Assistant takes no action and the site receives the key
 
+### Requirement: No keypress for keys kept from the site
+The content script SHALL prevent the default of the `keydown` of every key it keeps from the site, so that the browser sends no `keypress` for it. The site still receives the `keyup`.
+
+#### Scenario: Site that listens to keypress
+- **WHEN** a video on Vimeo, which opens its debug panel on the `keypress` of `d`, is active and the user presses `d`
+- **THEN** the video seeks forward and the debug panel does not open
+
 ## MODIFIED Requirements
 
 ### Requirement: Jump to start, end and percentage

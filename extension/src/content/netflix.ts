@@ -48,7 +48,10 @@ const onKeydown = (event: KeyboardEvent) => {
 
     runPlayerAction(action, player, settings.steps);
     if (isScrollingKey(event)) event.preventDefault();
-    if (!isStandardKey(event)) event.stopImmediatePropagation();
+    if (!isStandardKey(event)) {
+        event.preventDefault(); // or the browser sends the site a keypress too
+        event.stopImmediatePropagation();
+    }
 };
 
 // the button that skips the intro, a recap or the like

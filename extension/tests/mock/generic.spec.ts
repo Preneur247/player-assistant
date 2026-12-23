@@ -801,6 +801,7 @@ test.describe('shortcuts', () => {
         }
         const site_codes = await page.evaluate(() => window.siteKeys.map(({ code }) => code));
         expect(site_codes).toEqual(['KeyM', 'KeyF', 'Space', 'KeyN', 'KeyC']);
+        expect(await page.evaluate(() => window.siteKeypresses)).toEqual(['KeyM', 'KeyF', 'KeyN', 'KeyC']);
     });
 
     test('a key the site stops from its first script on still runs its shortcut', async ({ page }) => {
