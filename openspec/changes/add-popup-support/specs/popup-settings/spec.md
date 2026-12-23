@@ -24,8 +24,8 @@ Share Player Assistant with Friends SHALL copy the extension's Chrome Web Store 
 - **THEN** the store link is copied and the row reads "Link copied"
 
 ### Requirement: Feedback form
-Send feedback SHALL open the feedback form in a new tab with three answers filled in: the extension's version (its version name when it has one), the browser and system, such as "Chrome 143 · macOS", and the current settings, one line per Settings section in the tab's words, such as "Shortcut steps: Seek 5s · Speed 0.25x · Volume 10%", "Turn on: When a video starts playing: Any Video" and "Turn off: Click outside the video: on · When it scrolls out of view: off".
+Send feedback SHALL open the feedback form in a new tab with three answers filled in: the extension's version (its version name when it has one), the browser and system, such as "Chrome 143 · macOS", and the current settings, one line per Settings section in the tab's words, such as "Shortcut steps: Time 5s · Speed 0.25x · Volume 10%", "Turn on: When a video starts playing: Any Video" and "Turn off: Click outside the video: on · When it scrolls out of view: off".
 
 #### Scenario: Feedback with changed settings
 - **WHEN** the time step is 8 and "When a video starts playing" is With Sound, and the user clicks Send feedback
-- **THEN** the form opens with the settings answer's lines "Shortcut steps: Seek 8s · Speed 0.25x · Volume 10%", "Turn on: When a video starts playing: With Sound" and "Turn off: Click outside the video: on · When it scrolls out of view: off"
+- **THEN** the form opens with the settings answer's lines "Shortcut steps: Time 8s · Speed 0.25x · Volume 10%", "Turn on: When a video starts playing: With Sound" and "Turn off: Click outside the video: on · When it scrolls out of view: off"
