@@ -46,7 +46,7 @@ const onKeydown = (event: KeyboardEvent) => {
     const action = getAction(event, NETFLIX_KEYS);
     if (!action) return;
 
-    runPlayerAction(action, player, settings);
+    runPlayerAction(action, player, settings.steps);
     if (isScrollingKey(event)) event.preventDefault();
     if (!isStandardKey(event)) event.stopImmediatePropagation();
 };

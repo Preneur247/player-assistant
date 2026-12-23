@@ -12,29 +12,29 @@ The Settings tab SHALL show three sections: "Shortcut steps", "Turn on" and "Tur
 
 #### Scenario: Switches
 - **WHEN** nothing is stored and the user clicks "Click a video", "Click outside the video" and "When it scrolls out of view"
-- **THEN** "Click a video" stays on, `off_click_outside` becomes false and `off_out_of_view` becomes true
+- **THEN** "Click a video" stays on, "Click outside the video" is saved as off and "When it scrolls out of view" as on
 
 ### Requirement: Shortcut step fields
 The shortcut step fields SHALL show the stored shortcut steps, or the defaults for those not stored. The popup SHALL save a field's value when the user presses Enter in it or leaves it, with the checks of Shortcut step checks, and then show the saved value; input that fails the checks SHALL put the current value back and save nothing. Content scripts SHALL pick up a saved shortcut step from the storage change, and the Guide's amounts SHALL show it.
 
 #### Scenario: Typed shortcut step
 - **WHEN** the user types `12` in the Time field and presses Enter
-- **THEN** `time_step` becomes 12, and D seeks 12 seconds in every tab with a video turned on
+- **THEN** the time step is saved as 12, and D seeks 12 seconds in every tab with a video turned on
 
 #### Scenario: Leaving the field
 - **WHEN** the user types `0.5` in the Speed field and moves to another control
-- **THEN** `speed_step` becomes 0.5
+- **THEN** the speed step is saved as 0.5
 
 ### Requirement: Shortcut step checks
 A shortcut step SHALL be read as a number. A volume step SHALL be rounded to a whole percent. A number whose text is longer than 5 characters, or that is not above 0, SHALL be rejected; a number above the maximum (time 99999, speed 16, volume 100) SHALL be saved as the maximum.
 
 #### Scenario: Above the maximum
 - **WHEN** the user enters `17` for Speed
-- **THEN** the field shows `16` and `speed_step` becomes 16
+- **THEN** the field shows `16` and the speed step is saved as 16
 
 #### Scenario: Fractional volume
 - **WHEN** the user enters `5.5` for Volume
-- **THEN** the field shows `6` and `volume_step` becomes 6
+- **THEN** the field shows `6` and the volume step is saved as 6
 
 #### Scenario: Unusable input
 - **WHEN** the stored time step is 7 and the user enters `0`, `-1`, `abc`, nothing, or `123456` for Time
@@ -63,7 +63,7 @@ Clicking the menu button of "When a video starts playing" SHALL open a menu of O
 
 #### Scenario: Choosing With Sound
 - **WHEN** the user opens the menu and clicks With Sound
-- **THEN** the menu closes, the button shows With Sound, and `auto_activation` becomes `sound`
+- **THEN** the menu closes, the button shows With Sound, and With Sound is saved
 
 #### Scenario: Marked for screen readers
 - **WHEN** the user opens the menu

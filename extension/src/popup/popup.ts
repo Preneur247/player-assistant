@@ -7,8 +7,8 @@
 //   6. Footer    the version
 
 
-import { DEFAULT_SETTINGS, settings, loadSettings, saveSetting, changeStep, saveStep } from '../shared/settings.ts';
-import type { AutoActivation, Steps } from '../shared/settings.ts';
+import { DEFAULT_SETTINGS, settings, loadSettings, saveSettings, changeStep } from '../shared/settings.ts';
+import type { Steps, TurnOffWhen, VideoPlaying } from '../shared/settings.ts';
 import { PLAYBACK_LIMITS } from '../shared/limits.ts';
 import type { AskMessage, Details, Playback, Status } from '../shared/messages.ts';
 
@@ -125,27 +125,26 @@ const initStatus = () => {
 
 // ==== 3. Settings ====
 
-// each field's and switch's id is its setting's name
-const STEP_KEYS = ['time_step', 'speed_step', 'volume_step'] as const;
-const SWITCH_KEYS = ['off_click_outside', 'off_out_of_view'] as const;
+const STEP_KEYS = Object.keys(DEFAULT_SETTINGS.steps) as (keyof Steps)[];
+const SWITCH_KEYS = Object.keys(DEFAULT_SETTINGS.turn_off_when) as (keyof TurnOffWhen)[];
 const SCROLL_DISTANCE = 60; // px scrolled for each change of a step
 const SCROLL_PAUSE = 200; // ms without scrolling that end a scroll
 
 const showSteps = () => {
-    for (const key of STEP_KEYS) (document.getElementById(key) as HTMLInputElement).value = String(settings[key]);
+    for (const key of STEP_KEYS) (document.getElementById(key + '_step') as HTMLInputElement).value = String(settings.steps[key]);
     showGuideAmounts();
 };
 
 // saves the step, or puts the current one back when it cannot be used
 const enterStep = (key: keyof Steps, value: number) => {
-    saveStep(key, value);
+    if (changeStep(key, value)) saveSettings('steps');
     showSteps();
 };
 
 // the next multiple of the stepper's increment above (1) or below (-1) the current step: from 6 by 5s, 10 or 5
 const getNextStep = (stepper: HTMLElement, direction: number) => {
     const increment = Number(stepper.dataset.increment);
-    const count = settings[stepper.dataset.key as keyof Steps] / increment;
+    const count = settings.steps[stepper.dataset.key as keyof Steps] / increment;
     const next_count = direction > 0 ? Math.floor(count) + 1 : Math.ceil(count) - 1;
     return next_count * increment;
 };
@@ -163,7 +162,7 @@ const initScroll = (stepper: HTMLElement) => {
         clearTimeout(scroll_timer);
         scroll_timer = undefined;
         distance = 0;
-        if (changed) saveSetting(key, settings[key]);
+        if (changed) saveSettings('steps');
         changed = false;
     };
 
@@ -180,9 +179,9 @@ const initScroll = (stepper: HTMLElement) => {
         if (!starting && Math.abs(distance) < SCROLL_DISTANCE) return;
         const direction = distance < 0 ? 1 : -1;
         distance = 0;
-        const step = settings[key];
+        const step = settings.steps[key];
         changeStep(key, getNextStep(stepper, direction));
-        if (settings[key] == step) return;
+        if (settings.steps[key] == step) return;
         changed = true;
         showSteps();
     });
@@ -200,14 +199,15 @@ const initSteps = () => {
         initScroll(stepper);
     }
     document.getElementById('reset_steps')!.addEventListener('click', () => {
-        for (const key of STEP_KEYS) saveSetting(key, DEFAULT_SETTINGS[key]);
+        Object.assign(settings.steps, DEFAULT_SETTINGS.steps);
+        saveSettings('steps');
         showSteps();
     });
 };
 
 const getChoices = () => [...document.querySelectorAll<HTMLElement>('#auto_on_menu [role="menuitemradio"]')];
 
-const getChosen = () => getChoices().find((option) => option.dataset.value == settings.auto_activation)!;
+const getChosen = () => getChoices().find((option) => option.dataset.value == settings.turn_on_when.video_playing)!;
 
 // checks the chosen option in the menu and shows it on the button
 const showChoice = () => {
@@ -216,7 +216,7 @@ const showChoice = () => {
     setText('auto_on_value', chosen.textContent!);
 };
 
-// the menu of "When a video starts playing"
+// the menu of "Video playing"
 const initChoice = () => {
     const button = document.getElementById('auto_on')!;
     const menu = document.getElementById('auto_on_menu')!;
@@ -240,7 +240,8 @@ const initChoice = () => {
     button.addEventListener('click', () => (menu.hidden ? openMenu() : closeMenu(true)));
     for (const option of getChoices()) {
         option.addEventListener('click', () => {
-            saveSetting('auto_activation', option.dataset.value as AutoActivation);
+            settings.turn_on_when.video_playing = option.dataset.value as VideoPlaying;
+            saveSettings('turn_on_when');
             showChoice();
             closeMenu(true);
         });
@@ -258,15 +259,17 @@ const initChoice = () => {
     });
 };
 
+// each switch's id is its setting's name
 const showSwitches = () => {
-    for (const key of SWITCH_KEYS) document.getElementById(key)!.ariaChecked = String(settings[key]);
+    for (const key of SWITCH_KEYS) document.getElementById(key)!.ariaChecked = String(settings.turn_off_when[key]);
 };
 
 // the Turn off switches; the always-on switch of Turn on is disabled
 const initSwitches = () => {
     for (const key of SWITCH_KEYS) {
         document.getElementById(key)!.addEventListener('click', () => {
-            saveSetting(key, !settings[key]);
+            settings.turn_off_when[key] = !settings.turn_off_when[key];
+            saveSettings('turn_off_when');
             showSwitches();
         });
     }
@@ -325,14 +328,15 @@ const describeBrowser = () => {
 
 // one line per Settings section, in the tab's own words:
 //   Shortcut steps: Time 5s · Speed 0.25x · Volume 10%
-//   Turn on: When a video starts playing: Any Video
-//   Turn off: Click outside the video: on · When it scrolls out of view: off
+//   Turn on when: Video playing: Any Video
+//   Turn off when: You click outside the video: on · Video out of view: off
 const describeSettings = () => {
+    const { steps, turn_off_when } = settings;
     const on_off = (on: boolean) => (on ? 'on' : 'off');
     return [
-        `Shortcut steps: Time ${settings.time_step}s · Speed ${settings.speed_step}x · Volume ${settings.volume_step}%`,
-        `Turn on: When a video starts playing: ${getChosen().textContent}`,
-        `Turn off: Click outside the video: ${on_off(settings.off_click_outside)} · When it scrolls out of view: ${on_off(settings.off_out_of_view)}`
+        `Shortcut steps: Time ${steps.time}s · Speed ${steps.speed}x · Volume ${steps.volume}%`,
+        `Turn on when: Video playing: ${getChosen().textContent}`,
+        `Turn off when: You click outside the video: ${on_off(turn_off_when.click_outside_video)} · Video out of view: ${on_off(turn_off_when.video_out_of_view)}`
     ].join('\n');
 };
 
@@ -377,7 +381,7 @@ const showGuide = (shown: boolean) => {
 // each amount is marked with its step's name
 const showGuideAmounts = () => {
     for (const amount of document.querySelectorAll<HTMLElement>('[data-step]')) {
-        amount.textContent = String(settings[amount.dataset.step as keyof Steps]);
+        amount.textContent = String(settings.steps[amount.dataset.step as keyof Steps]);
     }
 };
 

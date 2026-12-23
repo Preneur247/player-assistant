@@ -2,51 +2,72 @@
 // scripts read it from `settings`; importing this file runs nothing, so each script loads it itself.
 //   1. Settings  their types, defaults and the live values the scripts read
 //   2. Loading   reading them from storage, once or kept up to date
-//   3. Saving    saving one from the popup, a step once checked
-
-
+//   3. Saving    saving a group from the popup, and checking a step first
+import { STEP_LIMITS } from './limits.ts';
 import type { Limit } from './limits.ts';
 
 
 // ==== 1. Settings ====
 
-// each setting's name is also its storage key
+// Grouped as in the Settings tab; each group is stored whole, under its name here.
 
-// the shortcut steps, how far each key moves the video: time in seconds, volume in whole percent
+// Shortcut steps: how far each key moves the video; time in seconds, volume in whole percent
 export interface Steps {
-    time_step: number;
-    speed_step: number;
-    volume_step: number;
+    time: number;
+    speed: number;
+    volume: number;
 }
 
 // which video turns on when it starts playing: none, any (since many sites start muted until the user interacts with
 // the page), or only one with sound
-export type AutoActivation = 'off' | 'any' | 'sound';
+export type VideoPlaying = 'off' | 'any' | 'sound';
 
-export interface Settings extends Steps {
-    auto_activation: AutoActivation;
-    off_click_outside: boolean; // a click outside the video turns it off
-    off_out_of_view: boolean; // scrolling the video out of view turns it off
+// Turn on when: what turns a video on
+export interface TurnOnWhen {
+    click_video: true; // always: the popup shows it as a switch that cannot be changed
+    video_playing: VideoPlaying;
+}
+
+// Turn off when: what turns the video off
+export interface TurnOffWhen {
+    click_outside_video: boolean;
+    video_out_of_view: boolean;
+}
+
+export interface Settings {
+    steps: Steps;
+    turn_on_when: TurnOnWhen;
+    turn_off_when: TurnOffWhen;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
-    time_step: 5,
-    speed_step: 0.25,
-    volume_step: 10,
-    auto_activation: 'any',
-    off_click_outside: true,
-    off_out_of_view: false
+    steps: Object.freeze({
+        time: 5,
+        speed: 0.25,
+        volume: 10
+    }),
+    turn_on_when: Object.freeze({
+        click_video: true,
+        video_playing: 'any'
+    }),
+    turn_off_when: Object.freeze({
+        click_outside_video: true,
+        video_out_of_view: false
+    })
 });
 
 // the defaults until loadSettings has read storage
-export const settings: Settings = { ...DEFAULT_SETTINGS };
+export const settings: Settings = structuredClone(DEFAULT_SETTINGS);
 
 
 // ==== 2. Loading ====
 
-// stored settings, defaults for anything not stored
+const GROUPS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
+
+// stored settings, defaults for anything not stored, also for a setting its stored group does not have yet
 export const loadSettings = async () => {
-    Object.assign(settings, await chrome.storage.sync.get<Settings>(DEFAULT_SETTINGS));
+    const stored = await chrome.storage.sync.get<Partial<Settings>>(GROUPS);
+    for (const group of GROUPS) Object.assign(settings[group], DEFAULT_SETTINGS[group], stored[group]);
 };
 
 // for the content scripts, which must follow what the popup saves; `onLoad` runs each time the settings are read
@@ -62,27 +83,10 @@ export const keepSettingsUpToDate = async (onLoad: () => void) => {
 
 // ==== 3. Saving ====
 
-// the content scripts pick it up from storage.onChanged
-export const saveSetting = <Key extends keyof Settings>(key: Key, value: Settings[Key]) => {
-    settings[key] = value;
-    chrome.storage.sync.set({ [key]: value });
+// saves a group as it is in `settings`; the content scripts pick it up from storage.onChanged
+export const saveSettings = (group: keyof Settings) => {
+    chrome.storage.sync.set({ [group]: settings[group] });
 };
-
-// range of a step typed in the popup, min excluded and max included
-const STEP_LIMITS = Object.freeze({
-    time_step: Object.freeze({
-        min: 0,
-        max: 99999
-    }),
-    speed_step: Object.freeze({
-        min: 0,
-        max: 16
-    }),
-    volume_step: Object.freeze({
-        min: 0,
-        max: 100
-    })
-});
 
 // min excluded, so a value at or below it, or NaN, has no nearest valid step and gives null;
 // a value above max gives max
@@ -91,21 +95,17 @@ const clampStep = (value: number, limit: Limit) => {
     return Math.min(value, limit.max);
 };
 
-// the step to save, or null when the input cannot be used
+// the step to use for a typed value, or null when it cannot be used
 const toStep = (key: keyof Steps, value: number) => {
     if (value.toString().length > 5) return null;
-    if (key == 'volume_step') value = Math.round(value); // volume steps are whole percent
+    if (key == 'volume') value = Math.round(value); // volume steps are whole percent
     return clampStep(value, STEP_LIMITS[key]);
 };
 
-// changes a step without saving it; a value that cannot be used changes nothing
+// changes a step without saving it; false when the value cannot be used, which changes nothing
 export const changeStep = (key: keyof Steps, value: number) => {
     const step = toStep(key, value);
-    if (step !== null) settings[key] = step;
-};
-
-// changes a step and saves it; a value that cannot be used changes nothing
-export const saveStep = (key: keyof Steps, value: number) => {
-    const step = toStep(key, value);
-    if (step !== null) saveSetting(key, step);
+    if (step === null) return false;
+    settings.steps[key] = step;
+    return true;
 };

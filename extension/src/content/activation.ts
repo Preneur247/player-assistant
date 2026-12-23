@@ -112,7 +112,7 @@ const onClick = (event: MouseEvent) => {
 
     const clicked_video = findClickedVideo(event);
     if (clicked_video) activateVideo(clicked_video);
-    else if (!settings.off_click_outside) return;
+    else if (!settings.turn_off_when.click_outside_video) return;
     else if (active) deactivateVideo();
     else forgetScrolledOut();
 };
@@ -125,8 +125,8 @@ const startClickActivation = () => {
 // ==== 3. Auto activation ====
 
 const isAllowed = (video: HTMLVideoElement) => {
-    if (settings.auto_activation == 'sound') return !video.muted && video.volume > 0;
-    return settings.auto_activation == 'any';
+    if (settings.turn_on_when.video_playing == 'sound') return !video.muted && video.volume > 0;
+    return settings.turn_on_when.video_playing == 'any';
 };
 
 // A video turns on once each time it starts playing. The set holds the videos seen playing, so one that keeps
@@ -175,7 +175,7 @@ let view_observer: IntersectionObserver;
 // which switching tabs does not do
 const onViewChange = (entries: IntersectionObserverEntry[]) => {
     for (const { target, isIntersecting } of entries) {
-        if (!isIntersecting && target === active?.video && settings.off_out_of_view) {
+        if (!isIntersecting && target === active?.video && settings.turn_off_when.video_out_of_view) {
             deactivateVideo();
             scrolled_out = target as HTMLVideoElement;
             view_observer.observe(target);

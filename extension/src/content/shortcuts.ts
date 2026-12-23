@@ -154,13 +154,13 @@ type PlayerAction = (player: Player, steps: Steps, action: Action) => void;
 
 // every action, as the Player operations it runs
 const PLAYER_ACTIONS: Readonly<Record<Action['name'], PlayerAction>> = Object.freeze({
-    seekForward: (player, steps) => player.seek(nextTime(player.getTime(), steps.time_step)),
-    seekBackward: (player, steps) => player.seek(nextTime(player.getTime(), -steps.time_step)),
-    speedUp: (player, steps) => player.setSpeed(nextSpeed(player.getSpeed(), steps.speed_step)),
-    speedDown: (player, steps) => player.setSpeed(nextSpeed(player.getSpeed(), -steps.speed_step)),
+    seekForward: (player, steps) => player.seek(nextTime(player.getTime(), steps.time)),
+    seekBackward: (player, steps) => player.seek(nextTime(player.getTime(), -steps.time)),
+    speedUp: (player, steps) => player.setSpeed(nextSpeed(player.getSpeed(), steps.speed)),
+    speedDown: (player, steps) => player.setSpeed(nextSpeed(player.getSpeed(), -steps.speed)),
     speedReset: (player) => player.setSpeed(1),
-    volumeUp: (player, steps) => player.setVolume(nextVolume(player.getVolume(), steps.volume_step)),
-    volumeDown: (player, steps) => player.setVolume(nextVolume(player.getVolume(), -steps.volume_step)),
+    volumeUp: (player, steps) => player.setVolume(nextVolume(player.getVolume(), steps.volume)),
+    volumeDown: (player, steps) => player.setVolume(nextVolume(player.getVolume(), -steps.volume)),
     jumpToStart: (player) => player.seek(0),
     jumpToEnd: (player) => player.seek(player.getDuration()),
     jumpToFraction: (player, steps, action) => {
