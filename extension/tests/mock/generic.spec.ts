@@ -3,7 +3,7 @@
 import type { Page, Worker } from '@playwright/test';
 import { test, expect, activate, askStatus, getToolbarState, getVideo, getVideoState, openVideoPage, pauseVideo, playVideo, setStorage, setVideo, waitForMedia, MEDIA_SECONDS, VIDEO_SITE } from '../fixtures.ts';
 
-// the toggles run this long after the key unless the site handled it (SITE_HANDLE_DELAY), plus a margin
+// the toggles run this long after the key unless the site handled it (STANDARD_KEY_DELAY), plus a margin
 const TOGGLE_WAIT = 600;
 
 test.describe('activation', () => {

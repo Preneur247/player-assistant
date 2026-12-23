@@ -7,7 +7,7 @@ import { steps, keepStepsUpToDate } from '../shared/steps.ts';
 import type { Player } from '../shared/shortcuts.ts';
 
 // ms to wait before toggling on our own, so the site can handle the key first
-const SITE_HANDLE_DELAY = 300;
+const STANDARD_KEY_DELAY = 300;
 
 
 // ==== 1. Shortcuts ====
@@ -58,7 +58,7 @@ const FULLSCREEN_EVENTS = [
 const toggleUnlessSiteDoes = (signal: AbortSignal, target: EventTarget, event_names: string[], toggle: () => void) => {
     const timer = setTimeout(() => {
         if (!signal.aborted) toggle();
-    }, SITE_HANDLE_DELAY);
+    }, STANDARD_KEY_DELAY);
 
     for (const name of event_names) {
         target.addEventListener(name, () => clearTimeout(timer), {
