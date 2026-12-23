@@ -52,4 +52,6 @@ Found a bug, or have an idea for a site or a shortcut? [Send feedback](https://f
 Player Assistant is free and open source. If it makes your videos easier to watch, you can [support it on Ko-fi](https://ko-fi.com/V3Z72CNXCL) to keep it going.
 
 # License
-This project is under the [MIT License](./LICENSE).
+Copyright (C) 2020-2026 Preneur247
+
+This project is under the [GNU General Public License v3.0](./LICENSE).
