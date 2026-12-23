@@ -1,0 +1,73 @@
+## ADDED Requirements
+
+### Requirement: Shortcut steps follow storage
+The content script SHALL read the time, speed and volume shortcut steps from `chrome.storage.local` when it starts and again whenever that storage changes, using the default for any step that is not stored (5 s, 0.25, 10%).
+
+#### Scenario: Step saved in the popup
+- **WHEN** the user saves a speed step of 0.5 while a video tab is open
+- **THEN** `e` on that tab raises `playbackRate` by 0.5 without reloading the page
+
+#### Scenario: Stored step removed
+- **WHEN** the stored volume step is removed
+- **THEN** `w`/`s` change the volume by the default 10%
+
+## RENAMED Requirements
+
+- FROM: `### Requirement: Seek by offset`
+- TO: `### Requirement: Seek by the time step`
+
+## MODIFIED Requirements
+
+### Requirement: Seek by the time step
+`D` SHALL move `currentTime` forward by the time step and `A` SHALL move it backward by the time step (seconds, default 5). Both SHALL stop further propagation of the event.
+
+#### Scenario: Skip forward
+- **WHEN** the time step is 5 and the user presses `d` at 00:10
+- **THEN** the video is at 00:15
+
+### Requirement: Playback speed control
+`E` SHALL increase and `Q` SHALL decrease `playbackRate` by the speed step (default 0.25), clamped to the range 0–16. `R` SHALL reset `playbackRate` to 1. All three SHALL stop further propagation.
+
+#### Scenario: Speed clamped at the maximum
+- **WHEN** the playback rate is 15.9, the speed step is 0.25 and the user presses `e`
+- **THEN** the playback rate becomes 16
+
+#### Scenario: Reset speed
+- **WHEN** the user presses `r`
+- **THEN** the playback rate becomes 1.0
+
+### Requirement: Volume control
+`W` SHALL increase and `S` SHALL decrease the volume by the volume step (whole percent, default 10). The current volume SHALL be taken in whole percent, and the result clamped to 0–100%. If the video is muted, adjusting volume SHALL unmute it first. Both SHALL stop further propagation.
+
+#### Scenario: Volume up while muted
+- **WHEN** the video is muted at volume 0.5 and the user presses `w`
+- **THEN** the video is unmuted and the volume becomes 0.6
+
+#### Scenario: Volume clamped at the maximum
+- **WHEN** the volume is 0.95, the volume step is 10 and the user presses `w`
+- **THEN** the volume becomes 1.0
+
+### Requirement: Shortcut gating
+The content scripts, on regular sites and on Netflix, SHALL handle `keydown` on `window` in the capture phase only while a video is active. They SHALL ignore the key when any of Ctrl, Alt, Shift or Meta is held, while an input method is composing text, or when the key goes to a place for entering text: an `<input>`, `<textarea>` or `<select>`, an editable element or one inside it, or an element marked as a text box, including one inside a page component's shadow tree.
+
+#### Scenario: Typing in a text field
+- **WHEN** a video is active and the user types `d` into a search box
+- **THEN** the video does not seek and the character is typed normally
+
+#### Scenario: Typing in a comment box
+- **WHEN** a video is active and the user types `d`, Space and Enter into a multi-line comment box or into text inside an editable element
+- **THEN** the video does not change and the text is typed normally
+
+#### Scenario: Typing on Netflix
+- **WHEN** a Netflix video is active and the user types `s` into Netflix's search box
+- **THEN** the volume does not change and the character is typed normally
+
+#### Scenario: Modifier held
+- **WHEN** the user presses Ctrl+D
+- **THEN** Player Assistant takes no action
+
+## REMOVED Requirements
+
+### Requirement: Offsets follow storage
+**Reason**: The offsets are now called shortcut steps and stored under new keys; see Shortcut steps follow storage.
+**Migration**: Stored values move to the new keys on update; see the `popup-settings` requirement Moving stored steps on update.
