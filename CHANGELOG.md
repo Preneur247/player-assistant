@@ -1,3 +1,10 @@
+## v2.0.1
++ Shortcuts work on more sites, including ones that used to take the keys first and ones that hide their video in a web component, such as Archive.org and the BBC
++ Player Assistant's own keys no longer also trigger the site's shortcuts, and S on Netflix skips the intro without lowering the volume
++ A click outside the video no longer turns it off, unless you turn that on in Settings
++ Scroll over a shortcut step in Settings to change it; steps now move between round values, and the settings have clearer names
++ No more focus ring around the video being controlled
++ Now licensed under GPL-3.0
 ## v2.0.0
 + New popup on every tab: Status shows the video being controlled, Settings sets the shortcut steps and when a video turns on and off, and Support links to feedback and tips; the ? button opens a guide to every shortcut
 + Turns on automatically when a video starts playing
