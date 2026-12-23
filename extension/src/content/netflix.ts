@@ -77,7 +77,6 @@ const NETFLIX_KEYS = Object.freeze({
 const CHANNEL = 'player-assistant'; // marks our messages on the window, which Netflix's own scripts use too
 
 const postToPlayer = (command: PlayerCommand, value?: number) => {
-    console.log(`[Player Assistant]: Sending command ${command} with value ${value} to netflix-player.js`);
     window.postMessage({
         channel: CHANNEL,
         command,
