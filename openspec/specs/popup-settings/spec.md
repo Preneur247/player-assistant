@@ -149,7 +149,7 @@ The status SHALL include a cover: a thumbnail of the video, else the site's icon
 - **THEN** the status gives the site's icon as the cover
 
 ### Requirement: Video details read once per source
-The site, title and cover SHALL be read when the video turns on, and again only when its source or the page's media session metadata changes, or while it has no frame yet, not on every status request.
+The site, title and cover SHALL be read on the first status request for a video, and again only when its source or the page's media session metadata changes, or while it has no frame yet, not on every status request.
 
 #### Scenario: Next video of a playlist
 - **WHEN** the controlled video's source changes to another video

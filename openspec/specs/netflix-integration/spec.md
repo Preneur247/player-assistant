@@ -1,7 +1,7 @@
 # netflix-integration Specification
 
 ## Purpose
-Provide Player Assistant shortcuts on Netflix through Netflix's own in-page player API, while keeping Netflix's native shortcuts working. Implemented by `extension/src/content/netflix.ts` (isolated-world content script) and `extension/src/content/netflix-player.ts` (main-world content script that runs player commands).
+Provide Player Assistant shortcuts on Netflix through Netflix's own in-page player API, while leaving the standard keys and Netflix's other keys to Netflix. Implemented by `extension/src/content/netflix.ts` (isolated-world content script) and `extension/src/content/netflix-player.ts` (main-world content script that runs player commands).
 
 ## Requirements
 
