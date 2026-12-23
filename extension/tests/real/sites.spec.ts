@@ -7,7 +7,7 @@
 // A site that cannot be reached, or asks to confirm the visitor is human, skips its tests instead of failing.
 // YouTube is skipped on CI, whose cloud servers it treats as bots; it runs locally.
 // Default steps: 5 seconds, 0.25x and 10%.
-import { test, expect, activate, getToolbarState, getVideoState, type Position } from '../fixtures.ts';
+import { test, expect, activate, getToolbarState, getVideoState, setStorage, type Position } from '../fixtures.ts';
 import type { Locator, Page, Worker } from '@playwright/test';
 
 // the toggles run this long after the key unless the site handled it (STANDARD_KEY_DELAY), plus a margin for
@@ -191,6 +191,8 @@ for (const site of SITES) {
 
         if (site.leaveVideo) {
             test('leaving the video\'s page turns Player Assistant off', async ({ page, background }) => {
+                // a preview playing on the page it goes to would turn it on again
+                await setStorage(background, { turn_on_when: { video_playing: 'off' } });
                 const video = await openSite(page, site);
                 await activateAndSettle(page, background, video, site);
                 await site.leaveVideo!(page);

@@ -6,6 +6,9 @@ import { test, expect, activate, askStatus, getToolbarState, getVideo, getVideoS
 // the toggles run this long after the key unless the site handled it (STANDARD_KEY_DELAY), plus a margin
 const TOGGLE_WAIT = 600;
 
+// "You click outside the video", off by default; called before the page opens
+const turnOffOnClickOutside = (background: Worker) => setStorage(background, { turn_off_when: { click_outside_video: true } });
+
 test.describe('activation', () => {
     test('shortcuts do nothing until a video is clicked', async ({ page }) => {
         await openVideoPage(page);
@@ -22,7 +25,8 @@ test.describe('activation', () => {
         expect((await getVideo(page, '#second')).time).toBe(0);
     });
 
-    test('a click outside the video turns Player Assistant off, until the video is clicked again', async ({ page, background }) => {
+    test('with the setting on, a click outside the video turns Player Assistant off, until the video is clicked again', async ({ page, background }) => {
+        await turnOffOnClickOutside(background);
         await openVideoPage(page);
         await activate(page, background);
         await page.click('#outside');
@@ -57,6 +61,7 @@ test('the controlled video shows no focus ring, in the page or in fullscreen, un
     const video = page.locator('#first');
     const getOutline = () => video.evaluate((video) => getComputedStyle(video).outlineStyle);
     const isFocusVisible = () => video.evaluate((video) => video.matches(':focus-visible'));
+    await turnOffOnClickOutside(background);
     await openVideoPage(page);
     await setVideo(page, { controls: true });
     await page.addStyleTag({ content: 'video:focus-visible { outline: 2px solid green !important; }' });
@@ -82,7 +87,10 @@ test('the controlled video shows no focus ring, in the page or in fullscreen, un
 });
 
 test.describe('a video inside a shadow root', () => {
-    test.beforeEach(({ page }) => openVideoPage(page, '/shadow.html'));
+    test.beforeEach(async ({ page, background }) => {
+        await turnOffOnClickOutside(background);
+        await openVideoPage(page, '/shadow.html');
+    });
 
     const CASES = [
         { name: 'a click on a component\'s video turns it on', clicked: '#controls', video: '#first' },
@@ -101,7 +109,8 @@ test.describe('a video inside a shadow root', () => {
 });
 
 test.describe('auto activation', () => {
-    test.beforeEach(async ({ page }) => {
+    test.beforeEach(async ({ page, background }) => {
+        await turnOffOnClickOutside(background);
         await openVideoPage(page);
         await page.waitForTimeout(TOGGLE_WAIT); // give the content script time to load
     });
@@ -344,7 +353,12 @@ test.describe('"Video out of view" setting', () => {
     });
 
     test('a click on the page while it is out of view keeps it off once back', async ({ page, background }) => {
-        await setStorage(background, { turn_off_when: { video_out_of_view: true } });
+        await setStorage(background, {
+            turn_off_when: {
+                click_outside_video: true,
+                video_out_of_view: true
+            }
+        });
         await openVideoPage(page);
         await activate(page, background);
         await scrollTo(page, 1000);
@@ -380,7 +394,8 @@ test.describe('"Video out of view" setting', () => {
 });
 
 test.describe('while the page still loads', () => {
-    test.beforeEach(async ({ page }) => {
+    test.beforeEach(async ({ page, background }) => {
+        await turnOffOnClickOutside(background);
         await page.route('**/slow.js', () => {}); // never answered, so the page never finishes loading
         await page.goto(VIDEO_SITE + '/playing.html', { waitUntil: 'commit' });
         await waitForMedia(page);
@@ -417,8 +432,7 @@ test('a video that starts playing while the page hides it turns on once shown', 
 });
 
 test.describe('"You click outside the video" setting', () => {
-    test('off: a click outside leaves the video on, and its shortcuts work', async ({ page, background }) => {
-        await setStorage(background, { turn_off_when: { click_outside_video: false } });
+    test('off by default: a click outside leaves the video on, and its shortcuts work', async ({ page, background }) => {
         await openVideoPage(page);
         await activate(page, background);
         await page.click('#outside');
@@ -429,7 +443,6 @@ test.describe('"You click outside the video" setting', () => {
     });
 
     test('off: text typed into a field clicked on the page reaches it, and the shortcuts work again once left', async ({ page, background }) => {
-        await setStorage(background, { turn_off_when: { click_outside_video: false } });
         await openVideoPage(page);
         await activate(page, background);
         await page.click('#text');
@@ -452,6 +465,7 @@ test.describe('"You click outside the video" setting', () => {
     });
 
     test('a change applies at once to a page already open', async ({ page, background }) => {
+        await turnOffOnClickOutside(background);
         await openVideoPage(page);
         await activate(page, background);
         await setStorage(background, { turn_off_when: { click_outside_video: false } });
@@ -483,7 +497,8 @@ test.describe('"You click outside the video" setting', () => {
 });
 
 test.describe('several videos playing at once', () => {
-    test.beforeEach(async ({ page }) => {
+    test.beforeEach(async ({ page, background }) => {
+        await turnOffOnClickOutside(background);
         await openVideoPage(page);
         await page.waitForTimeout(TOGGLE_WAIT); // give the content script time to load
     });
@@ -541,6 +556,7 @@ test.describe('several videos playing at once', () => {
 
 // a page like a feed: three videos playing in the page, the third started a second later, and one in an iframe
 test('a page with several videos playing: the last started, the clicked or the replayed one is controlled', async ({ page, background }) => {
+    await turnOffOnClickOutside(background);
     await openVideoPage(page, '/multi.html');
     const frame = page.frame({ url: /multi-frame\.html$/ })!;
     const videos = {

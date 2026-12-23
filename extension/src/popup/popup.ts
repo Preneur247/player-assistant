@@ -329,7 +329,7 @@ const describeBrowser = () => {
 // one line per Settings section, in the tab's own words:
 //   Shortcut steps: Time 5s · Speed 0.25x · Volume 10%
 //   Turn on when: Video playing: Any Video
-//   Turn off when: You click outside the video: on · Video out of view: off
+//   Turn off when: You click outside the video: off · Video out of view: off
 const describeSettings = () => {
     const { steps, turn_off_when } = settings;
     const on_off = (on: boolean) => (on ? 'on' : 'off');

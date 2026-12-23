@@ -464,7 +464,7 @@ test.describe('Settings', () => {
         const popup = await openSettings(context, background, extensionId, page);
         await expectFields(popup, ['8', '0.25', '10']);
         await expect(popup.locator('#video_out_of_view')).toHaveAttribute('aria-checked', 'true');
-        await expect(popup.locator('#click_outside_video')).toHaveAttribute('aria-checked', 'true');
+        await expect(popup.locator('#click_outside_video')).toHaveAttribute('aria-checked', 'false');
     });
 
     test('the menu button shows the stored option', async ({ context, page, background, extensionId }) => {
@@ -502,7 +502,7 @@ test.describe('Settings', () => {
         await expect(scroll_switch).toHaveAttribute('aria-checked', 'true');
         await expect.poll(() => getStorage(background)).toEqual({
             turn_off_when: {
-                click_outside_video: true,
+                click_outside_video: false,
                 video_out_of_view: true
             }
         });
@@ -510,17 +510,17 @@ test.describe('Settings', () => {
         await expect(scroll_switch).toHaveAttribute('aria-checked', 'false');
         await expect.poll(() => getStorage(background)).toEqual({
             turn_off_when: {
-                click_outside_video: true,
+                click_outside_video: false,
                 video_out_of_view: false
             }
         });
         const click_switch = popup.getByRole('switch', { name: 'You click outside the video' });
-        await expect(click_switch).toHaveAttribute('aria-checked', 'true');
-        await click_switch.click();
         await expect(click_switch).toHaveAttribute('aria-checked', 'false');
+        await click_switch.click();
+        await expect(click_switch).toHaveAttribute('aria-checked', 'true');
         await expect.poll(() => getStorage(background)).toEqual({
             turn_off_when: {
-                click_outside_video: false,
+                click_outside_video: true,
                 video_out_of_view: false
             }
         });
@@ -600,7 +600,7 @@ test.describe('Support', () => {
         expect(url.searchParams.get('entry.33127104')).toBe([
             'Shortcut steps: Time 8s · Speed 0.25x · Volume 10%',
             'Turn on when: Video playing: With Sound',
-            'Turn off when: You click outside the video: on · Video out of view: off'
+            'Turn off when: You click outside the video: off · Video out of view: off'
         ].join('\n'));
     });
 });
