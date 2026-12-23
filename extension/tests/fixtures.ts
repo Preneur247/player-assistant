@@ -7,7 +7,7 @@ import { test as base, expect, chromium, type BrowserContext, type Frame, type L
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { Status } from '../src/shared/status.ts';
+import type { Status } from '../src/shared/messages.ts';
 
 export const DIST = path.join(__dirname, '..', 'dist');
 const PAGES = path.join(__dirname, 'mock', 'pages');

@@ -81,7 +81,7 @@
                     <h3 class="set_title">Shortcut steps</h3>
                     <div class="set_row">
                         <label class="set_name" for="time_step">Time</label>
-                        <div class="stepper" data-key="time_step" data-increment="5">
+                        <div class="stepper" data-key="time" data-increment="5">
                             <button class="step_down" aria-label="Less">−</button>
                             <input id="time_step" inputmode="decimal" autocomplete="off">
                             <span class="unit">s</span>
@@ -90,7 +90,7 @@
                     </div>
                     <div class="set_row">
                         <label class="set_name" for="speed_step">Speed</label>
-                        <div class="stepper" data-key="speed_step" data-increment="0.25">
+                        <div class="stepper" data-key="speed" data-increment="0.25">
                             <button class="step_down" aria-label="Less">−</button>
                             <input id="speed_step" inputmode="decimal" autocomplete="off">
                             <span class="unit">x</span>
@@ -99,7 +99,7 @@
                     </div>
                     <div class="set_row">
                         <label class="set_name" for="volume_step">Volume</label>
-                        <div class="stepper" data-key="volume_step" data-increment="5">
+                        <div class="stepper" data-key="volume" data-increment="5">
                             <button class="step_down" aria-label="Less">−</button>
                             <input id="volume_step" inputmode="decimal" autocomplete="off">
                             <span class="unit">%</span>
@@ -110,15 +110,15 @@
                         <button id="reset_steps">↺ Reset to defaults</button>
                     </div>
 
-                    <h3 class="set_title">Turn on</h3>
+                    <h3 id="turn_on_title" class="set_title">Turn on when</h3>
                     <div class="set_row">
-                        <span id="click_on_label" class="set_name">Click a video</span>
-                        <button class="switch" role="switch" aria-checked="true" aria-labelledby="click_on_label" disabled></button>
+                        <span id="click_on_label" class="set_name">You click a video</span>
+                        <button class="switch" role="switch" aria-checked="true" aria-labelledby="turn_on_title click_on_label" disabled></button>
                     </div>
                     <div class="set_row">
-                        <span id="auto_on_label" class="set_name">When a video starts playing</span>
+                        <span id="auto_on_label" class="set_name">Video playing</span>
                         <div class="choice">
-                            <button id="auto_on" class="choice_button" aria-haspopup="true" aria-expanded="false" aria-labelledby="auto_on_label auto_on">
+                            <button id="auto_on" class="choice_button" aria-haspopup="true" aria-expanded="false" aria-labelledby="turn_on_title auto_on_label auto_on">
                                 <span id="auto_on_value"></span><span class="chevrons" aria-hidden="true"></span>
                             </button>
                             <div id="auto_on_menu" class="menu" hidden>
@@ -129,14 +129,14 @@
                         </div>
                     </div>
 
-                    <h3 class="set_title">Turn off</h3>
+                    <h3 id="turn_off_title" class="set_title">Turn off when</h3>
                     <div class="set_row">
-                        <span id="click_off_label" class="set_name">Click outside the video</span>
-                        <button id="off_click_outside" class="switch" role="switch" aria-checked="true" aria-labelledby="click_off_label"></button>
+                        <span id="click_off_label" class="set_name">You click outside the video</span>
+                        <button id="click_outside_video" class="switch" role="switch" aria-checked="true" aria-labelledby="turn_off_title click_off_label"></button>
                     </div>
                     <div class="set_row">
-                        <span id="out_of_view_label" class="set_name">When it scrolls out of view</span>
-                        <button id="off_out_of_view" class="switch" role="switch" aria-checked="false" aria-labelledby="out_of_view_label"></button>
+                        <span id="out_of_view_label" class="set_name">Video out of view</span>
+                        <button id="video_out_of_view" class="switch" role="switch" aria-checked="false" aria-labelledby="turn_off_title out_of_view_label"></button>
                     </div>
                 </section>
                 <section id="support" role="tabpanel" aria-labelledby="support_tab">
@@ -210,10 +210,10 @@
                     <h3>Shortcuts</h3>
                     <h4>General</h4>
                     <div class="shortcuts">
-                        <div class="shortcut"><span>Back / forward <span data-step="time_step">5</span> s</span><span class="keys"><kbd>A</kbd><kbd>D</kbd></span></div>
-                        <div class="shortcut"><span>Slower / faster <span data-step="speed_step">0.25</span>x</span><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span></div>
+                        <div class="shortcut"><span>Back / forward <span data-step="time">5</span> s</span><span class="keys"><kbd>A</kbd><kbd>D</kbd></span></div>
+                        <div class="shortcut"><span>Slower / faster <span data-step="speed">0.25</span>x</span><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span></div>
                         <div class="shortcut"><span>Normal speed</span><span class="keys"><kbd>R</kbd></span></div>
-                        <div class="shortcut"><span>Volume down / up <span data-step="volume_step">10</span>%</span><span class="keys"><kbd>S</kbd><kbd>W</kbd></span></div>
+                        <div class="shortcut"><span>Volume down / up <span data-step="volume">10</span>%</span><span class="keys"><kbd>S</kbd><kbd>W</kbd></span></div>
                         <div class="shortcut"><span>Play / pause</span><span class="keys"><kbd>Space</kbd></span></div>
                         <div class="shortcut"><span>Mute</span><span class="keys"><kbd>M</kbd></span></div>
                         <div class="shortcut"><span>Fullscreen</span><span class="keys"><kbd>F</kbd></span></div>

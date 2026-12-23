@@ -26,7 +26,7 @@ The field and the Guide's amounts SHALL show a scrolled step at once. It SHALL b
 
 #### Scenario: Popup closed right after scrolling
 - **WHEN** the user scrolls Time to 10 and closes the popup at once
-- **THEN** `time_step` is 10
+- **THEN** the saved time step is 10
 
 #### Scenario: Typed value not saved yet
 - **WHEN** the user types `12` in the Time field and scrolls up one notch over it

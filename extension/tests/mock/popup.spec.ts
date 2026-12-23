@@ -108,9 +108,11 @@ test.describe('Guide', () => {
 
     test('gives the stored steps as its amounts', async ({ context, page, background, extensionId }) => {
         await setStorage(background, {
-            time_step: 10,
-            speed_step: 0.5,
-            volume_step: 20
+            steps: {
+                time: 10,
+                speed: 0.5,
+                volume: 20
+            }
         });
         const popup = await openPopup(context, background, extensionId, page);
         await expect.poll(() => getAmounts(popup)).toEqual(['10', '0.5', '20']);
@@ -137,15 +139,15 @@ test.describe('Settings', () => {
         for (const [i, field] of FIELDS.entries()) await expect(popup.locator(field)).toHaveValue(values[i]);
     };
 
-    test('shows the shortcut steps, the defaults for those not stored, and the Turn on and Turn off controls', async ({ context, page, background, extensionId }) => {
-        await setStorage(background, { time_step: 8 });
+    test('shows the shortcut steps, the defaults for those not stored, and the Turn on when and Turn off when controls', async ({ context, page, background, extensionId }) => {
+        await setStorage(background, { steps: { time: 8 } });
         const popup = await openSettings(context, background, extensionId, page);
-        await expect(popup.locator('#settings .set_title')).toHaveText(['Shortcut steps', 'Turn on', 'Turn off']);
+        await expect(popup.locator('#settings .set_title')).toHaveText(['Shortcut steps', 'Turn on when', 'Turn off when']);
         await expect(popup.locator('#settings label[for$="_step"]')).toHaveText(['Time', 'Speed', 'Volume']);
         await expectFields(popup, ['8', '0.25', '10']);
         await expect(popup.locator('#settings .unit')).toHaveText(['s', 'x', '%']);
         await expect(popup.locator('#auto_on')).toHaveText('Any Video');
-        await expect(popup.locator('#off_out_of_view')).toHaveAttribute('aria-checked', 'false');
+        await expect(popup.locator('#video_out_of_view')).toHaveAttribute('aria-checked', 'false');
         // all of it fits without scrolling
         expect(await popup.locator('main').evaluate((main) => main.scrollHeight - main.clientHeight)).toBe(0);
     });
@@ -157,9 +159,11 @@ test.describe('Settings', () => {
         await enterStep(popup, '#speed_step', '0.5');
         await enterStep(popup, '#volume_step', '25');
         await expect.poll(() => getStorage(background)).toEqual({
-            time_step: 12,
-            speed_step: 0.5,
-            volume_step: 25
+            steps: {
+                time: 12,
+                speed: 0.5,
+                volume: 25
+            }
         });
         await popup.getByRole('button', { name: 'Guide' }).click();
         await expect(popup.locator('[data-step]')).toHaveText(['12', '0.5', '25']);
@@ -178,7 +182,13 @@ test.describe('Settings', () => {
         const popup = await openSettings(context, background, extensionId, page);
         await popup.locator('#speed_step').fill('0.5');
         await popup.locator('#speed_step').press('Tab');
-        await expect.poll(() => getStorage(background)).toEqual({ speed_step: 0.5 });
+        await expect.poll(() => getStorage(background)).toEqual({
+            steps: {
+                time: 5,
+                speed: 0.5,
+                volume: 10
+            }
+        });
     });
 
     test('a shortcut step above its maximum is saved as the maximum, and the volume as a whole percent', async ({ context, page, background, extensionId }) => {
@@ -187,43 +197,49 @@ test.describe('Settings', () => {
         await enterStep(popup, '#speed_step', '17');
         await enterStep(popup, '#volume_step', '5.5');
         await expect.poll(() => getStorage(background)).toEqual({
-            time_step: 99999,
-            speed_step: 16,
-            volume_step: 6
+            steps: {
+                time: 99999,
+                speed: 16,
+                volume: 6
+            }
         });
         await expectFields(popup, ['99999', '16', '6']);
     });
 
     test('unusable input puts the current shortcut step back and saves nothing', async ({ context, page, background, extensionId }) => {
-        await setStorage(background, { time_step: 7 });
+        await setStorage(background, { steps: { time: 7 } });
         const popup = await openSettings(context, background, extensionId, page);
         for (const text of ['0', '-1', 'abc', '', '123456']) {
             await enterStep(popup, '#time_step', text);
             await expect(popup.locator('#time_step')).toHaveValue('7');
         }
-        expect(await getStorage(background)).toEqual({ time_step: 7 });
+        expect(await getStorage(background)).toEqual({ steps: { time: 7 } });
     });
 
     test('− and + step by 5 seconds, 0.25x and 5%, never down to 0', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
-        await popup.locator('[data-key="time_step"] .step_up').click();
-        await popup.locator('[data-key="speed_step"] .step_up').click();
-        await popup.locator('[data-key="volume_step"] .step_down').click();
+        await popup.locator('[data-key="time"] .step_up').click();
+        await popup.locator('[data-key="speed"] .step_up').click();
+        await popup.locator('[data-key="volume"] .step_down').click();
         await expectFields(popup, ['10', '0.5', '5']);
-        await popup.locator('[data-key="volume_step"] .step_down').click();
+        await popup.locator('[data-key="volume"] .step_down').click();
         await expectFields(popup, ['10', '0.5', '5']);
         await expect.poll(() => getStorage(background)).toEqual({
-            time_step: 10,
-            speed_step: 0.5,
-            volume_step: 5
+            steps: {
+                time: 10,
+                speed: 0.5,
+                volume: 5
+            }
         });
     });
 
     test('− and + go to the next multiple when the step is between two', async ({ context, page, background, extensionId }) => {
         const typed = {
-            time_step: 6,
-            speed_step: 0.3,
-            volume_step: 12
+            steps: {
+                time: 6,
+                speed: 0.3,
+                volume: 12
+            }
         };
         await setStorage(background, typed);
         const popup = await openSettings(context, background, extensionId, page);
@@ -231,9 +247,11 @@ test.describe('Settings', () => {
         for (const button of await popup.locator('.step_up').all()) await button.click();
         await expectFields(popup, ['10', '0.5', '15']);
         await expect.poll(() => getStorage(background)).toEqual({
-            time_step: 10,
-            speed_step: 0.5,
-            volume_step: 15
+            steps: {
+                time: 10,
+                speed: 0.5,
+                volume: 15
+            }
         });
 
         await setStorage(background, typed);
@@ -243,24 +261,26 @@ test.describe('Settings', () => {
         for (const button of await popup.locator('.step_down').all()) await button.click();
         await expectFields(popup, ['5', '0.25', '10']);
         await expect.poll(() => getStorage(background)).toEqual({
-            time_step: 5,
-            speed_step: 0.25,
-            volume_step: 10
+            steps: {
+                time: 5,
+                speed: 0.25,
+                volume: 10
+            }
         });
     });
 
     test('− leaves a step below the first multiple as it is', async ({ context, page, background, extensionId }) => {
-        await setStorage(background, { volume_step: 3 });
+        await setStorage(background, { steps: { volume: 3 } });
         const popup = await openSettings(context, background, extensionId, page);
-        await popup.locator('[data-key="volume_step"] .step_down').click();
+        await popup.locator('[data-key="volume"] .step_down').click();
         await expectFields(popup, ['5', '0.25', '3']);
-        expect(await getStorage(background)).toEqual({ volume_step: 3 });
+        expect(await getStorage(background)).toEqual({ steps: { volume: 3 } });
     });
 
     test.describe('scrolling over a step', () => {
         const NOTCH = 100; // px a mouse wheel scrolls per notch
 
-        // the Settings tab, recording every save of a step in `saves`
+        // the Settings tab, recording the steps at every save in `saves`
         const openScrollable = async (context: BrowserContext, background: Worker, extensionId: string, page: Page) => {
             const popup = await openSettings(context, background, extensionId, page);
             await popup.bringToFront();
@@ -293,78 +313,104 @@ test.describe('Settings', () => {
 
         test('up raises it and down lowers it, by the amounts of + and −, and saves it', async ({ context, page, background, extensionId }) => {
             const popup = await openScrollable(context, background, extensionId, page);
-            await scroll(popup, 'time_step', -NOTCH);
+            await scroll(popup, 'time', -NOTCH);
             await expect(popup.locator('#time_step')).toHaveValue('10');
-            await scroll(popup, 'speed_step', -NOTCH);
+            await scroll(popup, 'speed', -NOTCH);
             await expect(popup.locator('#speed_step')).toHaveValue('0.5');
-            await scroll(popup, 'volume_step', NOTCH);
+            await scroll(popup, 'volume', NOTCH);
             await expectFields(popup, ['10', '0.5', '5']);
             await expect(popup.locator('[data-step]')).toHaveText(['10', '0.5', '5']);
             await expect.poll(() => getStorage(background)).toEqual({
-                time_step: 10,
-                speed_step: 0.5,
-                volume_step: 5
+                steps: {
+                    time: 10,
+                    speed: 0.5,
+                    volume: 5
+                }
             });
         });
 
         test('changes it at the first small movement, then every 60 pixels', async ({ context, page, background, extensionId }) => {
             const popup = await openScrollable(context, background, extensionId, page);
-            expect(await scrollBy(popup, 'time_step', [-4, -28, -28, -4])).toEqual(['10', '10', '10', '15']);
+            expect(await scrollBy(popup, 'time', [-4, -28, -28, -4])).toEqual(['10', '10', '10', '15']);
         });
 
         test('saves only the last step of a scroll', async ({ context, page, background, extensionId }) => {
             const popup = await openScrollable(context, background, extensionId, page);
-            expect(await scrollBy(popup, 'volume_step', Array(6).fill(-NOTCH))).toEqual(['15', '20', '25', '30', '35', '40']);
-            await expect.poll(() => getSaves(popup)).toEqual([40]);
+            expect(await scrollBy(popup, 'volume', Array(6).fill(-NOTCH))).toEqual(['15', '20', '25', '30', '35', '40']);
+            await expect.poll(() => getSaves(popup)).toEqual([{ time: 5, speed: 0.25, volume: 40 }]);
         });
 
         test('saves it when the popup closes during the scroll', async ({ context, page, background, extensionId }) => {
             const popup = await openScrollable(context, background, extensionId, page);
-            await scrollBy(popup, 'time_step', [-NOTCH]);
+            await scrollBy(popup, 'time', [-NOTCH]);
             await popup.close();
-            await expect.poll(() => getStorage(background)).toEqual({ time_step: 10 });
+            await expect.poll(() => getStorage(background)).toEqual({
+                steps: {
+                    time: 10,
+                    speed: 0.25,
+                    volume: 10
+                }
+            });
         });
 
         test('stops at the smallest and the largest step', async ({ context, page, background, extensionId }) => {
             await setStorage(background, {
-                time_step: 5,
-                volume_step: 95
+                steps: {
+                    time: 5,
+                    volume: 95
+                }
             });
             const popup = await openScrollable(context, background, extensionId, page);
             await expectFields(popup, ['5', '0.25', '95']);
-            expect(await scrollBy(popup, 'time_step', [NOTCH, NOTCH])).toEqual(['5', '5']);
-            expect(await scrollBy(popup, 'volume_step', [-NOTCH, -NOTCH])).toEqual(['100', '100']);
-            await expect.poll(() => getSaves(popup)).toEqual([100]);
+            expect(await scrollBy(popup, 'time', [NOTCH, NOTCH])).toEqual(['5', '5']);
+            expect(await scrollBy(popup, 'volume', [-NOTCH, -NOTCH])).toEqual(['100', '100']);
+            await expect.poll(() => getSaves(popup)).toEqual([{ time: 5, speed: 0.25, volume: 100 }]);
         });
 
         test('goes on from a typed value, and changes nothing elsewhere', async ({ context, page, background, extensionId }) => {
             const popup = await openScrollable(context, background, extensionId, page);
             await popup.locator('#time_step').fill('12');
-            await scroll(popup, 'time_step', -NOTCH);
+            await scroll(popup, 'time', -NOTCH);
             await expect(popup.locator('#time_step')).toHaveValue('15');
-            await expect.poll(() => getStorage(background)).toEqual({ time_step: 15 });
+            await expect.poll(() => getStorage(background)).toEqual({
+                steps: {
+                    time: 15,
+                    speed: 0.25,
+                    volume: 10
+                }
+            });
 
             await popup.locator('#reset_steps').hover();
             await popup.mouse.wheel(0, -NOTCH);
             await popup.waitForTimeout(400);
-            expect(await getStorage(background)).toEqual({ time_step: 15 });
+            expect(await getStorage(background)).toEqual({
+                steps: {
+                    time: 15,
+                    speed: 0.25,
+                    volume: 10
+                }
+            });
         });
     });
 
     test('Reset to defaults saves and shows 5, 0.25 and 10', async ({ context, page, background, extensionId }) => {
         await setStorage(background, {
-            time_step: 12,
-            speed_step: 0.5,
-            volume_step: 25
+            steps: {
+                time: 12,
+                speed: 0.5,
+                volume: 25
+            }
         });
         const popup = await openSettings(context, background, extensionId, page);
         await expectFields(popup, ['12', '0.5', '25']);
         await popup.getByRole('button', { name: 'Reset to defaults' }).click();
         await expectFields(popup, ['5', '0.25', '10']);
         await expect.poll(() => getStorage(background)).toEqual({
-            time_step: 5,
-            speed_step: 0.25,
-            volume_step: 10
+            steps: {
+                time: 5,
+                speed: 0.25,
+                volume: 10
+            }
         });
     });
 
@@ -386,21 +432,43 @@ test.describe('Settings', () => {
         await expect(button).toHaveText('With Sound');
         await expect(button).toHaveAttribute('aria-expanded', 'false');
         await expect(button).toBeFocused();
-        await expect.poll(() => getStorage(background)).toEqual({ auto_activation: 'sound' });
+        await expect.poll(() => getStorage(background)).toEqual({
+            turn_on_when: {
+                click_video: true,
+                video_playing: 'sound'
+            }
+        });
     });
 
-    test('the Turn off switches show the stored settings', async ({ context, page, background, extensionId }) => {
+    test('the Turn off when switches show the stored settings', async ({ context, page, background, extensionId }) => {
         await setStorage(background, {
-            off_out_of_view: true,
-            off_click_outside: false
+            turn_off_when: {
+                video_out_of_view: true,
+                click_outside_video: false
+            }
         });
         const popup = await openSettings(context, background, extensionId, page);
-        await expect(popup.getByRole('switch', { name: 'When it scrolls out of view' })).toHaveAttribute('aria-checked', 'true');
-        await expect(popup.getByRole('switch', { name: 'Click outside the video' })).toHaveAttribute('aria-checked', 'false');
+        await expect(popup.getByRole('switch', { name: 'Video out of view' })).toHaveAttribute('aria-checked', 'true');
+        await expect(popup.getByRole('switch', { name: 'You click outside the video' })).toHaveAttribute('aria-checked', 'false');
+    });
+
+    test('a setting its stored group does not have shows its default', async ({ context, page, background, extensionId }) => {
+        await setStorage(background, {
+            steps: {
+                time: 8
+            },
+            turn_off_when: {
+                video_out_of_view: true
+            }
+        });
+        const popup = await openSettings(context, background, extensionId, page);
+        await expectFields(popup, ['8', '0.25', '10']);
+        await expect(popup.locator('#video_out_of_view')).toHaveAttribute('aria-checked', 'true');
+        await expect(popup.locator('#click_outside_video')).toHaveAttribute('aria-checked', 'true');
     });
 
     test('the menu button shows the stored option', async ({ context, page, background, extensionId }) => {
-        await setStorage(background, { auto_activation: 'off' });
+        await setStorage(background, { turn_on_when: { video_playing: 'off' } });
         const popup = await openSettings(context, background, extensionId, page);
         await expect(popup.locator('#auto_on')).toHaveText('Off');
         await popup.locator('#auto_on').click();
@@ -427,25 +495,37 @@ test.describe('Settings', () => {
         await expect(button).toHaveText('Any Video');
     });
 
-    test('the Turn off switches turn on and off and are stored; the Turn on switch stays on', async ({ context, page, background, extensionId }) => {
+    test('the Turn off when switches turn on and off and are stored; the Turn on when switch stays on', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
-        const scroll_switch = popup.getByRole('switch', { name: 'When it scrolls out of view' });
+        const scroll_switch = popup.getByRole('switch', { name: 'Turn off when Video out of view' });
         await scroll_switch.click();
         await expect(scroll_switch).toHaveAttribute('aria-checked', 'true');
-        await expect.poll(() => getStorage(background)).toEqual({ off_out_of_view: true });
+        await expect.poll(() => getStorage(background)).toEqual({
+            turn_off_when: {
+                click_outside_video: true,
+                video_out_of_view: true
+            }
+        });
         await scroll_switch.click();
         await expect(scroll_switch).toHaveAttribute('aria-checked', 'false');
-        await expect.poll(() => getStorage(background)).toEqual({ off_out_of_view: false });
-        const click_switch = popup.getByRole('switch', { name: 'Click outside the video' });
+        await expect.poll(() => getStorage(background)).toEqual({
+            turn_off_when: {
+                click_outside_video: true,
+                video_out_of_view: false
+            }
+        });
+        const click_switch = popup.getByRole('switch', { name: 'You click outside the video' });
         await expect(click_switch).toHaveAttribute('aria-checked', 'true');
         await click_switch.click();
         await expect(click_switch).toHaveAttribute('aria-checked', 'false');
         await expect.poll(() => getStorage(background)).toEqual({
-            off_out_of_view: false,
-            off_click_outside: false
+            turn_off_when: {
+                click_outside_video: false,
+                video_out_of_view: false
+            }
         });
-        await expect(popup.getByRole('switch', { name: 'Click a video' })).toBeDisabled();
-        await expect(popup.getByRole('switch', { name: 'Click a video' })).toHaveAttribute('aria-checked', 'true');
+        await expect(popup.getByRole('switch', { name: 'You click a video' })).toBeDisabled();
+        await expect(popup.getByRole('switch', { name: 'You click a video' })).toHaveAttribute('aria-checked', 'true');
     });
 });
 
@@ -502,8 +582,12 @@ test.describe('Support', () => {
     test('Send feedback opens the form with the version, browser and settings filled in', async ({ context, page, background, extensionId }) => {
         await context.route('https://docs.google.com/**', (route) => route.fulfill({ body: '' }));
         await setStorage(background, {
-            time_step: 8,
-            auto_activation: 'sound'
+            steps: {
+                time: 8
+            },
+            turn_on_when: {
+                video_playing: 'sound'
+            }
         });
         const popup = await openSupport(context, background, extensionId, page);
         const [form] = await Promise.all([context.waitForEvent('page'), popup.click('#send_feedback')]);
@@ -515,8 +599,8 @@ test.describe('Support', () => {
         expect(url.searchParams.get('entry.327787348')).toMatch(/^\S.* \d+ · \S+/);
         expect(url.searchParams.get('entry.33127104')).toBe([
             'Shortcut steps: Time 8s · Speed 0.25x · Volume 10%',
-            'Turn on: When a video starts playing: With Sound',
-            'Turn off: Click outside the video: on · When it scrolls out of view: off'
+            'Turn on when: Video playing: With Sound',
+            'Turn off when: You click outside the video: on · Video out of view: off'
         ].join('\n'));
     });
 });

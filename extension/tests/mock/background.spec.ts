@@ -79,19 +79,46 @@ const runOnInstalled = async (reason: string, local: Record<string, unknown>, sy
     return { local, sync };
 };
 
-test('an update moves the settings to sync storage, the steps under their new keys', async () => {
-    expect(await runOnInstalled('update', {
-        time_offset: 8,
-        speed_offset: 0.5,
-        volume_offset: 20,
-        auto_activation: 'sound'
+test('an update from 2.0.0 moves each setting to its group in sync storage', async () => {
+    expect(await runOnInstalled('update', {}, {
+        time_step: 8,
+        speed_step: 0.5,
+        volume_step: 20,
+        auto_activation: 'sound',
+        off_click_outside: false,
+        off_out_of_view: true
     })).toEqual({
         local: {},
         sync: {
-            time_step: 8,
-            speed_step: 0.5,
-            volume_step: 20,
-            auto_activation: 'sound'
+            steps: {
+                time: 8,
+                speed: 0.5,
+                volume: 20
+            },
+            turn_on_when: {
+                video_playing: 'sound'
+            },
+            turn_off_when: {
+                click_outside_video: false,
+                video_out_of_view: true
+            }
+        }
+    });
+});
+
+test('an update from before 2.0.0 moves the local steps to their group in sync storage', async () => {
+    expect(await runOnInstalled('update', {
+        time_offset: 8,
+        speed_offset: 0.5,
+        volume_offset: 20
+    })).toEqual({
+        local: {},
+        sync: {
+            steps: {
+                time: 8,
+                speed: 0.5,
+                volume: 20
+            }
         }
     });
 });
@@ -102,35 +129,71 @@ test('an update drops a volume offset saved as a 0-1 fraction by an even older v
         volume_offset: 0.1
     })).toEqual({
         local: {},
-        sync: { time_step: 8 }
+        sync: { steps: { time: 8 } }
     });
 });
 
-test('an update keeps the settings sync storage already has from another computer', async () => {
+test('an update prefers a setting 2.0.0 synced from another computer to an older local one', async () => {
     expect(await runOnInstalled('update', {
         time_offset: 8,
-        off_out_of_view: true
-    }, {
-        time_step: 15
-    })).toEqual({
+        volume_offset: 20
+    }, { time_step: 15 })).toEqual({
         local: {},
         sync: {
-            time_step: 15,
-            off_out_of_view: true
+            steps: {
+                time: 15,
+                volume: 20
+            }
         }
     });
 });
 
-test('an update with nothing stored locally leaves sync storage alone', async () => {
-    expect(await runOnInstalled('update', {}, { volume_step: 15 })).toEqual({
+test('an update keeps the settings a group already has from another computer', async () => {
+    expect(await runOnInstalled('update', { volume_offset: 20 }, {
+        time_step: 8,
+        speed_step: 0.5,
+        steps: {
+            time: 15
+        }
+    })).toEqual({
         local: {},
-        sync: { volume_step: 15 }
+        sync: {
+            steps: {
+                time: 15,
+                speed: 0.5,
+                volume: 20
+            }
+        }
     });
 });
 
-test('a first install leaves storage alone', async () => {
-    expect(await runOnInstalled('install', { volume_offset: 0.1 })).toEqual({
-        local: { volume_offset: 0.1 },
+test('an update with nothing from an older version leaves the groups alone', async () => {
+    expect(await runOnInstalled('update', {}, { steps: { volume: 15 } })).toEqual({
+        local: {},
+        sync: { steps: { volume: 15 } }
+    });
+});
+
+test('a new install moves the settings 2.0.0 synced from another computer', async () => {
+    expect(await runOnInstalled('install', {}, {
+        time_step: 8,
+        off_out_of_view: true
+    })).toEqual({
+        local: {},
+        sync: {
+            steps: {
+                time: 8
+            },
+            turn_off_when: {
+                video_out_of_view: true
+            }
+        }
+    });
+});
+
+test('a new install with nothing synced stores nothing', async () => {
+    expect(await runOnInstalled('install', {})).toEqual({
+        local: {},
         sync: {}
     });
 });

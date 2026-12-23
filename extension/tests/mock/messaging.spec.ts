@@ -35,7 +35,7 @@ test.describe('stored steps', () => {
     test('reach a regular site without reloading it', async ({ page, background }) => {
         await openVideoPage(page);
         await activate(page, background);
-        await setStorage(background, { time_step: 9 });
+        await setStorage(background, { steps: { time: 9 } });
         await expect(async () => {
             await setVideo(page, { currentTime: 0 });
             await page.keyboard.press('d');
@@ -45,7 +45,7 @@ test.describe('stored steps', () => {
 
     test('reach Netflix without reloading it', async ({ page, background }) => {
         await openNetflix(page, background);
-        await setStorage(background, { speed_step: 0.5 });
+        await setStorage(background, { steps: { speed: 0.5 } });
         await expect(async () => {
             await setVideo(page, { playbackRate: 1 }, 'video');
             await page.keyboard.press('e');

@@ -10,5 +10,5 @@ The content script SHALL read the time, speed and volume shortcut steps from `ch
 - **THEN** `e` on that tab raises `playbackRate` by 0.5 without reloading the page
 
 #### Scenario: Stored step removed
-- **WHEN** a stored `volume_step` is removed
+- **WHEN** the stored volume step is removed
 - **THEN** `w`/`s` change the volume by the default 10%

@@ -7,11 +7,13 @@
 //   3. Auto activation   on for a video that starts playing, as the popup's setting allows
 //   4. Out of view       off once scrolled out of view and on again once back, as the popup's setting allows
 //   5. Messages          with the background worker and the popup
-//   6. Start             startActivation, which starts every way and the messages
+//   6. Start             startActivation, which starts every way and the messages, and keeps the settings up to date
+
+
 import { getStatus } from './status.ts';
 import type { Player } from './shortcuts.ts';
-import type { ActiveMessage, ReleaseMessage } from '../background/background.ts';
-import type { AskMessage } from '../popup/popup.ts';
+import { keepSettingsUpToDate, settings } from '../shared/settings.ts';
+import type { ActiveMessage, AskMessage, ReleaseMessage } from '../shared/messages.ts';
 
 // what a site script supplies: its player for a video, set up with listeners on `signal`, which is aborted once the
 // video is released
@@ -103,15 +105,6 @@ const findClickedVideo = (event: MouseEvent) => {
     return null;
 };
 
-// "Click outside the video" in the popup's Settings, stored under this key
-export const DEFAULT_OFF_CLICK_OUTSIDE = true;
-
-let off_click_outside = DEFAULT_OFF_CLICK_OUTSIDE;
-
-const loadOffClickOutside = async () => {
-    ({ off_click_outside } = await chrome.storage.sync.get({ off_click_outside: DEFAULT_OFF_CLICK_OUTSIDE }));
-};
-
 // as the setting allows, a click outside any video turns off, so the keys reach the page, and keeps a video
 // scrolled out of view off; clicks a page script makes are not the user's
 const onClick = (event: MouseEvent) => {
@@ -119,34 +112,21 @@ const onClick = (event: MouseEvent) => {
 
     const clicked_video = findClickedVideo(event);
     if (clicked_video) activateVideo(clicked_video);
-    else if (!off_click_outside) return;
+    else if (!settings.turn_off_when.click_outside_video) return;
     else if (active) deactivateVideo();
     else forgetScrolledOut();
 };
 
 const startClickActivation = () => {
-    chrome.storage.sync.onChanged.addListener(loadOffClickOutside);
-    loadOffClickOutside();
     window.addEventListener('click', onClick, true);
 };
 
 
 // ==== 3. Auto activation ====
 
-// "When a video starts playing" in the popup's Settings, stored under this key: never, any video (since many sites
-// start muted until the user interacts with the page), or only one with sound
-export type AutoActivation = 'off' | 'any' | 'sound';
-export const DEFAULT_AUTO_ACTIVATION: AutoActivation = 'any';
-
-let auto_activation: AutoActivation = DEFAULT_AUTO_ACTIVATION;
-
-const loadAutoActivation = async () => {
-    ({ auto_activation } = await chrome.storage.sync.get({ auto_activation: DEFAULT_AUTO_ACTIVATION }));
-};
-
 const isAllowed = (video: HTMLVideoElement) => {
-    if (auto_activation == 'sound') return !video.muted && video.volume > 0;
-    return auto_activation == 'any';
+    if (settings.turn_on_when.video_playing == 'sound') return !video.muted && video.volume > 0;
+    return settings.turn_on_when.video_playing == 'any';
 };
 
 // A video turns on once each time it starts playing. The set holds the videos seen playing, so one that keeps
@@ -172,10 +152,7 @@ const onStopped = (event: Event) => {
     if (event.target instanceof HTMLVideoElement) seen_playing.delete(event.target);
 };
 
-// listens once the setting is read, so that a video already playing is not turned on against it
-const startAutoActivation = async () => {
-    chrome.storage.sync.onChanged.addListener(loadAutoActivation);
-    await loadAutoActivation();
+const startAutoActivation = () => {
     // media events do not bubble, but a capture listener on the window still receives them; `playing` rather
     // than `play`, which also fires when the browser then blocks the playback
     window.addEventListener('playing', onPlaying, true);
@@ -186,11 +163,6 @@ const startAutoActivation = async () => {
 
 
 // ==== 4. Out of view ====
-
-// "When it scrolls out of view" in the popup's Settings, stored under this key
-export const DEFAULT_OFF_OUT_OF_VIEW = false;
-
-let off_out_of_view = DEFAULT_OFF_OUT_OF_VIEW;
 
 // the video turned off for scrolling out of view, turned on again once back; null after a click or another video
 // turns on
@@ -203,7 +175,7 @@ let view_observer: IntersectionObserver;
 // which switching tabs does not do
 const onViewChange = (entries: IntersectionObserverEntry[]) => {
     for (const { target, isIntersecting } of entries) {
-        if (!isIntersecting && target === active?.video && off_out_of_view) {
+        if (!isIntersecting && target === active?.video && settings.turn_off_when.video_out_of_view) {
             deactivateVideo();
             scrolled_out = target as HTMLVideoElement;
             view_observer.observe(target);
@@ -219,8 +191,7 @@ const forgetScrolledOut = () => {
 };
 
 // observing the active video again reports where it is now, so turning the setting on turns off one out of view
-const loadOffOutOfView = async () => {
-    ({ off_out_of_view } = await chrome.storage.sync.get({ off_out_of_view: DEFAULT_OFF_OUT_OF_VIEW }));
+const checkOutOfView = () => {
     if (!active) return;
     view_observer.unobserve(active.video);
     view_observer.observe(active.video);
@@ -228,8 +199,6 @@ const loadOffOutOfView = async () => {
 
 const startOutOfView = () => {
     view_observer = new IntersectionObserver(onViewChange);
-    chrome.storage.sync.onChanged.addListener(loadOffOutOfView);
-    loadOffOutOfView();
 };
 
 
@@ -258,10 +227,12 @@ const onMessage = (message: AskMessage | ReleaseMessage, sender: chrome.runtime.
 
 // ==== 6. Start ====
 
-export const startActivation = (site_script: Site) => {
+// auto activation starts once the settings are read, so that a video already playing is not turned on against them
+export const startActivation = async (site_script: Site) => {
     site = site_script;
     startOutOfView();
     startClickActivation();
-    startAutoActivation();
     chrome.runtime.onMessage.addListener(onMessage);
+    await keepSettingsUpToDate(checkOutOfView);
+    startAutoActivation();
 };

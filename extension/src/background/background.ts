@@ -1,6 +1,9 @@
 // Service worker.
-//   1. Toolbar icon      each tab's icon follows whether Player Assistant is on in it
-//   2. Update migration  moves the settings an older version stored in local storage to sync storage
+//   1. Toolbar icon        each tab's icon follows whether Player Assistant is on in it
+//   2. Settings migration  moves the settings an older version stored to where they are now
+import type { ActiveMessage, ReleaseMessage } from '../shared/messages.ts';
+import type { Settings } from '../shared/settings.ts';
+
 
 // ==== 1. Toolbar icon ====
 
@@ -14,21 +17,6 @@ const ICON_OFF = {
     32: '../assets/action-off-32.png'
 };
 
-// generic.js and netflix.js report whether Player Assistant is on in their tab; generic.js, which runs in every
-// frame, names its frame
-export interface ActiveMessage {
-    msg: 'action';
-    value: 'on' | 'off';
-    frame?: string;
-}
-
-// sent to every frame of a tab when one of them turns on: the others release their video, so one video per tab
-// is controlled
-export interface ReleaseMessage {
-    msg: 'release';
-    keep: string; // the frame that turned on
-}
-
 chrome.runtime.onMessage.addListener((message: ActiveMessage, sender) => {
     const tabId = sender.tab?.id;
     if (message.msg != 'action' || (message.value != 'on' && message.value != 'off') || tabId === undefined) return;
@@ -38,7 +26,7 @@ chrome.runtime.onMessage.addListener((message: ActiveMessage, sender) => {
         path: on ? ICON_ON : ICON_OFF,
         tabId
     });
-    if (on && message.frame) {
+    if (on) {
         chrome.tabs.sendMessage<ReleaseMessage>(tabId, {
             msg: 'release',
             keep: message.frame
@@ -47,30 +35,44 @@ chrome.runtime.onMessage.addListener((message: ActiveMessage, sender) => {
 });
 
 
-// ==== 2. Update migration ====
+// ==== 2. Settings migration ====
 
-// the keys older versions stored the shortcut steps under, and their keys now
-const OLD_STEP_KEYS: Readonly<Record<string, string>> = Object.freeze({
-    time_offset: 'time_step',
-    speed_offset: 'speed_step',
-    volume_offset: 'volume_step'
+// where a setting is now: its group, and its name in it
+type Place = { [Group in keyof Settings]: readonly [Group, keyof Settings[Group]] }[keyof Settings];
+
+// the keys older versions stored each setting under; a later one's value replaces an earlier one's
+const OLD_KEYS: Readonly<Record<string, Place>> = Object.freeze({
+    // before 2.0.0, in local storage
+    time_offset: ['steps', 'time'],
+    speed_offset: ['steps', 'speed'],
+    volume_offset: ['steps', 'volume'],
+    // 2.0.0, in sync storage
+    time_step: ['steps', 'time'],
+    speed_step: ['steps', 'speed'],
+    volume_step: ['steps', 'volume'],
+    auto_activation: ['turn_on_when', 'video_playing'],
+    off_click_outside: ['turn_off_when', 'click_outside_video'],
+    off_out_of_view: ['turn_off_when', 'video_out_of_view']
 });
 
-// older versions kept the settings in local storage; each moves to sync storage under its key now, unless sync
-// storage already has it from another computer. A volume_offset below 1 is a 0-1 fraction saved by an even older
-// version, dropped so the default applies.
-const moveLocalSettings = async () => {
-    const stored = await chrome.storage.local.get<Record<string, unknown>>(null);
-    const old_keys = Object.keys(stored);
+// Moves what older versions stored to its group in sync storage, unless the group already has the setting from another
+// computer. A volume_offset below 1 is a 0-1 fraction saved by an even older version, dropped so the default applies.
+const moveOldSettings = async () => {
+    const local = await chrome.storage.local.get<Record<string, unknown>>(null);
+    const synced = await chrome.storage.sync.get<Record<string, unknown>>(null);
+    const stored = { ...local, ...synced };
     if ((stored.volume_offset as number) < 1) delete stored.volume_offset;
 
-    const settings = Object.fromEntries(Object.entries(stored).map(([key, value]) => [OLD_STEP_KEYS[key] ?? key, value]));
-    const synced = await chrome.storage.sync.get(Object.keys(settings));
-    for (const key of Object.keys(synced)) delete settings[key];
-    await chrome.storage.sync.set(settings);
-    await chrome.storage.local.remove(old_keys);
+    const groups: Record<string, Record<string, unknown>> = {};
+    for (const [old_key, [group, name]] of Object.entries(OLD_KEYS)) {
+        if (old_key in stored) groups[group] = { ...groups[group], [name]: stored[old_key] };
+    }
+    for (const group of Object.keys(groups)) Object.assign(groups[group], synced[group]);
+
+    await chrome.storage.sync.set(groups);
+    await chrome.storage.sync.remove(Object.keys(OLD_KEYS));
+    await chrome.storage.local.remove(Object.keys(local));
 };
 
-chrome.runtime.onInstalled.addListener(({ reason }) => {
-    if (reason == 'update') moveLocalSettings();
-});
+// on an update, and on a new install, since another computer may have synced settings an older version stored
+chrome.runtime.onInstalled.addListener(moveOldSettings);
