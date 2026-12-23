@@ -33,7 +33,7 @@ const html5Player = (video: HTMLVideoElement, signal: AbortSignal): Player => ({
         video.muted = !video.muted;
     }),
     toggleFullscreen: () => toggleUnlessSiteDoes(signal, document, FULLSCREEN_EVENTS, () => {
-        if (document.fullscreen) document.exitFullscreen();
+        if (document.fullscreenElement) document.exitFullscreen();
         else video.requestFullscreen();
     })
 });
