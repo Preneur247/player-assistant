@@ -7,7 +7,7 @@ The Settings tab has been empty since `add-popup-shell` removed the old offset b
 ## What Changes
 
 - Settings shows three sections:
-  - **Shortcut steps**: Seek (seconds), Speed (x) and Volume (%), each a field with − and + buttons, and a "Reset to defaults" button.
+  - **Shortcut steps**: Time (seconds), Speed (x) and Volume (%), each a field with − and + buttons, and a "Reset to defaults" button.
   - **Turn on**: "Click a video", always on, and "When a video starts playing", a menu of Off, Any Video and With Sound.
   - **Turn off**: "Click outside the video", always on, and "When it scrolls out of view", a switch.
 - The shortcut steps work as the old offset buttons did: the same checks and maximums, saved on Enter, on leaving the field and on − or +. − and + step by 5 seconds, 0.25x and 5%.

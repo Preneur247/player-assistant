@@ -146,11 +146,12 @@ const enterStep = (key: keyof Steps, value: number) => {
     showSteps();
 };
 
-// the current step moved up (1) or down (-1) by the stepper's increment, rounded to hundredths to drop floating-point
-// error
+// the next multiple of the stepper's increment above (1) or below (-1) the current step: from 6 by 5s, 10 or 5
 const getNextStep = (stepper: HTMLElement, direction: number) => {
-    const step = steps[stepper.dataset.key as keyof Steps];
-    return Math.round((step + direction * Number(stepper.dataset.increment)) * 100) / 100;
+    const increment = Number(stepper.dataset.increment);
+    const count = steps[stepper.dataset.key as keyof Steps] / increment;
+    const next_count = direction > 0 ? Math.floor(count) + 1 : Math.ceil(count) - 1;
+    return next_count * increment;
 };
 
 // Scrolling up over a stepper raises its step and scrolling down lowers it: once when the scroll starts, so one notch
@@ -317,7 +318,7 @@ const describeBrowser = () => {
 };
 
 // one line per Settings section, in the tab's own words:
-//   Shortcut steps: Seek 5s · Speed 0.25x · Volume 10%
+//   Shortcut steps: Time 5s · Speed 0.25x · Volume 10%
 //   Turn on: When a video starts playing: Any Video
 //   Turn off: Click outside the video: on · When it scrolls out of view: off
 const describeSettings = async () => {
@@ -334,7 +335,7 @@ const describeSettings = async () => {
     const auto = document.querySelector(`#auto_on_menu [data-value="${stored.auto_activation}"]`)?.textContent;
     const on_off = (on: boolean) => (on ? 'on' : 'off');
     return [
-        `Shortcut steps: Seek ${stored.time_step}s · Speed ${stored.speed_step}x · Volume ${stored.volume_step}%`,
+        `Shortcut steps: Time ${stored.time_step}s · Speed ${stored.speed_step}x · Volume ${stored.volume_step}%`,
         `Turn on: When a video starts playing: ${auto}`,
         `Turn off: Click outside the video: ${on_off(stored.off_click_outside)} · When it scrolls out of view: ${on_off(stored.off_out_of_view)}`
     ].join('\n');

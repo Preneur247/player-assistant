@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Settings layout
-The Settings tab SHALL show three sections: "Shortcut steps", "Turn on" and "Turn off". "Shortcut steps" SHALL have Seek, Speed and Volume, each a field with its unit (s, x, %) between a − and a + button, and a "Reset to defaults" button.
+The Settings tab SHALL show three sections: "Shortcut steps", "Turn on" and "Turn off". "Shortcut steps" SHALL have Time, Speed and Volume, each a field with its unit (s, x, %) between a − and a + button, and a "Reset to defaults" button.
 
 #### Scenario: Opening Settings
 - **WHEN** the user selects the Settings tab with nothing stored
@@ -18,7 +18,7 @@ The Settings tab SHALL show three sections: "Shortcut steps", "Turn on" and "Tur
 The shortcut step fields SHALL show the stored shortcut steps, or the defaults for those not stored. The popup SHALL save a field's value when the user presses Enter in it or leaves it, with the checks of Shortcut step checks, and then show the saved value; input that fails the checks SHALL put the current value back and save nothing. Content scripts SHALL pick up a saved shortcut step from the storage change, and the Guide's amounts SHALL show it.
 
 #### Scenario: Typed shortcut step
-- **WHEN** the user types `12` in the Seek field and presses Enter
+- **WHEN** the user types `12` in the Time field and presses Enter
 - **THEN** `time_step` becomes 12, and D seeks 12 seconds in every tab with a video turned on
 
 #### Scenario: Leaving the field
@@ -37,14 +37,14 @@ A shortcut step SHALL be read as a number. A volume step SHALL be rounded to a w
 - **THEN** the field shows `6` and `volume_step` becomes 6
 
 #### Scenario: Unusable input
-- **WHEN** the stored time step is 7 and the user enters `0`, `-1`, `abc`, nothing, or `123456` for Seek
+- **WHEN** the stored time step is 7 and the user enters `0`, `-1`, `abc`, nothing, or `123456` for Time
 - **THEN** the field shows `7` again and nothing is saved
 
 ### Requirement: Shortcut step buttons
 The − and + buttons SHALL lower and raise a shortcut step by 5 seconds, 0.25x or 5%, and save it with the checks of Shortcut step checks; a step that would reach 0 SHALL save nothing.
 
 #### Scenario: Plus and minus
-- **WHEN** the shortcut steps are the defaults and the user clicks + for Seek, + for Speed and − for Volume
+- **WHEN** the shortcut steps are the defaults and the user clicks + for Time, + for Speed and − for Volume
 - **THEN** they become 10, 0.5 and 5, and are saved
 
 #### Scenario: Smallest step

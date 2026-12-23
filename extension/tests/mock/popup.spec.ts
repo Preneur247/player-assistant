@@ -141,6 +141,7 @@ test.describe('Settings', () => {
         await setStorage(background, { time_step: 8 });
         const popup = await openSettings(context, background, extensionId, page);
         await expect(popup.locator('#settings .set_title')).toHaveText(['Shortcut steps', 'Turn on', 'Turn off']);
+        await expect(popup.locator('#settings label[for$="_step"]')).toHaveText(['Time', 'Speed', 'Volume']);
         await expectFields(popup, ['8', '0.25', '10']);
         await expect(popup.locator('#settings .unit')).toHaveText(['s', 'x', '%']);
         await expect(popup.locator('#auto_on')).toHaveText('Any Video');
@@ -216,6 +217,44 @@ test.describe('Settings', () => {
             speed_step: 0.5,
             volume_step: 5
         });
+    });
+
+    test('− and + go to the next multiple when the step is between two', async ({ context, page, background, extensionId }) => {
+        const typed = {
+            time_step: 6,
+            speed_step: 0.3,
+            volume_step: 12
+        };
+        await setStorage(background, typed);
+        const popup = await openSettings(context, background, extensionId, page);
+        await expectFields(popup, ['6', '0.3', '12']);
+        for (const button of await popup.locator('.step_up').all()) await button.click();
+        await expectFields(popup, ['10', '0.5', '15']);
+        await expect.poll(() => getStorage(background)).toEqual({
+            time_step: 10,
+            speed_step: 0.5,
+            volume_step: 15
+        });
+
+        await setStorage(background, typed);
+        await popup.reload();
+        await popup.locator('#settings_tab').click();
+        await expectFields(popup, ['6', '0.3', '12']);
+        for (const button of await popup.locator('.step_down').all()) await button.click();
+        await expectFields(popup, ['5', '0.25', '10']);
+        await expect.poll(() => getStorage(background)).toEqual({
+            time_step: 5,
+            speed_step: 0.25,
+            volume_step: 10
+        });
+    });
+
+    test('− leaves a step below the first multiple as it is', async ({ context, page, background, extensionId }) => {
+        await setStorage(background, { volume_step: 3 });
+        const popup = await openSettings(context, background, extensionId, page);
+        await popup.locator('[data-key="volume_step"] .step_down').click();
+        await expectFields(popup, ['5', '0.25', '3']);
+        expect(await getStorage(background)).toEqual({ volume_step: 3 });
     });
 
     test.describe('scrolling over a step', () => {
@@ -302,13 +341,13 @@ test.describe('Settings', () => {
             const popup = await openScrollable(context, background, extensionId, page);
             await popup.locator('#time_step').fill('12');
             await scroll(popup, 'time_step', -NOTCH);
-            await expect(popup.locator('#time_step')).toHaveValue('17');
-            await expect.poll(() => getStorage(background)).toEqual({ time_step: 17 });
+            await expect(popup.locator('#time_step')).toHaveValue('15');
+            await expect.poll(() => getStorage(background)).toEqual({ time_step: 15 });
 
             await popup.locator('#reset_steps').hover();
             await popup.mouse.wheel(0, -NOTCH);
             await popup.waitForTimeout(400);
-            expect(await getStorage(background)).toEqual({ time_step: 17 });
+            expect(await getStorage(background)).toEqual({ time_step: 15 });
         });
     });
 
@@ -475,7 +514,7 @@ test.describe('Support', () => {
         expect(url.searchParams.get('entry.606574146')).toBe(manifest.version_name ?? manifest.version);
         expect(url.searchParams.get('entry.327787348')).toMatch(/^\S.* \d+ · \S+/);
         expect(url.searchParams.get('entry.33127104')).toBe([
-            'Shortcut steps: Seek 8s · Speed 0.25x · Volume 10%',
+            'Shortcut steps: Time 8s · Speed 0.25x · Volume 10%',
             'Turn on: When a video starts playing: With Sound',
             'Turn off: Click outside the video: on · When it scrolls out of view: off'
         ].join('\n'));

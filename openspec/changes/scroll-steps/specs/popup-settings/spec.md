@@ -6,11 +6,11 @@
 Scrolling up over a shortcut step's field or its − and + buttons SHALL change that step as + does, and scrolling down as − does, with the checks of Shortcut step checks. The step SHALL change once when a scroll starts, then once for every 60 pixels scrolled, at most once per wheel event. Scrolling elsewhere in Settings SHALL change no step.
 
 #### Scenario: Scrolling up and down
-- **WHEN** the shortcut steps are the defaults and the user scrolls a mouse wheel one notch up over Seek and Speed, and one notch down over Volume
+- **WHEN** the shortcut steps are the defaults and the user scrolls a mouse wheel one notch up over Time and Speed, and one notch down over Volume
 - **THEN** they become 10, 0.5 and 5, and are saved
 
 #### Scenario: Small movements of a trackpad
-- **WHEN** the Seek step is 5 and the user scrolls up in small movements without stopping
+- **WHEN** the Time step is 5 and the user scrolls up in small movements without stopping
 - **THEN** it becomes 10 at the first movement, and 15 once 60 more pixels are scrolled
 
 #### Scenario: Smallest and largest step
@@ -25,9 +25,9 @@ The field and the Guide's amounts SHALL show a scrolled step at once. It SHALL b
 - **THEN** the field shows every step on the way, and only 40 is saved
 
 #### Scenario: Popup closed right after scrolling
-- **WHEN** the user scrolls Seek to 10 and closes the popup at once
+- **WHEN** the user scrolls Time to 10 and closes the popup at once
 - **THEN** `time_step` is 10
 
 #### Scenario: Typed value not saved yet
-- **WHEN** the user types `12` in the Seek field and scrolls up one notch over it
+- **WHEN** the user types `12` in the Time field and scrolls up one notch over it
 - **THEN** it becomes 17
