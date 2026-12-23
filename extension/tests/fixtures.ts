@@ -20,6 +20,7 @@ export const MEDIA_SECONDS = 60;
 declare global {
     interface Window {
         siteKeys: { code: string; prevented: boolean }[];
+        stopKeys: boolean;
         calls: [string, ...unknown[]][];
         netflixKeys: string[];
         textTracks: { bcp47: string }[];

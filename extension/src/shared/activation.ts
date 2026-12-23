@@ -127,9 +127,7 @@ const onClick = (event: MouseEvent) => {
 const startClickActivation = () => {
     chrome.storage.sync.onChanged.addListener(loadOffClickOutside);
     loadOffClickOutside();
-    // a content script may start after the page's load event
-    if (document.readyState == 'complete') window.addEventListener('click', onClick, true);
-    else window.addEventListener('load', () => window.addEventListener('click', onClick, true), true);
+    window.addEventListener('click', onClick, true);
 };
 
 
@@ -153,14 +151,16 @@ const isAllowed = (video: HTMLVideoElement) => {
 
 // A video turns on once each time it starts playing. The set holds the videos seen playing, so one that keeps
 // playing never turns on again: not at the end of a buffering stall, which fires `playing` again, nor after a
-// click outside. A video the setting leaves off is not seen yet, so it turns on once the setting allows it.
+// click outside. A video the setting leaves off, or the page hides, is not seen yet, so it turns on once the
+// setting allows it and it is shown.
 const seen_playing = new WeakSet<HTMLVideoElement>();
 
-// `playing` sees the start at once; `timeupdate`, a few times a second, also reaches a video started before this
-// script or before the page added it to the document, as Netflix does, or one the setting allows only later
+// `playing` sees the start at once; `timeupdate`, a few times a second, also reaches a video started before the
+// setting was read or before the page added it to the document, as Netflix does, or one allowed or shown only later
 const onPlaying = (event: Event) => {
     const video = event.target;
-    if (!(video instanceof HTMLVideoElement) || video.paused || seen_playing.has(video) || !isAllowed(video)) return;
+    if (!(video instanceof HTMLVideoElement) || video.paused || seen_playing.has(video)) return;
+    if (!isAllowed(video) || !video.checkVisibility()) return;
 
     seen_playing.add(video);
     activateVideo(video);

@@ -156,8 +156,8 @@ test('S lowers the volume while the end of an episode offers its credits and the
     await expect.poll(() => getCalls(page)).toEqual([['setVolume', 0.9]]);
 });
 
-test('a key Netflix would stop still runs its shortcut', async ({ page }) => {
-    await page.evaluate(() => document.addEventListener('keydown', (event) => event.stopImmediatePropagation(), true));
+test('a key Netflix would stop from its first script on still runs its shortcut', async ({ page }) => {
+    await page.evaluate(() => { window.stopKeys = true; });
     await page.keyboard.press('d');
     await expect.poll(() => getCalls(page)).toEqual([['seek', 5000]]);
 });

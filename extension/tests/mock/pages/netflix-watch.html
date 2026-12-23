@@ -6,6 +6,11 @@
     <style>
         video { display: block; width: 320px; height: 180px; background: black; }
     </style>
+    <script>
+        // Netflix's earliest key handler, which a test can have stop every key
+        window.stopKeys = false;
+        window.addEventListener('keydown', (event) => { if (stopKeys) event.stopImmediatePropagation(); }, true);
+    </script>
 </head>
 <body>
     <video src="/media.wav"></video>
