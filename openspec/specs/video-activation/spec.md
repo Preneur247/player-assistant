@@ -67,7 +67,7 @@ As the setting for videos that start playing allows, by default muted or not, th
 - **THEN** video A stays the controlled video while B keeps playing
 
 #### Scenario: Several videos playing after a click outside
-- **WHEN** several videos are playing and the user clicks outside any video
+- **WHEN** "You click outside the video" is on, several videos are playing and the user clicks outside any video
 - **THEN** the toolbar icon stays off while they keep playing
 
 #### Scenario: Already playing at start
@@ -79,7 +79,7 @@ As the setting for videos that start playing allows, by default muted or not, th
 - **THEN** that video is activated once it is in the document
 
 #### Scenario: Still playing after a click outside
-- **WHEN** the user clicks outside a playing video and it keeps playing, even if it stalls to buffer and goes on
+- **WHEN** "You click outside the video" is on, the user clicks outside a playing video and it keeps playing, even if it stalls to buffer and goes on
 - **THEN** it stays off until the user clicks it or it starts playing again
 
 #### Scenario: Playing again after a pause
@@ -121,22 +121,22 @@ When the page removes the active video from the document, or hides it so it is n
 - **THEN** it stays the controlled video
 
 ### Requirement: Turn off on a click outside any video
-The "You click outside the video" setting SHALL be stored in `chrome.storage.sync` as `click_outside_video` of the `turn_off_when` group, on by default. While it is on, a click outside any video SHALL release the frame's active video and report `action: off`, so the keys reach the page. While it is off, such a click SHALL leave the video on. A click on an element holding exactly one video, such as a player's control bar, counts as inside it when it is within the video's bounds.
+The "You click outside the video" setting SHALL be stored in `chrome.storage.sync` as `click_outside_video` of the `turn_off_when` group, off by default. While it is on, a click outside any video SHALL release the frame's active video and report `action: off`, so the keys reach the page. While it is off, such a click SHALL leave the video on. A click on an element holding exactly one video, such as a player's control bar, counts as inside it when it is within the video's bounds.
 
 #### Scenario: User clicks elsewhere on the page
 - **WHEN** the setting is on, a video is active and the user clicks outside any video
 - **THEN** the toolbar icon turns off and shortcut keys are passed through to the page untouched
 
 #### Scenario: Setting off
-- **WHEN** the setting is off, a video is active and the user clicks outside any video
+- **WHEN** the setting is off, as it is when nothing is stored, a video is active and the user clicks outside any video
 - **THEN** it stays on, and the shortcuts still act on it
 
 #### Scenario: User clicks back on the video
-- **WHEN** the user then clicks inside the video again
+- **WHEN** such a click turned the video off and the user clicks inside it again
 - **THEN** it is activated and the toolbar icon turns on
 
 #### Scenario: A video starts playing after a click elsewhere
-- **WHEN** the user clicked outside any video and a video then starts playing
+- **WHEN** such a click turned a video off and a video then starts playing
 - **THEN** that video is activated and shortcuts work without a click
 
 ### Requirement: Toolbar icon reflects activation
@@ -193,7 +193,7 @@ The "Video out of view" setting SHALL be stored in `chrome.storage.sync` as `vid
 - **THEN** the controlled video stays on
 
 #### Scenario: Click while out of view
-- **WHEN** the setting is on, the controlled video scrolled out of view, and the user clicks the page
+- **WHEN** the setting and "You click outside the video" are on, the controlled video scrolled out of view, and the user clicks the page
 - **THEN** it stays off once it scrolls back
 
 #### Scenario: Turned on while out of view
@@ -212,7 +212,7 @@ The controlled video SHALL show no outline, whether the browser's focus ring or 
 - **THEN** the fullscreen video shows no ring
 
 #### Scenario: Turned off
-- **WHEN** the user clicks outside the video
+- **WHEN** the video is turned off
 - **THEN** the video's outline is as the site set it
 
 ### Requirement: Clicking a video inside a shadow root
@@ -227,7 +227,7 @@ A click SHALL also find a `<video>` inside an open shadow root, including one ne
 - **THEN** that video is activated and the shortcuts control it
 
 #### Scenario: Click outside it
-- **WHEN** a video inside a shadow root is active and the user clicks outside any video
+- **WHEN** "You click outside the video" is on, a video inside a shadow root is active and the user clicks outside any video
 - **THEN** it is turned off
 
 ### Requirement: Start before the page's own scripts

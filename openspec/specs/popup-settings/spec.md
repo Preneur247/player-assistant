@@ -167,7 +167,7 @@ The Settings tab SHALL show three sections: "Shortcut steps", "Turn on when" and
 
 #### Scenario: Switches
 - **WHEN** nothing is stored and the user clicks "You click a video", "You click outside the video" and "Video out of view"
-- **THEN** "You click a video" stays on, "You click outside the video" is saved as off and "Video out of view" as on
+- **THEN** "You click a video" stays on, "You click outside the video" and "Video out of view" are saved as on
 
 ### Requirement: Shortcut step fields
 The shortcut step fields SHALL show the stored shortcut steps, or the defaults for those not stored. The popup SHALL save a field's value when the user presses Enter in it or leaves it, with the checks of Shortcut step checks, and then show the saved value; input that fails the checks SHALL put the current value back and save nothing. Content scripts SHALL pick up a saved shortcut step from the storage change, and the Guide's amounts SHALL show it.
@@ -265,11 +265,11 @@ Share Player Assistant with Friends SHALL copy the extension's Chrome Web Store 
 - **THEN** the store link is copied and the row reads "Link copied"
 
 ### Requirement: Feedback form
-Send feedback SHALL open the feedback form in a new tab with three answers filled in: the extension's version (its version name when it has one), the browser and system, such as "Chrome 143 · macOS", and the current settings, one line per Settings section in the tab's words, such as "Shortcut steps: Time 5s · Speed 0.25x · Volume 10%", "Turn on when: Video playing: Any Video" and "Turn off when: You click outside the video: on · Video out of view: off".
+Send feedback SHALL open the feedback form in a new tab with three answers filled in: the extension's version (its version name when it has one), the browser and system, such as "Chrome 143 · macOS", and the current settings, one line per Settings section in the tab's words, such as "Shortcut steps: Time 5s · Speed 0.25x · Volume 10%", "Turn on when: Video playing: Any Video" and "Turn off when: You click outside the video: off · Video out of view: off".
 
 #### Scenario: Feedback with changed settings
 - **WHEN** the time step is 8 and "Video playing" is With Sound, and the user clicks Send feedback
-- **THEN** the form opens with the settings answer's lines "Shortcut steps: Time 8s · Speed 0.25x · Volume 10%", "Turn on when: Video playing: With Sound" and "Turn off when: You click outside the video: on · Video out of view: off"
+- **THEN** the form opens with the settings answer's lines "Shortcut steps: Time 8s · Speed 0.25x · Volume 10%", "Turn on when: Video playing: With Sound" and "Turn off when: You click outside the video: off · Video out of view: off"
 
 ### Requirement: Scrolling a shortcut step
 Scrolling up over a shortcut step's field or its − and + buttons SHALL change that step as + does, and scrolling down as − does, with the checks of Shortcut step checks. The step SHALL change once when a scroll starts, then once for every 60 pixels scrolled, at most once per wheel event. Scrolling elsewhere in Settings SHALL change no step.
@@ -310,7 +310,7 @@ The settings SHALL be stored in `chrome.storage.sync` in one group for each sect
 
 #### Scenario: Setting missing from its group
 - **WHEN** the stored `turn_off_when` has only `video_out_of_view`
-- **THEN** "You click outside the video" is on, its default
+- **THEN** "You click outside the video" is off, its default
 
 ### Requirement: Clicking a video always turns it on
 The `turn_on_when` group SHALL hold `click_video`, for "You click a video", which is always true. The popup SHALL NOT let the user change it.

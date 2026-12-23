@@ -51,7 +51,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
         video_playing: 'any'
     }),
     turn_off_when: Object.freeze({
-        click_outside_video: true,
+        click_outside_video: false,
         video_out_of_view: false
     })
 });
