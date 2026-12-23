@@ -1,13 +1,9 @@
 # Spec Delta
 
-## MODIFIED Requirements
+## ADDED Requirements
 
-### Requirement: Netflix shortcut gating
-The content script SHALL handle `keydown` on `window` only while a video is active (see Activation as on regular sites). It SHALL listen in the capture phase, so that it sees a key before Netflix does, and ignore keys held with Ctrl/Alt/Shift/Meta. Besides the standard and assistant keys it SHALL handle the Netflix keys: `C`, `S` while an intro can be skipped (see S skips intro before lowering volume), and `N`. `C` and `N` are shortcuts only on Netflix. It SHALL stop the propagation of every Netflix key and assistant key and prevent its default, so that no `keypress` follows, and never stop that of a standard key (see Standard keys and assistant keys in `keyboard-shortcuts`). It SHALL prevent the browser from scrolling the page with `Space`, `Home` and `End`. The page script SHALL run a command only while a player session whose id starts with `watch` exists, and SHALL swallow errors thrown by the player API.
-
-#### Scenario: Native Netflix shortcuts keep working
-- **WHEN** the user presses a key that Netflix itself handles, such as `Space` or `F`
-- **THEN** Netflix's native behavior runs, since Player Assistant neither handles those keys on Netflix nor stops their propagation
+### Requirement: Netflix keys and keys kept from Netflix
+Besides the standard and assistant keys (see Standard keys and assistant keys in `keyboard-shortcuts`), the content script SHALL handle the Netflix keys, shortcuts only on Netflix: `C`, `S` while an intro can be skipped, and `N`. It SHALL stop the propagation of every Netflix key and assistant key and prevent its default, so that no `keypress` follows, and never stop a standard key. The page SHALL NOT scroll with `Space`, `Home` and `End`.
 
 #### Scenario: Assistant key on Netflix
 - **WHEN** a video is active and the user presses `d`
@@ -20,6 +16,15 @@ The content script SHALL handle `keydown` on `window` only while a video is acti
 #### Scenario: Scrolling keys
 - **WHEN** a video is active and the user presses `Space`, `Home` or `End`
 - **THEN** the page does not scroll
+
+## MODIFIED Requirements
+
+### Requirement: Netflix shortcut gating
+The content script SHALL handle `keydown` on `window` only while a video is active (see Activation as on regular sites), in the capture phase, so that it sees a key before Netflix does, and ignore keys held with Ctrl/Alt/Shift/Meta. The page script SHALL run a command only while a player session whose id starts with `watch` exists, and SHALL swallow errors thrown by the player API.
+
+#### Scenario: Native Netflix shortcuts keep working
+- **WHEN** the user presses a key that Netflix itself handles, such as `Space` or `F`
+- **THEN** Netflix's native behavior runs, since Player Assistant neither acts on those keys on Netflix nor stops their propagation
 
 #### Scenario: Netflix stops a key
 - **WHEN** a video is active and Netflix's own handler stops the propagation of `d`

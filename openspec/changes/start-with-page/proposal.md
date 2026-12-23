@@ -21,6 +21,7 @@ None.
 ### Modified Capabilities
 
 - `video-activation`: when the content scripts start, when clicks count, and videos playing while hidden.
+- `netflix-integration`: when Netflix's content scripts start.
 
 ## Impact
 

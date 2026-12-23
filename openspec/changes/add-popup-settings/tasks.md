@@ -7,7 +7,7 @@
 - [x] 1.3 In `popup.ts`, show and save the shortcut steps (Enter, leaving the field, − and +), reset them, refresh the Guide's amounts, and run the menu and the switch as controls only; verify `npm run build` type-checks
 - [x] 1.4 Add tests to `tests/mock/popup.spec.ts` for Settings layout, Shortcut step fields, Shortcut step checks, Shortcut step buttons, Reset to defaults and Settings menu; verify they pass
 - [x] 1.5 Update the popup and `offsets.ts` descriptions in `.claude/CLAUDE.md`; verify they match the code
-- [ ] 1.6 Run `openspec validate --all --strict` and `npm test`; verify everything passes, and report skipped real-site tests as not checked
+- [x] 1.6 Run `openspec validate --all --strict` and `npm test`; verify everything passes, and report skipped real-site tests as not checked
 
 ## 2. Turn on and Turn off (one commit each, each adding its requirement)
 
@@ -18,13 +18,13 @@
 
 - [x] 3.1 Rename the offsets to steps in the code, tests and storage keys (`time_step`, `speed_step`, `volume_step`); verify `npm run build` type-checks and no `offset` is left but the old keys
 - [x] 3.2 Move the old stored keys to the new ones on update in `background.ts`, dropping an old volume fraction; verify with `tests/mock/background.spec.ts`
-- [ ] 3.3 Run `openspec validate --all --strict` and `npm test`; verify everything passes
+- [x] 3.3 Run `openspec validate --all --strict` and `npm test`; verify everything passes
 
 ## 4. Click outside the video
 
 - [x] 4.1 Store the switch and leave the video on after a click outside while it is off, in `shared/activation.ts` and `popup.ts`
 - [x] 4.2 Leave keys to places for entering text on both site scripts, from one check in `shared/shortcuts.ts`; verify with mock tests on text fields, editable elements, shadow trees and the Netflix stand-in
-- [ ] 4.3 Run `openspec validate --all --strict` and `npm test`; verify everything passes
+- [x] 4.3 Run `openspec validate --all --strict` and `npm test`; verify everything passes
 
 ## Workflow follow-up
 

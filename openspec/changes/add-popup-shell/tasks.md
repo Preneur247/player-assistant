@@ -22,7 +22,7 @@
 
 - [x] 4.1 Update the popup and shared-file descriptions in `.claude/CLAUDE.md`, and the Purpose of `openspec/specs/popup-settings/spec.md`; verify they match the code
 - [x] 4.2 Run `openspec validate add-popup-shell --strict` and `npm test`; verify everything passes, and report skipped real-site tests as not checked
-- [ ] 4.3 Ask the user whether and how to update the README's "Popup window" section, which describes the removed offset buttons; update it only with their approval
+- [x] 4.3 Ask the user whether and how to update the README's "Popup window" section, which describes the removed offset buttons; update it only with their approval
 
 ## Workflow follow-up
 

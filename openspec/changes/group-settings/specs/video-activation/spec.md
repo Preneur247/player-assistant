@@ -1,8 +1,15 @@
 # Spec Delta
 
+## RENAMED Requirements
+
+- FROM: `### Requirement: When a video starts playing`
+- TO: `### Requirement: Video playing setting`
+- FROM: `### Requirement: When it scrolls out of view`
+- TO: `### Requirement: Video out of view setting`
+
 ## MODIFIED Requirements
 
-### Requirement: When a video starts playing
+### Requirement: Video playing setting
 The "Video playing" setting SHALL be stored in `chrome.storage.sync` as `video_playing` of the `turn_on_when` group: `off`, `any` (Any Video, the default) or `sound` (With Sound). With `off`, a video that starts playing SHALL NOT turn on; with `sound`, only a video that is not muted and whose volume is above 0 SHALL. A video left off this way SHALL turn on once it meets the setting while still playing. Every tab SHALL follow a change at once. Clicking a video SHALL turn it on with every option.
 
 #### Scenario: Any Video
@@ -25,7 +32,7 @@ The "Video playing" setting SHALL be stored in `chrome.storage.sync` as `video_p
 - **WHEN** the setting is Off, a video is playing, and the user chooses Any Video in the popup
 - **THEN** the playing video turns on
 
-### Requirement: When it scrolls out of view
+### Requirement: Video out of view setting
 The "Video out of view" setting SHALL be stored in `chrome.storage.sync` as `video_out_of_view` of the `turn_off_when` group, off by default. When it is on, the controlled video SHALL turn off once no part of it is in view, and turn on again once part of it is back, whatever "Video playing" is set to. It SHALL stay off if meanwhile another video turned on, or the user clicked the page while "You click outside the video" was on. Every tab SHALL follow a change at once.
 
 #### Scenario: Scrolled away and back
@@ -53,7 +60,7 @@ The "Video out of view" setting SHALL be stored in `chrome.storage.sync` as `vid
 - **THEN** it turns off
 
 ### Requirement: Turn off on a click outside any video
-The "You click outside the video" setting SHALL be stored in `chrome.storage.sync` as `click_outside_video` of the `turn_off_when` group, on by default. While it is on, a click that lands outside any video SHALL release the frame's active video and report `action: off`, so the toolbar icon shows whether the shortcuts work and the keys reach the page. While it is off, such a click SHALL leave the video on. A click inside a video, or a video that starts playing, SHALL turn it on. A click inside a video includes one on an element holding exactly one video, such as a player's control bar.
+The "You click outside the video" setting SHALL be stored in `chrome.storage.sync` as `click_outside_video` of the `turn_off_when` group, on by default. While it is on, a click outside any video SHALL release the frame's active video and report `action: off`, so the keys reach the page. While it is off, such a click SHALL leave the video on. A click on an element holding exactly one video, such as a player's control bar, counts as inside it when it is within the video's bounds.
 
 #### Scenario: User clicks elsewhere on the page
 - **WHEN** the setting is on, a video is active and the user clicks outside any video

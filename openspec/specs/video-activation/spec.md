@@ -1,7 +1,7 @@
 # video-activation Specification
 
 ## Purpose
-Decide which `<video>` element on a regular (non-Netflix) page Player Assistant controls, and reflect that state in the extension's toolbar icon and popup. Implemented by `extension/src/content/generic.ts` (content script, all frames) and `extension/src/background/background.ts` (service worker).
+Decide which `<video>` element on a page Player Assistant controls, on regular sites and on Netflix, and show in the toolbar icon whether it controls one. Implemented by `extension/src/content/activation.ts`, which both sites' content scripts start, and `extension/src/background/background.ts` (service worker).
 
 ## Requirements
 

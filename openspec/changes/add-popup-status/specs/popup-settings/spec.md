@@ -14,7 +14,7 @@ When a video is turned on in the tab, the Status tab SHALL show its cover, title
 - **THEN** Status shows "Playing"
 
 ### Requirement: Status layout
-The cover SHALL fill a 16:9 box as wide as the tab, with the title and site over its bottom on a dark shade, and whether it is playing or paused at its top right. The site's icon SHALL take the same box, centered on gray. The three rows SHALL share the height left below the cover, each with its label, bar and value centered on one line.
+The cover SHALL fill a 16:9 box as wide as the tab, with the title and site over its bottom on a dark shade, and whether it is playing or paused at its top right. The site's icon SHALL take the same box, centered on gray, or the site's first letter when the icon does not load. The three rows SHALL share the height left below the cover, each with its label, bar and value centered on one line.
 
 #### Scenario: Site icon in place of a thumbnail
 - **WHEN** the controlled video's cover is the site's icon

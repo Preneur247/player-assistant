@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Standard keys and assistant keys
-The shortcut keys on every site SHALL form two groups. Standard keys, `Space`, `M` and `F`, are keys sites often have themselves for the same action, and SHALL always reach the site. Every other shortcut key is an assistant key, Player Assistant's own, and SHALL be kept from the site by stopping the event's propagation, except where `netflix-integration` says otherwise. A key that is a shortcut only on Netflix SHALL be no shortcut on regular sites.
+The shortcut keys on every site SHALL form two groups. Standard keys, `Space`, `M` and `F`, are keys sites often have themselves for the same action, and SHALL always reach the site. Every other shortcut key is an assistant key, Player Assistant's own, and SHALL be kept from the site by stopping the event's propagation. A key that is a shortcut only on Netflix SHALL be no shortcut on regular sites.
 
 #### Scenario: Assistant key
 - **WHEN** a video on a regular site is active and the user presses `d` or `5`

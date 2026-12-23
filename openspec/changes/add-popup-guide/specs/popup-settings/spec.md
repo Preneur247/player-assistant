@@ -31,6 +31,6 @@ The amounts the Guide gives for seeking, speed and volume SHALL be the stored of
 - **WHEN** no offset is stored and the user opens the Guide
 - **THEN** it gives 5 seconds, 0.25x and 10%
 
-#### Scenario: Stored offsets
+#### Scenario: Stored amounts
 - **WHEN** the stored offsets are 10 seconds, 0.5 and 20% and the user opens the Guide
 - **THEN** it gives 10 seconds, 0.5x and 20%

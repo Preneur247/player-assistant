@@ -20,6 +20,32 @@ The `turn_on_when` group SHALL hold `click_video`, for "You click a video", whic
 - **WHEN** nothing is stored and the user chooses With Sound for "Video playing"
 - **THEN** `turn_on_when` is stored with `click_video` true and `video_playing` `sound`, and "You click a video" stays on and cannot be changed
 
+### Requirement: Moving the settings of older versions
+When the extension is updated or installed, every setting an older version stored SHALL move to its group in `chrome.storage.sync`, and its old key SHALL be removed. Version 2.0.0 stored each setting under a key of its own in `chrome.storage.sync`: `time_step`, `speed_step`, `volume_step`, `auto_activation`, `off_click_outside` and `off_out_of_view`. Versions before it stored the steps in `chrome.storage.local`, as `time_offset`, `speed_offset` and `volume_offset`.
+
+#### Scenario: Update from 2.0.0
+- **WHEN** sync storage has `time_step` 8 and `off_out_of_view` true, and the extension is updated
+- **THEN** `steps` has a `time` of 8, `turn_off_when` has `video_out_of_view` true, and the old keys are gone
+
+#### Scenario: Update from before 2.0.0
+- **WHEN** the local `time_offset` is 8 and `volume_offset` is 20, and the extension is updated
+- **THEN** `steps` in sync storage has a `time` of 8 and a `volume` of 20, and local storage is empty
+
+#### Scenario: New computer
+- **WHEN** the extension is installed on a new computer, to which Chrome has synced a `time_step` of 8 from one with 2.0.0
+- **THEN** `steps` has a `time` of 8, and `time_step` is gone
+
+### Requirement: Which older setting is kept
+A setting its group already holds, as saved on another computer, SHALL be kept, and one stored by 2.0.0 SHALL be preferred to one stored before it. A `volume_offset` below 1 SHALL be treated as a fraction saved by an even older version and dropped, so the default applies.
+
+#### Scenario: Old volume fraction
+- **WHEN** the local `volume_offset` is 0.05 and the extension is updated
+- **THEN** no volume step is stored, and the volume steps by the default 10%
+
+#### Scenario: Setting already in its group
+- **WHEN** `steps` in sync storage has a `time` of 15, an old `time_step` is 8, and the extension is updated
+- **THEN** the time step stays 15
+
 ## MODIFIED Requirements
 
 ### Requirement: Settings layout
@@ -65,25 +91,8 @@ The shortcut steps SHALL be stored in the `steps` group as `time` (seconds, defa
 - **WHEN** nothing is stored
 - **THEN** the shortcuts step by 5 seconds, 0.25x and 10%
 
+## REMOVED Requirements
+
 ### Requirement: Moving stored steps on update
-When the extension is updated or installed, every setting an older version stored SHALL move to its group in `chrome.storage.sync`, and its old key SHALL be removed. Version 2.0.0 stored each setting under a key of its own in `chrome.storage.sync`: `time_step`, `speed_step`, `volume_step`, `auto_activation`, `off_click_outside` and `off_out_of_view`. Versions before it stored the steps in `chrome.storage.local`, as `time_offset`, `speed_offset` and `volume_offset`; a `volume_offset` below 1 SHALL be treated as a fraction saved by an even older version and dropped, so the default applies. A setting its group already holds, as saved on another computer, SHALL be kept, and one stored by 2.0.0 SHALL be preferred to one stored before it.
-
-#### Scenario: Update from 2.0.0
-- **WHEN** sync storage has `time_step` 8 and `off_out_of_view` true, and the extension is updated
-- **THEN** `steps` has a `time` of 8, `turn_off_when` has `video_out_of_view` true, and the old keys are gone
-
-#### Scenario: Update from before 2.0.0
-- **WHEN** the local `time_offset` is 8 and `volume_offset` is 20, and the extension is updated
-- **THEN** `steps` in sync storage has a `time` of 8 and a `volume` of 20, and local storage is empty
-
-#### Scenario: Old volume fraction
-- **WHEN** the local `volume_offset` is 0.05 and the extension is updated
-- **THEN** no volume step is stored, and the volume steps by the default 10%
-
-#### Scenario: Setting already in its group
-- **WHEN** `steps` in sync storage has a `time` of 15, an old `time_step` is 8, and the extension is updated
-- **THEN** the time step stays 15
-
-#### Scenario: New computer
-- **WHEN** the extension is installed on a new computer, to which Chrome has synced a `time_step` of 8 from one with 2.0.0
-- **THEN** `steps` has a `time` of 8, and `time_step` is gone
+**Reason**: Every setting moves now, not only the steps, to its group and also on install.
+**Migration**: See Moving the settings of older versions, and Which older setting is kept.

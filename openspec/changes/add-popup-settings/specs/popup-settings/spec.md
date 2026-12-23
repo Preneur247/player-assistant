@@ -91,6 +91,24 @@ When the extension is updated, a value an older version stored as `time_offset`,
 - **WHEN** the stored `volume_offset` is 0.05 and the extension is updated
 - **THEN** it is removed, no `volume_step` is stored, and the volume steps by the default 10%
 
+## RENAMED Requirements
+
+- FROM: `### Requirement: Guide amounts follow the offsets`
+- TO: `### Requirement: Guide amounts follow the shortcut steps`
+
+## MODIFIED Requirements
+
+### Requirement: Guide amounts follow the shortcut steps
+The amounts the Guide gives for seeking, speed and volume SHALL be the stored shortcut steps, or the defaults for any step not stored.
+
+#### Scenario: Defaults
+- **WHEN** no step is stored and the user opens the Guide
+- **THEN** it gives 5 seconds, 0.25x and 10%
+
+#### Scenario: Stored amounts
+- **WHEN** the stored steps are 10 seconds, 0.5 and 20% and the user opens the Guide
+- **THEN** it gives 10 seconds, 0.5x and 20%
+
 ## REMOVED Requirements
 
 ### Requirement: Offset defaults and persistence

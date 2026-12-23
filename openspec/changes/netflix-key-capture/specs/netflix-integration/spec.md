@@ -13,10 +13,6 @@ The content script SHALL handle `keydown` on `window` only while a video is acti
 - **WHEN** a video is active and Netflix's own handler stops the propagation of `d`
 - **THEN** the shortcut still seeks forward
 
-#### Scenario: Netflix skips the intro on S
-- **WHEN** the skip-intro button is on screen, and Netflix removes it as it handles `s`
-- **THEN** the volume is unchanged
-
 #### Scenario: Key on the browse page
 - **WHEN** a trailer on `/browse` is active and the user presses `d`
 - **THEN** the page script runs no command, since no episode is being watched

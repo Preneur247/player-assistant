@@ -23,7 +23,7 @@ A video that plays while the page hides it, so it is not rendered, SHALL NOT be 
 ## MODIFIED Requirements
 
 ### Requirement: Activate by clicking a video
-From its start, while the page still loads, the content script SHALL listen for clicks (capture phase); clicks a page script makes, which the user did not, SHALL be ignored. On click it SHALL inspect the elements under the pointer and select a video when an element is a `<video>`, or contains exactly one `<video>` descendant, and the click coordinates fall inside that video's bounding rectangle. Selecting a different video than the current one SHALL deactivate the current one and activate the new one.
+From its start, while the page still loads, the content script SHALL listen for clicks (capture phase) and ignore those a page script makes. On a click it SHALL go through the elements under the pointer, topmost first, and select the first `<video>` that is one of them, or the only one inside one of them, and whose bounding rectangle holds the click. Selecting another video than the current one SHALL deactivate the current one and activate the new one.
 
 #### Scenario: First click on a video
 - **WHEN** no video is active and the user clicks inside a video's bounds
