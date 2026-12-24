@@ -42,7 +42,19 @@
                         </div>
                         <h3>No video turned on</h3>
                         <p>Play or click a video to turn it on.</p>
-                        <button id="status_guide" class="guide_link"><span class="guide_mark">?</span>How to use</button>
+                        <button id="status_guide" class="status_button"><span class="guide_mark">?</span>How to use</button>
+                    </div>
+
+                    <div id="status_unavailable" class="status_empty" hidden>
+                        <button class="empty_icon reload" tabindex="-1" aria-label="Reload page">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M20 11a8 8 0 1 0-2.3 6.2"/>
+                                <path d="M20 4.5V11h-6.5"/>
+                            </svg>
+                        </button>
+                        <h3>Not available on this page</h3>
+                        <p>Try loading this page again.</p>
+                        <button class="status_button reload">Reload page</button>
                     </div>
 
                     <div id="status_video" hidden>

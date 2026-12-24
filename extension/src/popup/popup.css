@@ -112,7 +112,7 @@ main {
     overflow: auto;
 }
 
-/* Status with no video turned on */
+/* Status with no video turned on, and on a page Player Assistant does not run on */
 
 /* in the middle of the tab */
 .status_empty {
@@ -161,11 +161,11 @@ main {
     color: var(--muted);
 }
 
-.guide_link {
+.status_button {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    margin-top: 18px;
+    margin-top: 14px;
     padding: 8px 14px;
     border: 1.5px solid var(--red-line);
     border-radius: 99px;

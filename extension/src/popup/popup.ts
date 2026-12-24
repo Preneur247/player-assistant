@@ -94,21 +94,33 @@ const showPlayback = (playback: Playback) => {
     }
 };
 
-// null when no frame of the tab answers: no video is turned on, or the page runs no content script
-const showStatus = (status: Status | null) => {
-    document.getElementById('status_empty')!.hidden = status != null;
-    document.getElementById('status_video')!.hidden = status == null;
-    if (!status) return;
+// the tab's areas: the controlled video, how to turn one on, and a page Player Assistant does not run on
+const STATUS_AREAS = ['status_video', 'status_empty', 'status_unavailable'] as const;
+
+const showArea = (shown: (typeof STATUS_AREAS)[number]) => {
+    for (const id of STATUS_AREAS) document.getElementById(id)!.hidden = id != shown;
+};
+
+const showStatus = (status: Status) => {
+    showArea('status_video');
     showDetails(status.details);
     showPlayback(status.playback);
 };
 
-// asks the tab's content scripts for a Status; the frame with the activated video answers
+// in Chrome's error when no frame of the tab runs a content script: the page was open before the extension was
+// installed or updated, or Chrome does not let extensions run on it
+const NO_CONTENT_SCRIPT = 'Receiving end does not exist';
+
+// asks the tab's content scripts for a Status; the frame with the activated video answers, and with none turned on
+// Chrome gives another error
 const askStatus = () => {
     chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
         if (tab?.id === undefined) return;
         chrome.tabs.sendMessage<AskMessage, Status | undefined>(tab.id, { msg: 'ask' }, (status) => {
-            showStatus(!chrome.runtime.lastError && status ? status : null);
+            const error = chrome.runtime.lastError?.message;
+            if (error?.includes(NO_CONTENT_SCRIPT)) showArea('status_unavailable');
+            else if (error || !status) showArea('status_empty');
+            else showStatus(status);
         });
     });
 };
@@ -118,6 +130,10 @@ const initStatus = () => {
     const image = document.getElementById('cover_image') as HTMLImageElement;
     image.addEventListener('error', () => { image.hidden = true; });
     document.getElementById('status_guide')!.addEventListener('click', () => showGuide(true));
+    // the icon and the button below it reload the tab the popup was opened on
+    for (const button of document.querySelectorAll('.reload')) {
+        button.addEventListener('click', () => chrome.tabs.reload());
+    }
     askStatus();
     setInterval(askStatus, ASK_INTERVAL);
 };

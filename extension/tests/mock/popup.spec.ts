@@ -617,6 +617,41 @@ test.describe('Status', () => {
         await expect(popup.locator('#guide_view')).toBeVisible();
     });
 
+    test('shows how to turn a video on, on a page without a video', async ({ context, page, background, extensionId }) => {
+        await page.setContent('<p>No video here');
+        const popup = await openPopup(context, background, extensionId, page);
+        await expect(popup.locator('#status_empty')).toBeVisible();
+        await expect(popup.locator('#status_unavailable')).toBeHidden();
+    });
+
+    test('says so on a page Player Assistant does not run on, and the icon and Reload page reload it', async ({ context, page, background, extensionId }) => {
+        await page.goto('chrome://version');
+        const popup = await openPopup(context, background, extensionId, page);
+        await expect(popup.locator('#status_unavailable')).toBeVisible();
+        await expect(popup.locator('#status_unavailable h3')).toHaveText('Not available on this page');
+        await expect(popup.locator('#status_unavailable p')).toHaveText('Try loading this page again.');
+        await expect(popup.locator('#status_empty')).toBeHidden();
+        await expect(popup.locator('#status_video')).toBeHidden();
+
+        const reload_buttons = popup.getByRole('button', { name: 'Reload page' });
+        await expect(reload_buttons).toHaveCount(2);
+        for (const button of await reload_buttons.all()) {
+            const reloaded = page.waitForEvent('load');
+            await button.click();
+            await reloaded;
+        }
+    });
+
+    test('shows how to turn a video on once the tab loads a page Player Assistant runs on', async ({ context, page, background, extensionId }) => {
+        await page.goto('chrome://version');
+        const popup = await openPopup(context, background, extensionId, page);
+        await expect(popup.locator('#status_unavailable')).toBeVisible();
+
+        await openVideoPage(page);
+        await expect(popup.locator('#status_empty')).toBeVisible({ timeout: 1500 });
+        await expect(popup.locator('#status_unavailable')).toBeHidden();
+    });
+
     test('shows the controlled video and its playback', async ({ context, page, background, extensionId }) => {
         await setVideo(page, {
             currentTime: 12,
