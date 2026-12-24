@@ -49,6 +49,44 @@ test('opens on Status, and a click on a tab selects it', async ({ context, page,
     await expectSelected(popup, 'status');
 });
 
+// Chrome keeps the popup within 600 px, so its default zoom leaves it fewer CSS pixels
+for (const [zoom, height] of [['125%', 480], ['150%', 400]] as const) {
+    test(`keeps the footer in sight at ${zoom} zoom, and scrolls to the end of every tab and the Guide`, async ({ context, page, background, extensionId }) => {
+        await activate(page, background);
+        const popup = await openPopup(context, background, extensionId, page);
+        await popup.setViewportSize({
+            width: 360,
+            height
+        });
+
+        const expectFits = async (area: string, last: string) => {
+            const last_row = popup.locator(last).last();
+            await last_row.scrollIntoViewIfNeeded();
+            await expect(last_row).toBeInViewport({ ratio: 1 });
+            await expect(popup.locator('footer')).toBeInViewport({ ratio: 1 });
+            expect(await popup.evaluate(() => document.documentElement.scrollHeight)).toBe(height); // only the area scrolls
+
+            // the space around the area is kept below its last row
+            const space = await popup.locator(area).evaluate((area, last) => {
+                area.scrollTop = area.scrollHeight;
+                return area.getBoundingClientRect().bottom - [...area.querySelectorAll(last)].at(-1)!.getBoundingClientRect().bottom;
+            }, last);
+            expect(space).toBeGreaterThanOrEqual(13);
+        };
+
+        await expect(popup.locator('#status_video')).toBeVisible();
+        await expectFits('main', '.playback');
+        for (const row of await popup.locator('.row').all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(34);
+        await popup.click('#settings_tab');
+        await expectFits('main', '#settings .set_row');
+        await popup.click('#support_tab');
+        await expectFits('main', '.help_list');
+        for (const row of await popup.locator('.help_row').all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(36);
+        await popup.click('#guide_button');
+        await expectFits('.guide_content', '.shortcut');
+    });
+}
+
 test.describe('Guide', () => {
     // the Guide's amounts for seeking, speed and volume
     const getAmounts = (popup: Page) => popup.locator('[data-step]').allTextContents();

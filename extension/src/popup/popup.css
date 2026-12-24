@@ -25,6 +25,15 @@ body {
     background: #fff;
 }
 
+/* Chrome keeps the popup within 600 px, which its default zoom turns into fewer CSS pixels: 480 at 125%. The popup
+   then takes the height there is and its main area scrolls. Not below 300 px, as while Chrome opens the popup,
+   which sizes its window to the body. */
+@media (min-height: 300px) and (max-height: 539px) {
+    body {
+        height: 100vh;
+    }
+}
+
 button {
     font: inherit;
     color: inherit;
@@ -104,10 +113,12 @@ nav svg .knob {
     display: none;
 }
 
-/* main area of the selected tab */
+/* main area of the selected tab, which fills it, or is as high as it needs and scrolls */
 
 main {
     flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     padding: 14px 16px;
     overflow: auto;
 }
@@ -188,10 +199,6 @@ main {
 
 /* Status of the controlled video: its cover, with the title and site over it, then a row each for time, speed
    and volume, which share the rest of the height */
-
-#status {
-    height: 100%;
-}
 
 #status_video {
     display: flex;
@@ -316,6 +323,7 @@ main {
 /* the label, bar and value centered on one line */
 .row {
     flex: 1;
+    min-height: 34px;
     display: grid;
     grid-template-columns: 62px 1fr auto;
     align-items: center;
@@ -756,7 +764,6 @@ footer {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    height: 100%;
 }
 
 #support[hidden] {
@@ -828,7 +835,7 @@ footer {
 }
 
 .help_list {
-    flex: 1;
+    flex: 1 0 auto;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -838,6 +845,7 @@ footer {
 
 .help_row {
     flex: 1;
+    min-height: 36px;
     display: flex;
     align-items: center;
     gap: 11px;
