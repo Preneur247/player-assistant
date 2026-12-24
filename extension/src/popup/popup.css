@@ -261,7 +261,7 @@ main {
 /* playing or paused, at the top right of the cover */
 .play_state {
     position: absolute;
-    top: 0.5px;
+    top: 8px;
     right: 8px;
     z-index: 1;
     display: flex;
