@@ -88,10 +88,9 @@ export const saveSettings = (group: keyof Settings) => {
     chrome.storage.sync.set({ [group]: settings[group] });
 };
 
-// min excluded, so a value at or below it, or NaN, has no nearest valid step and gives null;
-// a value above max gives max
+// a value below min, or NaN, gives null; a value above max gives max
 const clampStep = (value: number, limit: Limit) => {
-    if (!(value > limit.min)) return null;
+    if (!(value >= limit.min)) return null;
     return Math.min(value, limit.max);
 };
 

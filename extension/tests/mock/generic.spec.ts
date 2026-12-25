@@ -687,6 +687,42 @@ test.describe('shortcuts', () => {
         expect((await getVideo(page)).speed).toBe(0);
     });
 
+    // once the page has the stored step, with the speed back at 1
+    const setSpeedStep = async (page: Page, background: Worker, step: number) => {
+        await setStorage(background, { steps: { speed: step } });
+        await expect(async () => {
+            await setVideo(page, { playbackRate: 1 });
+            await page.keyboard.press('e');
+            expect((await getVideo(page)).speed).toBe(1 + step);
+        }).toPass();
+        await page.keyboard.press('r');
+    };
+
+    const pressForSpeeds = async (page: Page, key: string, times: number) => {
+        const speeds: number[] = [];
+        for (let i = 0; i < times; i++) {
+            await page.keyboard.press(key);
+            speeds.push((await getVideo(page)).speed);
+        }
+        return speeds;
+    };
+
+    test('a decimal speed step adds up as on paper, down to 0 and back', async ({ page, background }) => {
+        await setSpeedStep(page, background, 0.1);
+        expect(await pressForSpeeds(page, 'q', 11)).toEqual([0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0, 0]);
+        expect(await pressForSpeeds(page, 'e', 11)).toEqual([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1]);
+
+        await setSpeedStep(page, background, 0.125);
+        expect(await pressForSpeeds(page, 'q', 8)).toEqual([0.875, 0.75, 0.625, 0.5, 0.375, 0.25, 0.125, 0]);
+    });
+
+    test('E and Q pass over the speeds between 0 and 0.0625, which Chrome refuses', async ({ page, background }) => {
+        await setSpeedStep(page, background, 0.05);
+        await setVideo(page, { playbackRate: 0.1 });
+        expect(await pressForSpeeds(page, 'q', 2)).toEqual([0, 0]);
+        expect(await pressForSpeeds(page, 'e', 2)).toEqual([0.0625, 0.1125]);
+    });
+
     test('W and S change the volume by the volume step within 0-100%, and unmute', async ({ page }) => {
         await page.keyboard.press('s');
         expect((await getVideo(page)).volume).toBe(90);

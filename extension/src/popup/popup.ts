@@ -9,7 +9,7 @@
 
 import { DEFAULT_SETTINGS, settings, loadSettings, saveSettings, changeStep } from '../shared/settings.ts';
 import type { Steps, TurnOffWhen, VideoPlaying } from '../shared/settings.ts';
-import { PLAYBACK_LIMITS } from '../shared/limits.ts';
+import { PLAYBACK_LIMITS, roundSpeed } from '../shared/limits.ts';
 import type { AskMessage, Details, Playback, Status } from '../shared/messages.ts';
 
 
@@ -54,7 +54,7 @@ const formatTime = (seconds: number) => {
 // each row's value and the unit after it
 const LABELS = Object.freeze({
     time: (playback: Playback) => [formatTime(playback.time), '/ ' + formatTime(playback.duration)],
-    speed: (playback: Playback) => [String(playback.speed), 'x'],
+    speed: (playback: Playback) => [String(roundSpeed(playback.speed)), 'x'],
     volume: (playback: Playback) => [String(Math.round(playback.volume)), '%']
 });
 
@@ -204,12 +204,15 @@ const initScroll = (stepper: HTMLElement) => {
     window.addEventListener('pagehide', endScroll);
 };
 
+// digits with at most one decimal point; NaN for any other text, such as 1e-7
+const readNumber = (text: string) => /^(\d+\.?\d*|\.\d+)$/.test(text.trim()) ? Number(text) : NaN;
+
 const initSteps = () => {
     for (const stepper of document.querySelectorAll<HTMLElement>('.stepper')) {
         const key = stepper.dataset.key as keyof Steps;
         const input = stepper.querySelector('input')!;
         // on Enter and on leaving the field
-        input.addEventListener('change', () => enterStep(key, parseFloat(input.value)));
+        input.addEventListener('change', () => enterStep(key, readNumber(input.value)));
         stepper.querySelector('.step_down')!.addEventListener('click', () => enterStep(key, getNextStep(stepper, -1)));
         stepper.querySelector('.step_up')!.addEventListener('click', () => enterStep(key, getNextStep(stepper, 1)));
         initScroll(stepper);

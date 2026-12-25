@@ -244,10 +244,24 @@ test.describe('Settings', () => {
         await expectFields(popup, ['99999', '16', '6']);
     });
 
+    test('the smallest shortcut steps are 0.001 seconds, 0.001x and 1%', async ({ context, page, background, extensionId }) => {
+        const popup = await openSettings(context, background, extensionId, page);
+        for (const field of FIELDS) await enterStep(popup, field, '0.001');
+        await expectFields(popup, ['0.001', '0.001', '10']);
+        await enterStep(popup, '#volume_step', '1');
+        await expect.poll(() => getStorage(background)).toEqual({
+            steps: {
+                time: 0.001,
+                speed: 0.001,
+                volume: 1
+            }
+        });
+    });
+
     test('unusable input puts the current shortcut step back and saves nothing', async ({ context, page, background, extensionId }) => {
         await setStorage(background, { steps: { time: 7 } });
         const popup = await openSettings(context, background, extensionId, page);
-        for (const text of ['0', '-1', 'abc', '', '123456']) {
+        for (const text of ['0', '-1', 'abc', '', '123456', '12abc', '1e3', '1e-7', '0.0000001', '0.0001']) {
             await enterStep(popup, '#time_step', text);
             await expect(popup.locator('#time_step')).toHaveValue('7');
         }
@@ -718,6 +732,8 @@ test.describe('Status', () => {
 
         await setVideo(page, { playbackRate: 2 });
         await expect(popup.locator('#speed_value')).toHaveText('2', { timeout: 1500 });
+        await setVideo(page, { playbackRate: 0.7000000000000001 });
+        await expect(popup.locator('#speed_value')).toHaveText('0.7', { timeout: 1500 });
         await playVideo(page);
         await expect(popup.locator('#play_word')).toHaveText('Playing', { timeout: 1500 });
     });
