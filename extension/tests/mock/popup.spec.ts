@@ -731,6 +731,42 @@ test.describe('Status', () => {
     });
 });
 
+// plays a 320x180 picture, its left half in one color and its right half in the other, in the first video, whose own
+// media has sound only, and waits until it is drawn
+const playPicture = (page: Page, left: string, right: string) => page.locator('#first').evaluate(async (video: HTMLVideoElement, colors) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 180;
+    const context = canvas.getContext('2d')!;
+    const drawn = new Promise((resolve) => video.requestVideoFrameCallback(resolve));
+    video.srcObject = canvas.captureStream();
+    colors.forEach((color, i) => {
+        context.fillStyle = color;
+        context.fillRect(i * 160, 0, 160, 180);
+    });
+    await video.play();
+    await drawn;
+}, [left, right]);
+
+// an image's size, and the colors in the middle of its left and right halves, as [red, green, blue]
+const readImage = (page: Page, src: string) => page.evaluate(async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const getColor = (x: number) => [...context.getImageData(canvas.width * x, canvas.height / 2, 1, 1).data.slice(0, 3)];
+    return {
+        width: canvas.width,
+        height: canvas.height,
+        left: getColor(0.25),
+        right: getColor(0.75)
+    };
+}, src);
+
 test.describe('video details', () => {
     test('give the page\'s title, the site, and the site\'s icon for a video with no thumbnail', async ({ page, background }) => {
         await activate(page, background);
@@ -771,6 +807,31 @@ test.describe('video details', () => {
         expect((await askStatus(background, page))!.details.cover).toEqual({
             src: VIDEO_SITE + '/poster.png',
             kind: 'thumbnail'
+        });
+    });
+
+    test('give the video\'s current frame as the thumbnail without artwork or a poster', async ({ page, background }) => {
+        await playPicture(page, 'red', 'blue');
+        await activate(page, background);
+        const { cover } = (await askStatus(background, page))!.details;
+        expect(cover.kind).toBe('thumbnail');
+        expect(cover.src).toMatch(/^data:image\/jpeg/);
+
+        const { width, height, left, right } = await readImage(page, cover.src);
+        expect([width, height]).toEqual([640, 360]);
+        // about red and blue, since a video and a JPEG both change colors a little
+        expect(left[0]).toBeGreaterThan(200);
+        expect(left[2]).toBeLessThan(50);
+        expect(right[0]).toBeLessThan(50);
+        expect(right[2]).toBeGreaterThan(200);
+    });
+
+    test('give the site\'s icon for a video drawn all black, as a protected one is', async ({ page, background }) => {
+        await playPicture(page, 'black', 'black');
+        await activate(page, background);
+        expect((await askStatus(background, page))!.details.cover).toEqual({
+            src: VIDEO_SITE + '/favicon.ico',
+            kind: 'site-icon'
         });
     });
 
