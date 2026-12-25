@@ -507,6 +507,42 @@ test.describe('Settings', () => {
         });
     });
 
+    test('a setting Chrome refuses to save goes back to the stored one, and a step shows as refused', async ({ context, page, background, extensionId }) => {
+        await setStorage(background, { steps: { time: 7 } });
+        const popup = await openSettings(context, background, extensionId, page);
+        await expectFields(popup, ['7', '0.25', '10']);
+        await popup.evaluate(() => {
+            chrome.storage.sync.set = () => Promise.reject(new Error('refused'));
+        });
+        const time = popup.locator('[data-key="time"]');
+
+        await time.locator('.step_up').click();
+        await expect(time).toHaveClass('stepper refused');
+        await expectFields(popup, ['7', '0.25', '10']);
+        await expect(time).toHaveClass('stepper');
+
+        await enterStep(popup, '#time_step', '12');
+        await expect(time).toHaveClass('stepper refused');
+        await expectFields(popup, ['7', '0.25', '10']);
+        await expect(time).toHaveClass('stepper');
+
+        await time.hover();
+        await popup.mouse.wheel(0, -100);
+        await expect(time).toHaveClass('stepper refused');
+        await expectFields(popup, ['7', '0.25', '10']);
+
+        await popup.locator('#reset_steps').click();
+        await expect(popup.locator('.stepper')).toHaveClass(Array(3).fill('stepper refused'));
+        await expectFields(popup, ['7', '0.25', '10']);
+        await expect(popup.locator('[data-step]')).toHaveText(['7', '0.25', '10']);
+
+        await popup.locator('#video_out_of_view').click();
+        await expect(popup.locator('#video_out_of_view')).toHaveAttribute('aria-checked', 'false');
+        await popup.locator('#auto_on').click();
+        await popup.getByRole('menuitemradio', { name: 'Off' }).click();
+        await expect(popup.locator('#auto_on_value')).toHaveText('Any Video');
+    });
+
     test('the menu opens with a check on the chosen option, and choosing one closes it', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
         const button = popup.locator('#auto_on');

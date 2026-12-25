@@ -8,7 +8,7 @@
 
 
 import { DEFAULT_SETTINGS, settings, loadSettings, saveSettings, changeStep } from '../shared/settings.ts';
-import type { Steps, TurnOffWhen, VideoPlaying } from '../shared/settings.ts';
+import type { Settings, Steps, TurnOffWhen, VideoPlaying } from '../shared/settings.ts';
 import { PLAYBACK_LIMITS, roundSpeed } from '../shared/limits.ts';
 import type { AskMessage, Details, Playback, Status } from '../shared/messages.ts';
 
@@ -146,6 +146,18 @@ const SWITCH_KEYS = Object.keys(DEFAULT_SETTINGS.turn_off_when) as (keyof TurnOf
 const SCROLL_DISTANCE = 60; // px scrolled for each change of a step
 const SCROLL_PAUSE = 200; // ms without scrolling that end a scroll
 
+// saves a group, or shows the stored settings again when Chrome refuses it; gives whether it was saved
+const save = async (group: keyof Settings) => {
+    try {
+        await saveSettings(group);
+        return true;
+    } catch {
+        await loadSettings();
+        showSettings();
+        return false;
+    }
+};
+
 const showSteps = () => {
     for (const key of STEP_KEYS) (document.getElementById(key + '_step') as HTMLInputElement).value = String(settings.steps[key]);
     showGuideAmounts();
@@ -158,12 +170,18 @@ const showResult = (stepper: HTMLElement, result: 'saved' | 'refused') => {
     stepper.classList.add(result);
 };
 
-// saves the typed step, or puts the current one back when it cannot be used
+// saves the steps and shows the result on the steppers they were changed from
+const saveSteps = async (...steppers: HTMLElement[]) => {
+    const result = await save('steps') ? 'saved' : 'refused';
+    for (const stepper of steppers) showResult(stepper, result);
+};
+
+// shows and saves the typed step, or puts the current one back when it cannot be used
 const enterStep = (stepper: HTMLElement, value: number) => {
     const usable = changeStep(stepper.dataset.key as keyof Steps, value);
-    if (usable) saveSettings('steps');
     showSteps();
-    showResult(stepper, usable ? 'saved' : 'refused');
+    if (usable) saveSteps(stepper);
+    else showResult(stepper, 'refused');
 };
 
 // the step with its first digit one up (1) or down (-1): from 0.25, 0.3 or 0.2, and down from 0.1, 0.09
@@ -196,9 +214,9 @@ const moveStep = (stepper: HTMLElement, direction: number) => {
 
 const pressStep = (stepper: HTMLElement, direction: number) => {
     const moved = moveStep(stepper, direction);
-    if (moved) saveSettings('steps');
     showSteps();
-    showResult(stepper, moved ? 'saved' : 'refused');
+    if (moved) saveSteps(stepper);
+    else showResult(stepper, 'refused');
 };
 
 // Scrolling up over a stepper raises its step and scrolling down lowers it: once when the scroll starts, so one notch
@@ -215,8 +233,7 @@ const initScroll = (stepper: HTMLElement) => {
         distance = 0;
         if (!changed) return;
         changed = false;
-        saveSettings('steps');
-        showResult(stepper, 'saved');
+        saveSteps(stepper);
     };
 
     stepper.addEventListener('wheel', (event) => {
@@ -256,9 +273,8 @@ const initSteps = () => {
     }
     document.getElementById('reset_steps')!.addEventListener('click', () => {
         Object.assign(settings.steps, DEFAULT_SETTINGS.steps);
-        saveSettings('steps');
         showSteps();
-        for (const stepper of document.querySelectorAll<HTMLElement>('.stepper')) showResult(stepper, 'saved');
+        saveSteps(...document.querySelectorAll<HTMLElement>('.stepper'));
     });
 };
 
@@ -298,8 +314,8 @@ const initChoice = () => {
     for (const option of getChoices()) {
         option.addEventListener('click', () => {
             settings.turn_on_when.video_playing = option.dataset.value as VideoPlaying;
-            saveSettings('turn_on_when');
             showChoice();
+            save('turn_on_when');
             closeMenu(true);
         });
     }
@@ -326,8 +342,8 @@ const initSwitches = () => {
     for (const key of SWITCH_KEYS) {
         document.getElementById(key)!.addEventListener('click', () => {
             settings.turn_off_when[key] = !settings.turn_off_when[key];
-            saveSettings('turn_off_when');
             showSwitches();
+            save('turn_off_when');
         });
     }
 };
