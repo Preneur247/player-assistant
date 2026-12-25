@@ -6,6 +6,7 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
     outputDir: 'test-results', // next to this file, not next to package.json
     fullyParallel: true,
+    forbidOnly: !!process.env.CI, // a test.only left in would skip every other test and still pass
     reporter: 'list',
     use: {
         trace: 'retain-on-failure'
