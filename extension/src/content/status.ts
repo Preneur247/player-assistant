@@ -1,6 +1,6 @@
 // The status a content script answers a status request with, from its activated video.
 //   1. Status     the video's playback and details
-//   2. Playback   time, speed, volume and whether it is paused, read on every request
+//   2. Playback   time, speed, volume and whether it is muted or paused, read on every request
 //   3. Details    the video's site, title and cover, read once per video source and media session metadata
 
 
@@ -23,6 +23,7 @@ const getPlayback = (player: Player, video: HTMLVideoElement): Playback => ({
     duration: player.getDuration(),
     speed: player.getSpeed(),
     volume: player.getVolume(),
+    muted: video.muted,
     paused: video.paused
 });
 

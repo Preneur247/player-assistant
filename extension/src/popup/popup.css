@@ -362,6 +362,11 @@ main {
     color: var(--muted);
 }
 
+/* no gap after a value without a unit */
+.row_value small:empty {
+    display: none;
+}
+
 .bar {
     height: 6px;
     overflow: hidden;

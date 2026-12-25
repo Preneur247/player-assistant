@@ -802,6 +802,22 @@ test.describe('Status', () => {
         await expect(popup.locator('#time_bar')).toHaveAttribute('style', 'width: 20%;');
     });
 
+    test('shows a muted video as Muted with an empty bar, and its volume again once unmuted', async ({ context, page, background, extensionId }) => {
+        await setVideo(page, { volume: 0.4 });
+        await activate(page, background);
+        const popup = await openPopup(context, background, extensionId, page);
+        const row = popup.locator('.row', { has: popup.locator('#volume_value') });
+        await expect(row.locator('.row_value')).toHaveText('40%');
+
+        await setVideo(page, { muted: true });
+        await expect(row.locator('.row_value')).toHaveText('Muted', { timeout: 1500 });
+        await expect(popup.locator('#volume_bar')).toHaveAttribute('style', 'width: 0%;');
+
+        await setVideo(page, { muted: false });
+        await expect(row.locator('.row_value')).toHaveText('40%', { timeout: 1500 });
+        await expect(popup.locator('#volume_bar')).toHaveAttribute('style', 'width: 40%;');
+    });
+
     test('follows the video while open', async ({ context, page, background, extensionId }) => {
         await activate(page, background);
         const popup = await openPopup(context, background, extensionId, page);

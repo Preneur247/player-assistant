@@ -46,12 +46,13 @@ export interface Status {
     details: Details;
 }
 
-// time and duration in seconds, volume in whole percent
+// time and duration in seconds, volume in whole percent; a muted video keeps its volume
 export interface Playback {
     time: number;
     duration: number;
     speed: number;
     volume: number;
+    muted: boolean;
     paused: boolean;
 }
 

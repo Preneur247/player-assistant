@@ -39,7 +39,7 @@ const ASK_INTERVAL = 500; // ms
 const BARS = Object.freeze({
     time: (playback: Playback) => [playback.time, playback.duration],
     speed: (playback: Playback) => [playback.speed, PLAYBACK_LIMITS.speed.max],
-    volume: (playback: Playback) => [playback.volume, PLAYBACK_LIMITS.volume.max]
+    volume: (playback: Playback) => [playback.muted ? 0 : playback.volume, PLAYBACK_LIMITS.volume.max]
 });
 
 // m:ss, or h:mm:ss from an hour; --:-- for a time the video does not know, such as a live stream's duration
@@ -55,7 +55,7 @@ const formatTime = (seconds: number) => {
 const LABELS = Object.freeze({
     time: (playback: Playback) => [formatTime(playback.time), '/ ' + formatTime(playback.duration)],
     speed: (playback: Playback) => [String(roundSpeed(playback.speed)), 'x'],
-    volume: (playback: Playback) => [String(Math.round(playback.volume)), '%']
+    volume: (playback: Playback) => (playback.muted ? ['Muted', ''] : [String(Math.round(playback.volume)), '%'])
 });
 
 const setText = (id: string, text: string) => {
