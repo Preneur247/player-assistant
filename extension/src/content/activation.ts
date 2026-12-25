@@ -1,7 +1,7 @@
 // Which video Player Assistant controls, for both site scripts: on once clicked or playing, one per tab, until the
 // page removes or hides it, or, as the popup's settings allow, a click outside it or it scrolls out of view.
 // Importing this file runs nothing: a site script calls startActivation in Init with its player, and reads the
-// active one with getActivePlayer.
+// active one with getActivePlayer, or runs a shortcut with runAction, whichever frame the video is in.
 //   1. Active            the controlled video, turned on and off; every way of turning it on or off below goes through it
 //   2. Click activation  on for the clicked video, whichever frame it is in, off for a click outside any video, as the
 //                        popup's setting allows
@@ -12,12 +12,13 @@
 
 
 import { getStatus } from './status.ts';
-import { listenForClicks, passClick } from './frames.ts';
+import { getIframes, listenForClicks, passClick } from './frames.ts';
+import { runPlayerAction } from './shortcuts.ts';
 import type { Click } from './frames.ts';
-import type { Player } from './shortcuts.ts';
+import type { Action, Player } from './shortcuts.ts';
 import { keepSettingsUpToDate, settings } from '../shared/settings.ts';
 import { isOlder } from '../shared/messages.ts';
-import type { ActiveFrame, ActiveMessage, AskMessage, ReleaseMessage } from '../shared/messages.ts';
+import type { ActiveFrame, ActiveFrameMessage, ActiveMessage, AskMessage, CheckMessage, RunMessage } from '../shared/messages.ts';
 
 // what a site script supplies: its player for a video, set up with listeners on `signal`, which is aborted once the
 // video is released
@@ -38,6 +39,20 @@ let site: Site;
 let active: ActiveVideo | null = null; // null until a video is clicked or plays, and after a click outside
 
 export const getActivePlayer = () => active?.player ?? null;
+
+// whether the tab's controlled video is in another frame
+let is_active_elsewhere = false;
+
+export const isTabActive = () => active !== null || is_active_elsewhere;
+
+// runs a shortcut on the tab's controlled video, by way of the background worker when that is in another frame
+export const runAction = (action: Action) => {
+    if (active) runPlayerAction(action, active.player, settings.steps);
+    else chrome.runtime.sendMessage<RunMessage<Action>>({
+        msg: 'run',
+        action
+    });
+};
 
 // lets the video go without reporting it, for when a video in another frame takes over; a video waiting to scroll
 // back is let go too
@@ -82,7 +97,7 @@ const activateVideo = (video: HTMLVideoElement) => {
     listeners.signal.addEventListener('abort', () => size_observer.disconnect());
     view_observer.observe(video);
     hideOutline(video, listeners.signal);
-    reportActive(true);
+    reportTurnedOn();
 };
 
 
@@ -128,6 +143,7 @@ const handleClick = (click: Click, passed_by: MessageEventSource | null) => {
     }
 
     onClickOutside();
+    if (active && passed_by) reportActive(true); // again, for the clicked frame, which may have loaded since
     passClick(click, elements, passed_by);
 };
 
@@ -238,12 +254,16 @@ const own_frame: ActiveFrame = {
 // background worker: Player Assistant turned on or off in this tab, which switches the toolbar icon; turning on
 // also has the tab's other frames release their video
 const reportActive = (on: boolean) => {
-    if (on) own_frame.turned_on_at = Math.max(Date.now(), own_frame.turned_on_at + 1);
     chrome.runtime.sendMessage<ActiveMessage>({
         msg: 'action',
         value: on ? 'on' : 'off',
         frame: own_frame
     });
+};
+
+const reportTurnedOn = () => {
+    own_frame.turned_on_at = Math.max(Date.now(), own_frame.turned_on_at + 1);
+    reportActive(true);
 };
 
 // another frame of the tab turned on; of two that turn on together, each hears of the other, and only the earlier
@@ -254,18 +274,54 @@ const onOtherTurnedOn = (frame: ActiveFrame) => {
     own_frame.turned_on_at = Math.max(own_frame.turned_on_at, frame.turned_on_at);
 };
 
-const onMessage = (message: AskMessage | ReleaseMessage, sender: chrome.runtime.MessageSender, sendResponse: (response: unknown) => void) => {
-    // popup: the popup asks every frame; a frame without an activated video stays silent
-    if (message.msg == 'ask' && active) sendResponse(getStatus(active.player, active.video));
-    // background worker: a frame of the tab turned on
-    else if (message.msg == 'release' && message.frame.id != own_frame.id) onOtherTurnedOn(message.frame);
+// While the controlled video is in another frame, this one watches its iframes: one that is removed or hidden with
+// the video cannot always tell, so this frame has the background worker check that the video is still there.
+let iframe_listeners = new AbortController();
+
+const checkVideo = () => chrome.runtime.sendMessage<CheckMessage>({ msg: 'check' });
+
+const watchIframes = () => {
+    iframe_listeners.abort();
+    iframe_listeners = new AbortController();
+    const { signal } = iframe_listeners;
+    if (!is_active_elsewhere) return;
+
+    const size_observer = new ResizeObserver((entries) => { // the size drops to 0 once removed or hidden
+        if (entries.some(({ target }) => !target.checkVisibility())) checkVideo();
+    });
+    signal.addEventListener('abort', () => size_observer.disconnect());
+    for (const iframe of getIframes()) {
+        size_observer.observe(iframe);
+        iframe.addEventListener('load', checkVideo, { signal }); // shows another page
+    }
+};
+
+const onActiveFrame = (frame: ActiveFrame | null) => {
+    is_active_elsewhere = frame !== null && frame.id != own_frame.id;
+    if (frame && is_active_elsewhere) onOtherTurnedOn(frame);
+    watchIframes();
+};
+
+const onMessage = (message: AskMessage | ActiveFrameMessage | RunMessage<Action>, sender: chrome.runtime.MessageSender, sendResponse: (response: unknown) => void) => {
+    // popup or background worker: every frame is asked; a frame without an activated video stays silent
+    if (message.msg == 'ask') {
+        deactivateIfGone(); // a video hidden along with its iframe has not noticed yet
+        if (active) sendResponse(getStatus(active.player, active.video));
+    }
+    // background worker
+    else if (message.msg == 'active_frame') onActiveFrame(message.frame);
+    else if (message.msg == 'run' && active) runAction(message.action);
 };
 
 // Reports for a page that goes away, as one in an iframe the site removes, and for one the browser kept and shows
 // again on going back, with its video still on but the tab's icon reset.
 const startPageReports = () => {
-    window.addEventListener('pagehide', () => { if (active) reportActive(false); });
-    window.addEventListener('pageshow', (event) => { if (event.persisted && active) reportActive(true); });
+    window.addEventListener('pagehide', () => {
+        if (active) reportActive(false);
+    });
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted && active) reportTurnedOn();
+    });
 };
 
 

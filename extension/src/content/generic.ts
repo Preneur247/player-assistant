@@ -3,9 +3,8 @@
 //   2. Init         runs last, once every section above is defined
 
 
-import { getActivePlayer, startActivation } from './activation.ts';
-import { getAction, isScrollingKey, isStandardKey, runPlayerAction } from './shortcuts.ts';
-import { settings } from '../shared/settings.ts';
+import { isTabActive, runAction, startActivation } from './activation.ts';
+import { getAction, isScrollingKey, isStandardKey } from './shortcuts.ts';
 import type { Player } from './shortcuts.ts';
 
 // ms to wait before toggling on our own, so the site can handle the key first
@@ -41,13 +40,12 @@ const html5Player = (video: HTMLVideoElement, signal: AbortSignal): Player => ({
 });
 
 const onKeydown = (event: KeyboardEvent) => {
-    const player = getActivePlayer();
-    if (!player) return;
+    if (!isTabActive()) return;
 
     const action = getAction(event);
     if (!action) return;
 
-    runPlayerAction(action, player, settings.steps);
+    runAction(action);
     if (isScrollingKey(event)) event.preventDefault();
     if (!isStandardKey(event)) {
         event.preventDefault(); // or the browser sends the site a keypress too

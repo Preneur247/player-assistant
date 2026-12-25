@@ -1,7 +1,7 @@
 // The messages the background worker, the content scripts and the popup send each other: their types, and which of
 // two frames turned on first.
 //   1. Turning on and off   content scripts and background worker
-//   2. Status               popup and content scripts
+//   2. Status               popup, background worker and content scripts
 
 
 // ==== 1. Turning on and off ====
@@ -26,17 +26,31 @@ export interface ActiveMessage {
     frame: ActiveFrame;
 }
 
-// background worker to every frame of a tab when one of them turns on: the others release a video they turned on
-// earlier, so one video per tab is controlled
-export interface ReleaseMessage {
-    msg: 'release';
-    frame: ActiveFrame; // the one that turned on
+// background worker to every frame of a tab when one of them turns on or off: the others release a video they turned
+// on earlier, so one video per tab is controlled, and send it the shortcuts pressed in them
+export interface ActiveFrameMessage {
+    msg: 'active_frame';
+    frame: ActiveFrame | null; // the one that is on, null for none
+}
+
+// content script to background worker: an iframe was removed, hidden or loaded another page, maybe with the
+// controlled video. The iframe's own report is lost when the worker is asleep, since Chrome drops a message whose
+// sender is gone before the worker is awake.
+export interface CheckMessage {
+    msg: 'check';
+}
+
+// a shortcut pressed in another frame than the video's: from there to the background worker, and on to every frame of
+// the tab, where the one with the video runs it; only the content scripts know what an action is
+export interface RunMessage<Action = unknown> {
+    msg: 'run';
+    action: Action;
 }
 
 
 // ==== 2. Status ====
 
-// popup to every frame of the tab; the one with the activated video answers with a Status
+// popup, or background worker, to every frame of the tab; the one with the activated video answers with a Status
 export interface AskMessage {
     msg: 'ask';
 }

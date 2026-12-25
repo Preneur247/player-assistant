@@ -70,7 +70,7 @@ const SCROLLING_KEYS = new Set([
 ]);
 
 // what a key does: every action in the tables above, or a site's own
-type Action =
+export type Action =
     | (typeof STANDARD_KEYS)[keyof typeof STANDARD_KEYS]
     | (typeof ASSISTANT_KEYS)[keyof typeof ASSISTANT_KEYS]
     | SiteAction;

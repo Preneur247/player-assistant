@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runInNewContext } from 'node:vm';
-import type { ActiveMessage } from '../../src/shared/messages.ts';
+import type { ActiveMessage, CheckMessage } from '../../src/shared/messages.ts';
 import { test, expect, activate, askStatus, getToolbarState, getVideo, openVideoPage, DIST, VIDEO_SITE } from '../fixtures.ts';
 
 test('the toolbar icon is on only on tabs where Player Assistant is on', async ({ context, page, background }) => {
@@ -101,8 +101,9 @@ test('the popup opens on every tab, whether Player Assistant is off or on there'
 // script with a stand-in chrome API.
 test.describe('reports out of order', () => {
     // `finish` stands for the time Chrome takes to change the icon; `icons` lists the changes as they are done
-    const startWorker = (finish = async (icon: string) => {}) => {
-        let onMessage = (message: ActiveMessage, sender: object) => {};
+    // `answer`: what the frames answer the worker's question whether one has the video
+    const startWorker = (finish = async (icon: string) => {}, answer = async (): Promise<object | undefined> => undefined) => {
+        let onMessage = (message: ActiveMessage | CheckMessage, sender: object) => {};
         const icons: string[] = [];
         const chrome = {
             runtime: {
@@ -116,13 +117,14 @@ test.describe('reports out of order', () => {
                     icons.push(icon);
                 }
             },
-            tabs: { sendMessage: async () => {} }
+            tabs: { sendMessage: async (tabId: number, { msg }: { msg: string }) => msg == 'ask' ? answer() : undefined }
         };
         runInNewContext(readFileSync(path.join(DIST, 'background', 'background.js'), 'utf8'), { chrome });
         const report = (value: 'on' | 'off', id: string, turned_on_at: number) => {
             onMessage({ msg: 'action', value, frame: { id, turned_on_at } }, { tab: { id: 1 } });
         };
-        return { icons, report };
+        const check = () => onMessage({ msg: 'check' }, { tab: { id: 1 } });
+        return { icons, report, check };
     };
     const settle = () => new Promise((resolve) => setTimeout(resolve, 100)); // after every change
 
@@ -130,8 +132,7 @@ test.describe('reports out of order', () => {
         const { icons, report } = startWorker((icon) => new Promise((resolve) => setTimeout(resolve, icon == 'off' ? 30 : 0)));
         report('off', 'page', 1);
         report('on', 'page', 2);
-        await settle();
-        expect(icons).toEqual(['off', 'on']);
+        await expect.poll(() => icons).toEqual(['off', 'on']);
     });
 
     test('a change Chrome fails to make does not hold up the next one', async () => {
@@ -184,6 +185,29 @@ test.describe('reports out of order', () => {
         report('off', 'page', 1);
         await settle();
         expect(icons).toEqual(['off']);
+    });
+
+    test('a check turns the icon off when no frame has the video, also after the worker was restarted', async () => {
+        const { icons, check } = startWorker();
+        check();
+        await settle();
+        expect(icons).toEqual(['off']);
+    });
+
+    test('a check leaves the icon on when a frame still has the video', async () => {
+        const { icons, report, check } = startWorker(undefined, async () => ({}));
+        report('on', 'iframe', 1);
+        check();
+        await settle();
+        expect(icons).toEqual(['on']);
+    });
+
+    test('a check leaves the icon on when a video turns on before the frames have answered', async () => {
+        const { icons, report, check } = startWorker(undefined, () => new Promise((resolve) => setTimeout(resolve, 30, undefined)));
+        check();
+        report('on', 'page', 1);
+        await settle();
+        expect(icons).toEqual(['on']);
     });
 });
 

@@ -14,7 +14,7 @@ export interface Click {
 // ==== 1. Iframes ====
 
 // every iframe in this frame, also inside open shadow roots
-const getIframes = (root: ParentNode = document): HTMLIFrameElement[] =>
+export const getIframes = (root: ParentNode = document): HTMLIFrameElement[] =>
     [...root.querySelectorAll('*')].flatMap((element) => {
         if (element instanceof HTMLIFrameElement) return [element];
         return element.shadowRoot ? getIframes(element.shadowRoot) : [];

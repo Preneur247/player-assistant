@@ -122,6 +122,7 @@ test.describe('a click in any frame', () => {
     const FRAMES: Record<string, string> = {
         '/player': VIDEO,
         '/ad': '<p>ad</p>',
+        '/video-ad': VIDEO.replace('<video', '<video autoplay muted loop'),
         '/form': '<input style="width: 320px; height: 180px">',
         '/nested-player': `<iframe src="${OTHER_SITE}/player" style="${COVER}"></iframe>`,
         '/nested-ad': `<iframe src="${OTHER_SITE}/ad" style="${COVER}"></iframe>`
@@ -171,10 +172,12 @@ test.describe('a click in any frame', () => {
         { name: 'in an iframe of an iframe under another iframe', body: frame('/nested-player') + frame('/nested-ad') }
     ];
     for (const { name, body } of CASES) {
-        test(`turns on a video ${name}`, async ({ page, background }) => {
+        test(`turns on a video ${name}, and the shortcuts work at once`, async ({ page, background }) => {
             await open(page, body);
             await page.mouse.click(VIDEO_POINT.x, VIDEO_POINT.y);
             await expect.poll(() => getToolbarState(background, page)).toBe('on');
+            await page.keyboard.press('d');
+            expect(await getTimes(page)).toEqual([5]);
         });
     }
 
@@ -226,6 +229,14 @@ test.describe('a click in any frame', () => {
         await page.waitForTimeout(100); // the frames tell each other
     };
     for (const { name, body } of LAYOUTS) {
+        test(`the shortcuts keep working after a click in ${name}`, async ({ page, background }) => {
+            await open(page, body);
+            await clickVideoThenOutside(page, background);
+            await page.keyboard.press('d');
+            await expect.poll(() => getTimes(page)).toEqual([5]);
+            expect(await getToolbarState(background, page)).toBe('on');
+        });
+
         test(`with the setting on, a click in ${name} turns the video off`, async ({ page, background }) => {
             await turnOffOnClickOutside(background);
             await open(page, body);
@@ -236,6 +247,152 @@ test.describe('a click in any frame', () => {
             expect(await getTimes(page)).toEqual([0]);
         });
     }
+
+    test.describe('with the video in an iframe and a click in the page around it', () => {
+        const PLAYER = `<iframe src="${OTHER_SITE}/player" style="${COVER}" allowfullscreen></iframe>`;
+        const KEY_LISTENER = '<script>window.keys = []; window.addEventListener("keydown", (event) => keys.push([event.code, event.defaultPrevented]));</script>';
+        const getKeys = (page: Page) => page.evaluate('keys');
+
+        test('every kind of shortcut works, kept from the page as in the video\'s own frame', async ({ page, background }) => {
+            await open(page, `${KEY_LISTENER}${PLAYER}<div style="${BESIDE}">text</div>`);
+            await clickVideoThenOutside(page, background);
+            const video = page.frameLocator('iframe').locator('video');
+
+            await page.keyboard.press('e');
+            await page.keyboard.press('s');
+            await page.keyboard.press('5');
+            await expect.poll(() => getVideoState(video)).toMatchObject({ speed: 1.25, volume: 90, time: MEDIA_SECONDS / 2 });
+            await page.keyboard.press('m');
+            await expect.poll(async () => (await getVideoState(video)).muted).toBe(true);
+            await page.keyboard.press('Space');
+            await expect.poll(async () => (await getVideoState(video)).paused).toBe(false);
+            expect(await getKeys(page)).toEqual([['KeyM', false], ['Space', true]]);
+        });
+
+        test('F takes the video to fullscreen and back, long after the last click', async ({ page, background }) => {
+            const isFullscreen = () => page.evaluate(() => document.fullscreenElement !== null);
+            await open(page, `${PLAYER}<div style="${BESIDE}">text</div>`);
+            await clickVideoThenOutside(page, background);
+            await page.waitForTimeout(6000); // Chrome counts a click as recent for 5 seconds
+            await page.keyboard.press('f');
+            await expect.poll(isFullscreen).toBe(true);
+            await page.keyboard.press('f');
+            await expect.poll(isFullscreen).toBe(false);
+        });
+
+        test('typing into the page\'s text field leaves the video alone', async ({ page, background }) => {
+            await open(page, `${PLAYER}<input style="${BESIDE}">`);
+            await clickVideoThenOutside(page, background);
+            await page.keyboard.type('dad');
+            await expect(page.locator('input')).toHaveValue('dad');
+            expect(await getTimes(page)).toEqual([0]);
+        });
+
+        const LEAVING = [
+            { name: 'is removed', leave: (iframe: HTMLIFrameElement) => iframe.remove() },
+            { name: 'shows another page', leave: (iframe: HTMLIFrameElement) => { iframe.src = 'about:blank'; } },
+            { name: 'is hidden', leave: (iframe: HTMLIFrameElement) => { iframe.style.display = 'none'; } }
+        ];
+        for (const { name, leave } of LEAVING) {
+            test(`the page gets its keys back once the iframe ${name}`, async ({ page, background }) => {
+                await open(page, `${KEY_LISTENER}${PLAYER}<div style="${BESIDE}">text</div>`);
+                await clickVideoThenOutside(page, background);
+                await page.locator('iframe').evaluate(leave);
+                await expect.poll(() => getToolbarState(background, page)).toBe('off');
+                await page.keyboard.press('d');
+                expect(await getKeys(page)).toEqual([['KeyD', false]]);
+            });
+        }
+
+        // Chrome drops the report of a frame that is gone before the worker is awake, so the page around it must notice.
+        // The icon cannot be read once the worker restarted; it changes along with the keys.
+        const stopWorker = async (page: Page) => {
+            const devtools = await page.context().newCDPSession(page);
+            await devtools.send('ServiceWorker.enable');
+            await devtools.send('ServiceWorker.stopAllWorkers');
+            await page.waitForTimeout(500);
+        };
+        const PLACES = [
+            { name: 'in the page', body: PLAYER },
+            { name: 'inside a shadow root', body: inShadowRoot(PLAYER) }
+        ];
+        const LEAVING_ASLEEP = [
+            ...LEAVING,
+            {
+                name: 'is hidden, then removed',
+                leave: async (iframe: HTMLIFrameElement) => {
+                    iframe.style.display = 'none';
+                    await new Promise((resolve) => setTimeout(resolve, 1000));
+                    iframe.remove();
+                }
+            }
+        ];
+        for (const { name: place, body } of PLACES) {
+            for (const { name, leave } of LEAVING_ASLEEP) {
+                test(`with the worker asleep, the page gets its keys back once the iframe ${place} ${name}`, async ({ page, background }) => {
+                    await open(page, `${KEY_LISTENER}${body}<div style="${BESIDE}">text</div>`);
+                    await clickVideoThenOutside(page, background);
+                    await stopWorker(page);
+                    await page.locator('iframe').evaluate(leave);
+                    await page.waitForTimeout(500); // the worker wakes up and asks the frames
+                    await page.keyboard.press('d');
+                    expect(await getKeys(page)).toEqual([['KeyD', false]]);
+                });
+            }
+        }
+
+        test('with the worker asleep, the video stays on when another iframe is removed', async ({ page, background }) => {
+            await open(page, `${KEY_LISTENER}${PLAYER}${frame('/ad', BESIDE)}<p style="position: absolute; top: 400px">text</p>`);
+            await page.mouse.click(VIDEO_POINT.x, VIDEO_POINT.y);
+            await expect.poll(() => getToolbarState(background, page)).toBe('on');
+            await page.locator('p').click();
+            await stopWorker(page);
+            await page.locator('iframe').last().evaluate((iframe) => iframe.remove());
+            await page.waitForTimeout(500);
+            await page.keyboard.press('d');
+            await expect.poll(() => getTimes(page)).toEqual([5]);
+            expect(await getKeys(page)).toEqual([]);
+        });
+
+        test('a video that plays by itself gets the shortcuts, its iframe never clicked', async ({ page, background }) => {
+            await open(page, `${KEY_LISTENER}${frame('/video-ad')}<div style="${BESIDE}">text</div>`);
+            await expect.poll(() => getToolbarState(background, page)).toBe('on');
+            await page.keyboard.press('e');
+            await expect.poll(async () => (await getVideoState(page.frameLocator('iframe').locator('video'))).speed).toBe(1.25);
+            expect(await getKeys(page)).toEqual([]);
+        });
+
+        test('with "With Sound", a muted video that plays by itself leaves the page its keys', async ({ page, background }) => {
+            await setStorage(background, { turn_on_when: { video_playing: 'sound' } });
+            await open(page, `${KEY_LISTENER}${frame('/video-ad')}<div style="${BESIDE}">text</div>`);
+            await page.keyboard.press('Space');
+            await page.keyboard.press('d');
+            expect(await getKeys(page)).toEqual([['Space', false], ['KeyD', false]]);
+        });
+    });
+
+    test('the shortcuts work from an iframe added after the video was turned on', async ({ page, background }) => {
+        await open(page, VIDEO);
+        await page.mouse.click(VIDEO_POINT.x, VIDEO_POINT.y);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await page.evaluate((html) => document.body.insertAdjacentHTML('beforeend', html), frame('/ad', BESIDE));
+        await page.waitForTimeout(TOGGLE_WAIT); // give its content script time to load
+        await page.mouse.click(OUTSIDE_POINT.x, OUTSIDE_POINT.y);
+        await page.waitForTimeout(100);
+        await page.keyboard.press('d');
+        await expect.poll(() => getTimes(page)).toEqual([5]);
+    });
+
+    test('takes over from a video in another iframe, also under an iframe', async ({ page, background }) => {
+        await open(page, frame('/player', BESIDE) + frame('/player') + frame('/ad'));
+        await page.mouse.click(OUTSIDE_POINT.x, OUTSIDE_POINT.y);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await page.mouse.click(VIDEO_POINT.x, VIDEO_POINT.y);
+        await page.waitForTimeout(100);
+        await page.keyboard.press('d');
+        await expect.poll(() => getTimes(page)).toEqual([0, 5]);
+        expect(await getToolbarState(background, page)).toBe('on');
+    });
 
     test('is not passed on to the page\'s own scripts', async ({ page, background }) => {
         const listener = '<script>window.received = []; window.addEventListener("message", (event) => received.push(event.data), true);</script>';
@@ -803,11 +960,11 @@ test.describe('one video per tab', () => {
         await setVideo(frame, { currentTime: 12 });
         await page.waitForTimeout(TOGGLE_WAIT); // the iframe reports itself on, then the top page is told
 
-        // the top page keeps the keyboard, but its video was released
+        // the top page keeps the keyboard, but its video was released, so the key goes to the iframe's
         await page.keyboard.press('d');
+        await expect.poll(async () => (await askStatus(background, page))?.playback.time).toBe(17);
         expect((await getVideo(page, '#top')).time).toBe(0);
         expect(await getToolbarState(background, page)).toBe('on');
-        await expect.poll(async () => (await askStatus(background, page))?.playback.time).toBe(12);
     });
 });
 
