@@ -554,7 +554,7 @@ test.describe('several videos playing at once', () => {
     });
 });
 
-// a page like a feed: three videos playing in the page, the third started a second later, and one in an iframe
+// a page like a feed: three videos playing in the page, the third started last, and one in an iframe
 test('a page with several videos playing: the last started, the clicked or the replayed one is controlled', async ({ page, background }) => {
     await turnOffOnClickOutside(background);
     await openVideoPage(page, '/multi.html');
@@ -575,8 +575,13 @@ test('a page with several videos playing: the last started, the clicked or the r
     };
 
     await test.step('the video that starts last takes over', async () => {
+        // the iframe can load much later than the page
+        for (const video of [videos.a, videos.b, videos.d]) {
+            await expect.poll(async () => (await getVideoState(video)).time).toBeGreaterThan(0);
+        }
         await expect.poll(() => getToolbarState(background, page)).toBe('on');
-        await expect.poll(async () => (await getVideoState(videos.c)).paused).toBe(false);
+        await page.waitForTimeout(TOGGLE_WAIT); // give the content scripts time to load
+        await playVideo(page, {}, '#c');
         await page.waitForTimeout(TOGGLE_WAIT); // the others keep firing timeupdate
         expect(await findSeeked()).toEqual(['c']);
     });
