@@ -128,6 +128,8 @@ test.describe('Guide', () => {
         const popup = await openPopup(context, background, extensionId, page);
         await popup.getByRole('button', { name: 'Guide' }).click();
         await expect(popup.locator('.steps > li h4')).toHaveText(['Pin to toolbar', 'Turn it on', 'Press any shortcut']);
+        // the Video playing setting can change it
+        await expect(popup.locator('.steps')).toContainText('By default, it turns on when a video starts playing.');
     });
 
     test('lists every shortcut key', async ({ context, page, background, extensionId }) => {
