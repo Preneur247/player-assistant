@@ -83,15 +83,15 @@ export const keepSettingsUpToDate = async (onLoad: () => void) => {
 
 // ==== 3. Saving ====
 
-// saves a group as it is in `settings`; the content scripts pick it up from storage.onChanged
+// saves a group as it is in `settings`; the content scripts pick it up from storage.onChanged.
+// Fails when Chrome refuses it, as above 120 saves a minute
 export const saveSettings = (group: keyof Settings) => {
-    chrome.storage.sync.set({ [group]: settings[group] });
+    return chrome.storage.sync.set({ [group]: settings[group] });
 };
 
-// min excluded, so a value at or below it, or NaN, has no nearest valid step and gives null;
-// a value above max gives max
+// a value below min, or NaN, gives null; a value above max gives max
 const clampStep = (value: number, limit: Limit) => {
-    if (!(value > limit.min)) return null;
+    if (!(value >= limit.min)) return null;
     return Math.min(value, limit.max);
 };
 

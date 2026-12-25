@@ -3,7 +3,7 @@
 //   2. Player   the action runs on the Player each site script provides
 
 
-import { PLAYBACK_LIMITS } from '../shared/limits.ts';
+import { PLAYBACK_LIMITS, SLOWEST_SPEED, roundSpeed } from '../shared/limits.ts';
 import type { Limit } from '../shared/limits.ts';
 import type { Steps } from '../shared/settings.ts';
 
@@ -145,7 +145,12 @@ const clampPlayback = (value: number, limit: Limit) => {
 // time in seconds, never before the start
 const nextTime = (current: number, delta: number) => clampPlayback(current + delta, PLAYBACK_LIMITS.time);
 
-const nextSpeed = (current: number, delta: number) => clampPlayback(current + delta, PLAYBACK_LIMITS.speed);
+// a speed Chrome refuses goes on to 0 or the slowest
+const nextSpeed = (current: number, delta: number) => {
+    const speed = clampPlayback(roundSpeed(current + delta), PLAYBACK_LIMITS.speed);
+    if (speed == 0 || speed >= SLOWEST_SPEED) return speed;
+    return delta < 0 ? 0 : SLOWEST_SPEED;
+};
 
 // volume in whole percent (0-100)
 const nextVolume = (current: number, delta: number) => clampPlayback(current + delta, PLAYBACK_LIMITS.volume);

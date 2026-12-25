@@ -4,7 +4,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { test, expect, activate, getToolbarState, openVideoPage, DIST, VIDEO_SITE } from '../fixtures.ts';
+import type { ActiveMessage } from '../../src/shared/messages.ts';
+import { test, expect, activate, askStatus, getToolbarState, getVideo, openVideoPage, DIST, VIDEO_SITE } from '../fixtures.ts';
 
 test('the toolbar icon is on only on tabs where Player Assistant is on', async ({ context, page, background }) => {
     await openVideoPage(page, '/first-tab.html');
@@ -23,6 +24,55 @@ test('the toolbar icon stays on when another video on the page is clicked', asyn
     await page.click('#second');
     await page.waitForTimeout(600); // time for an "off" report to arrive, if one were sent
     expect(await getToolbarState(background, page)).toBe('on');
+});
+
+test.describe('with the controlled video in an iframe', () => {
+    test.beforeEach(async ({ page, background }) => {
+        await openVideoPage(page, '/frame.html');
+        await activate(page, background, page.frameLocator('#frame').locator('#first'));
+    });
+
+    test('the toolbar icon turns off when the page removes the iframe', async ({ page, background }) => {
+        await page.locator('#frame').evaluate((frame) => frame.remove());
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+    });
+
+    test('the toolbar icon turns off when the iframe loads another page', async ({ page, background }) => {
+        await page.locator('#frame').evaluate((frame: HTMLIFrameElement) => { frame.src = 'about:blank'; });
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+    });
+});
+
+test('one of two videos that start together in different frames stays on', async ({ page, background }) => {
+    for (let i = 0; i < 5; i++) {
+        await openVideoPage(page, '/frame.html');
+        await page.waitForTimeout(300); // the content scripts have loaded
+        await page.evaluate(() => {
+            document.querySelector('video')!.play();
+            document.querySelector('iframe')!.contentDocument!.querySelector('video')!.play();
+        });
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await page.waitForTimeout(300); // time for the frames to release their videos
+        expect(await askStatus(background, page)).not.toBeNull();
+    }
+});
+
+test.describe('in a browser that keeps pages', () => {
+    test.use({ keepsPages: true });
+
+    test('the toolbar icon is on after going back to a page whose video was on', async ({ page, background }) => {
+        await openVideoPage(page);
+        await activate(page, background);
+        await page.evaluate(() => { document.body.dataset.kept = 'yes'; });
+        await page.goto(`${VIDEO_SITE}/other.html`);
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+
+        await page.goBack({ waitUntil: 'commit' });
+        await expect(page.locator('body')).toHaveAttribute('data-kept', 'yes'); // not loaded again
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await page.keyboard.press('KeyE');
+        await expect.poll(async () => (await getVideo(page)).speed).toBe(1.25);
+    });
 });
 
 test('the toolbar icon is off again after the tab loads another page', async ({ page, background }) => {
@@ -45,6 +95,96 @@ test('the popup opens on every tab, whether Player Assistant is off or on there'
 
     await activate(page, background);
     expect(await getPopup()).toBe('/popup/popup.html');
+});
+
+// Chrome cannot be made to deliver reports late or to be slow at changing the icon, so these run the built worker
+// script with a stand-in chrome API.
+test.describe('reports out of order', () => {
+    // `finish` stands for the time Chrome takes to change the icon; `icons` lists the changes as they are done
+    const startWorker = (finish = async (icon: string) => {}) => {
+        let onMessage = (message: ActiveMessage, sender: object) => {};
+        const icons: string[] = [];
+        const chrome = {
+            runtime: {
+                onMessage: { addListener: (listener: typeof onMessage) => { onMessage = listener; } },
+                onInstalled: { addListener: () => {} }
+            },
+            action: {
+                setIcon: async ({ path }: { path: object }) => {
+                    const icon = JSON.stringify(path).includes('action-on') ? 'on' : 'off';
+                    await finish(icon);
+                    icons.push(icon);
+                }
+            },
+            tabs: { sendMessage: async () => {} }
+        };
+        runInNewContext(readFileSync(path.join(DIST, 'background', 'background.js'), 'utf8'), { chrome });
+        const report = (value: 'on' | 'off', id: string, turned_on_at: number) => {
+            onMessage({ msg: 'action', value, frame: { id, turned_on_at } }, { tab: { id: 1 } });
+        };
+        return { icons, report };
+    };
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 100)); // after every change
+
+    test('the icon ends on when Chrome takes longer to turn it off than on', async () => {
+        const { icons, report } = startWorker((icon) => new Promise((resolve) => setTimeout(resolve, icon == 'off' ? 30 : 0)));
+        report('off', 'page', 1);
+        report('on', 'page', 2);
+        await settle();
+        expect(icons).toEqual(['off', 'on']);
+    });
+
+    test('a change Chrome fails to make does not hold up the next one', async () => {
+        const { icons, report } = startWorker(async (icon) => { if (icon == 'off') throw new Error('No tab with id'); });
+        report('off', 'page', 1);
+        report('on', 'page', 2);
+        await settle();
+        expect(icons).toEqual(['on']);
+    });
+
+    test('an off report of a video another frame took over from leaves the icon on', async () => {
+        const { icons, report } = startWorker();
+        report('on', 'page', 1);
+        report('on', 'iframe', 2);
+        report('off', 'page', 1);
+        await settle();
+        expect(icons).toEqual(['on', 'on']);
+    });
+
+    test('the icon follows the video that turned on last, also when its report arrives first', async () => {
+        const { icons, report } = startWorker();
+        report('on', 'iframe', 2);
+        report('on', 'page', 1);
+        report('off', 'page', 1);
+        await settle();
+        expect(icons).toEqual(['on']);
+
+        report('off', 'iframe', 2);
+        await settle();
+        expect(icons).toEqual(['on', 'off']);
+    });
+
+    test('of two videos that turned on at the same time, one counts as the later in either order', async () => {
+        for (const [first, second] of [['a', 'b'], ['b', 'a']]) {
+            const { icons, report } = startWorker();
+            report('on', first, 1);
+            report('on', second, 1);
+            report('off', 'a', 1);
+            await settle();
+            expect(icons).not.toContain('off');
+
+            report('off', 'b', 1);
+            await settle();
+            expect(icons.at(-1)).toBe('off');
+        }
+    });
+
+    test('an off report turns the icon off after the worker was restarted', async () => {
+        const { icons, report } = startWorker();
+        report('off', 'page', 1);
+        await settle();
+        expect(icons).toEqual(['off']);
+    });
 });
 
 // Chromium cannot be made to update an extension loaded from a folder: reloading it unloads it, and a new version

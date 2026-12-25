@@ -49,6 +49,44 @@ test('opens on Status, and a click on a tab selects it', async ({ context, page,
     await expectSelected(popup, 'status');
 });
 
+// Chrome keeps the popup within 600 px, so its default zoom leaves it fewer CSS pixels
+for (const [zoom, height] of [['125%', 480], ['150%', 400]] as const) {
+    test(`keeps the footer in sight at ${zoom} zoom, and scrolls to the end of every tab and the Guide`, async ({ context, page, background, extensionId }) => {
+        await activate(page, background);
+        const popup = await openPopup(context, background, extensionId, page);
+        await popup.setViewportSize({
+            width: 360,
+            height
+        });
+
+        const expectFits = async (area: string, last: string) => {
+            const last_row = popup.locator(last).last();
+            await last_row.scrollIntoViewIfNeeded();
+            await expect(last_row).toBeInViewport({ ratio: 1 });
+            await expect(popup.locator('footer')).toBeInViewport({ ratio: 1 });
+            expect(await popup.evaluate(() => document.documentElement.scrollHeight)).toBe(height); // only the area scrolls
+
+            // the space around the area is kept below its last row
+            const space = await popup.locator(area).evaluate((area, last) => {
+                area.scrollTop = area.scrollHeight;
+                return area.getBoundingClientRect().bottom - [...area.querySelectorAll(last)].at(-1)!.getBoundingClientRect().bottom;
+            }, last);
+            expect(space).toBeGreaterThanOrEqual(13);
+        };
+
+        await expect(popup.locator('#status_video')).toBeVisible();
+        await expectFits('main', '.playback');
+        for (const row of await popup.locator('.row').all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(34);
+        await popup.click('#settings_tab');
+        await expectFits('main', '#settings .set_row');
+        await popup.click('#support_tab');
+        await expectFits('main', '.help_list');
+        for (const row of await popup.locator('.help_row').all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(36);
+        await popup.click('#guide_button');
+        await expectFits('.guide_content', '.shortcut');
+    });
+}
+
 test.describe('Guide', () => {
     // the Guide's amounts for seeking, speed and volume
     const getAmounts = (popup: Page) => popup.locator('[data-step]').allTextContents();
@@ -90,6 +128,8 @@ test.describe('Guide', () => {
         const popup = await openPopup(context, background, extensionId, page);
         await popup.getByRole('button', { name: 'Guide' }).click();
         await expect(popup.locator('.steps > li h4')).toHaveText(['Pin to toolbar', 'Turn it on', 'Press any shortcut']);
+        // the Video playing setting can change it
+        await expect(popup.locator('.steps')).toContainText('By default, it turns on when a video starts playing.');
     });
 
     test('lists every shortcut key', async ({ context, page, background, extensionId }) => {
@@ -206,22 +246,34 @@ test.describe('Settings', () => {
         await expectFields(popup, ['99999', '16', '6']);
     });
 
+    test('the smallest shortcut steps are 0.001 seconds, 0.001x and 1%', async ({ context, page, background, extensionId }) => {
+        const popup = await openSettings(context, background, extensionId, page);
+        for (const field of FIELDS) await enterStep(popup, field, '0.001');
+        await expectFields(popup, ['0.001', '0.001', '10']);
+        await enterStep(popup, '#volume_step', '1');
+        await expect.poll(() => getStorage(background)).toEqual({
+            steps: {
+                time: 0.001,
+                speed: 0.001,
+                volume: 1
+            }
+        });
+    });
+
     test('unusable input puts the current shortcut step back and saves nothing', async ({ context, page, background, extensionId }) => {
         await setStorage(background, { steps: { time: 7 } });
         const popup = await openSettings(context, background, extensionId, page);
-        for (const text of ['0', '-1', 'abc', '', '123456']) {
+        for (const text of ['0', '-1', 'abc', '', '123456', '12abc', '1e3', '1e-7', '0.0000001', '0.0001']) {
             await enterStep(popup, '#time_step', text);
             await expect(popup.locator('#time_step')).toHaveValue('7');
         }
         expect(await getStorage(background)).toEqual({ steps: { time: 7 } });
     });
 
-    test('− and + step by 5 seconds, 0.25x and 5%, never down to 0', async ({ context, page, background, extensionId }) => {
+    test('− and + step by 5 seconds, 0.25x and 5%', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
         await popup.locator('[data-key="time"] .step_up').click();
         await popup.locator('[data-key="speed"] .step_up').click();
-        await popup.locator('[data-key="volume"] .step_down').click();
-        await expectFields(popup, ['10', '0.5', '5']);
         await popup.locator('[data-key="volume"] .step_down').click();
         await expectFields(popup, ['10', '0.5', '5']);
         await expect.poll(() => getStorage(background)).toEqual({
@@ -269,12 +321,50 @@ test.describe('Settings', () => {
         });
     });
 
-    test('− leaves a step below the first multiple as it is', async ({ context, page, background, extensionId }) => {
-        await setStorage(background, { steps: { volume: 3 } });
+    test('below 5 seconds, 0.25x and 5%, − and + change the first digit by one, down to the smallest step', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
-        await popup.locator('[data-key="volume"] .step_down').click();
-        await expectFields(popup, ['5', '0.25', '3']);
-        expect(await getStorage(background)).toEqual({ steps: { volume: 3 } });
+        // the step after every click, until one leaves it as it is
+        const clickThrough = (key: string, button: string, last: string) =>
+            popup.locator(`[data-key="${key}"]`).evaluate((stepper, { button, last }) => {
+                const input = stepper.querySelector('input')!;
+                const steps: string[] = [];
+                while (input.value != last && steps.length < 50) {
+                    stepper.querySelector<HTMLElement>(button)!.click();
+                    steps.push(input.value);
+                }
+                return steps;
+            }, { button, last });
+
+        const hundredths = ['0.09', '0.08', '0.07', '0.06', '0.05', '0.04', '0.03', '0.02', '0.01'];
+        const thousandths = ['0.009', '0.008', '0.007', '0.006', '0.005', '0.004', '0.003', '0.002', '0.001'];
+        const tenths = ['0.9', '0.8', '0.7', '0.6', '0.5', '0.4', '0.3', '0.2', '0.1'];
+        const speeds = ['0.2', '0.1', ...hundredths, ...thousandths];
+        expect(await clickThrough('speed', '.step_down', '0.001')).toEqual(speeds);
+        expect(await clickThrough('speed', '.step_up', '0.5')).toEqual([...speeds.slice(0, -1).reverse(), '0.25', '0.5']);
+        expect(await clickThrough('time', '.step_down', '0.001')).toEqual(['4', '3', '2', '1', ...tenths, ...hundredths, ...thousandths]);
+        expect(await clickThrough('volume', '.step_down', '1')).toEqual(['5', '4', '3', '2', '1']);
+    });
+
+    test('a saved step shows a ✓ for a moment, and a refused one shakes', async ({ context, page, background, extensionId }) => {
+        await setStorage(background, { steps: { volume: 1 } });
+        const popup = await openSettings(context, background, extensionId, page);
+        const speed = popup.locator('[data-key="speed"]');
+        const volume = popup.locator('[data-key="volume"]');
+
+        await enterStep(popup, '#speed_step', '0.5');
+        await expect(speed).toHaveClass('stepper saved');
+        await expect(speed).toHaveClass('stepper');
+        await enterStep(popup, '#speed_step', '1e-7');
+        await expect(speed).toHaveClass('stepper refused');
+        await expect(speed).toHaveClass('stepper');
+        await expectFields(popup, ['5', '0.5', '1']);
+
+        await volume.locator('.step_down').click();
+        await expect(volume).toHaveClass('stepper refused');
+        await expectFields(popup, ['5', '0.5', '1']);
+        await volume.locator('.step_up').click();
+        await expect(volume).toHaveClass('stepper saved');
+        await expectFields(popup, ['5', '0.5', '2']);
     });
 
     test.describe('scrolling over a step', () => {
@@ -356,15 +446,17 @@ test.describe('Settings', () => {
         test('stops at the smallest and the largest step', async ({ context, page, background, extensionId }) => {
             await setStorage(background, {
                 steps: {
-                    time: 5,
+                    time: 0.001,
                     volume: 95
                 }
             });
             const popup = await openScrollable(context, background, extensionId, page);
-            await expectFields(popup, ['5', '0.25', '95']);
-            expect(await scrollBy(popup, 'time', [NOTCH, NOTCH])).toEqual(['5', '5']);
+            await expectFields(popup, ['0.001', '0.25', '95']);
+            expect(await scrollBy(popup, 'time', [NOTCH, NOTCH])).toEqual(['0.001', '0.001']);
             expect(await scrollBy(popup, 'volume', [-NOTCH, -NOTCH])).toEqual(['100', '100']);
-            await expect.poll(() => getSaves(popup)).toEqual([{ time: 5, speed: 0.25, volume: 100 }]);
+            await expect(popup.locator('[data-key="volume"]')).toHaveClass('stepper saved');
+            await expect(popup.locator('[data-key="time"]')).toHaveClass('stepper');
+            await expect.poll(() => getSaves(popup)).toEqual([{ time: 0.001, speed: 0.25, volume: 100 }]);
         });
 
         test('goes on from a typed value, and changes nothing elsewhere', async ({ context, page, background, extensionId }) => {
@@ -404,6 +496,7 @@ test.describe('Settings', () => {
         const popup = await openSettings(context, background, extensionId, page);
         await expectFields(popup, ['12', '0.5', '25']);
         await popup.getByRole('button', { name: 'Reset to defaults' }).click();
+        await expect(popup.locator('.stepper')).toHaveClass(Array(3).fill('stepper saved'));
         await expectFields(popup, ['5', '0.25', '10']);
         await expect.poll(() => getStorage(background)).toEqual({
             steps: {
@@ -412,6 +505,42 @@ test.describe('Settings', () => {
                 volume: 10
             }
         });
+    });
+
+    test('a setting Chrome refuses to save goes back to the stored one, and a step shows as refused', async ({ context, page, background, extensionId }) => {
+        await setStorage(background, { steps: { time: 7 } });
+        const popup = await openSettings(context, background, extensionId, page);
+        await expectFields(popup, ['7', '0.25', '10']);
+        await popup.evaluate(() => {
+            chrome.storage.sync.set = () => Promise.reject(new Error('refused'));
+        });
+        const time = popup.locator('[data-key="time"]');
+
+        await time.locator('.step_up').click();
+        await expect(time).toHaveClass('stepper refused');
+        await expectFields(popup, ['7', '0.25', '10']);
+        await expect(time).toHaveClass('stepper');
+
+        await enterStep(popup, '#time_step', '12');
+        await expect(time).toHaveClass('stepper refused');
+        await expectFields(popup, ['7', '0.25', '10']);
+        await expect(time).toHaveClass('stepper');
+
+        await time.hover();
+        await popup.mouse.wheel(0, -100);
+        await expect(time).toHaveClass('stepper refused');
+        await expectFields(popup, ['7', '0.25', '10']);
+
+        await popup.locator('#reset_steps').click();
+        await expect(popup.locator('.stepper')).toHaveClass(Array(3).fill('stepper refused'));
+        await expectFields(popup, ['7', '0.25', '10']);
+        await expect(popup.locator('[data-step]')).toHaveText(['7', '0.25', '10']);
+
+        await popup.locator('#video_out_of_view').click();
+        await expect(popup.locator('#video_out_of_view')).toHaveAttribute('aria-checked', 'false');
+        await popup.locator('#auto_on').click();
+        await popup.getByRole('menuitemradio', { name: 'Off' }).click();
+        await expect(popup.locator('#auto_on_value')).toHaveText('Any Video');
     });
 
     test('the menu opens with a check on the chosen option, and choosing one closes it', async ({ context, page, background, extensionId }) => {
@@ -559,7 +688,7 @@ test.describe('Support', () => {
 
     test('links to the store\'s reviews, the repository and the Ko-fi tip panel', async ({ context, page, background, extensionId }) => {
         const popup = await openSupport(context, background, extensionId, page);
-        await expect(popup.locator('#tip_link')).toHaveAttribute('href', 'https://ko-fi.com/V3Z72CNXCL/?hidefeed=true&widget=true&embed=true');
+        await expect(popup.locator('#tip_link')).toHaveAttribute('href', 'https://ko-fi.com/playerassistant/?hidefeed=true&widget=true&embed=true');
         await expect(popup.locator('#rate_link')).toHaveAttribute('href', 'https://chromewebstore.google.com/detail/igdagoipdgdcidbkflnildofndcbnfff/reviews');
         await expect(popup.locator('#github_link')).toHaveAttribute('href', 'https://github.com/Preneur247/player-assistant');
         for (const id of ['#rate_link', '#github_link', '#tip_link']) {
@@ -617,6 +746,41 @@ test.describe('Status', () => {
         await expect(popup.locator('#guide_view')).toBeVisible();
     });
 
+    test('shows how to turn a video on, on a page without a video', async ({ context, page, background, extensionId }) => {
+        await page.setContent('<p>No video here');
+        const popup = await openPopup(context, background, extensionId, page);
+        await expect(popup.locator('#status_empty')).toBeVisible();
+        await expect(popup.locator('#status_unavailable')).toBeHidden();
+    });
+
+    test('says so on a page Player Assistant does not run on, and the icon and Reload page reload it', async ({ context, page, background, extensionId }) => {
+        await page.goto('chrome://version');
+        const popup = await openPopup(context, background, extensionId, page);
+        await expect(popup.locator('#status_unavailable')).toBeVisible();
+        await expect(popup.locator('#status_unavailable h3')).toHaveText('Not available on this page');
+        await expect(popup.locator('#status_unavailable p')).toHaveText('Try loading this page again.');
+        await expect(popup.locator('#status_empty')).toBeHidden();
+        await expect(popup.locator('#status_video')).toBeHidden();
+
+        const reload_buttons = popup.getByRole('button', { name: 'Reload page' });
+        await expect(reload_buttons).toHaveCount(2);
+        for (const button of await reload_buttons.all()) {
+            const reloaded = page.waitForEvent('load');
+            await button.click();
+            await reloaded;
+        }
+    });
+
+    test('shows how to turn a video on once the tab loads a page Player Assistant runs on', async ({ context, page, background, extensionId }) => {
+        await page.goto('chrome://version');
+        const popup = await openPopup(context, background, extensionId, page);
+        await expect(popup.locator('#status_unavailable')).toBeVisible();
+
+        await openVideoPage(page);
+        await expect(popup.locator('#status_empty')).toBeVisible({ timeout: 1500 });
+        await expect(popup.locator('#status_unavailable')).toBeHidden();
+    });
+
     test('shows the controlled video and its playback', async ({ context, page, background, extensionId }) => {
         await setVideo(page, {
             currentTime: 12,
@@ -638,6 +802,22 @@ test.describe('Status', () => {
         await expect(popup.locator('#time_bar')).toHaveAttribute('style', 'width: 20%;');
     });
 
+    test('shows a muted video as Muted with an empty bar, and its volume again once unmuted', async ({ context, page, background, extensionId }) => {
+        await setVideo(page, { volume: 0.4 });
+        await activate(page, background);
+        const popup = await openPopup(context, background, extensionId, page);
+        const row = popup.locator('.row', { has: popup.locator('#volume_value') });
+        await expect(row.locator('.row_value')).toHaveText('40%');
+
+        await setVideo(page, { muted: true });
+        await expect(row.locator('.row_value')).toHaveText('Muted', { timeout: 1500 });
+        await expect(popup.locator('#volume_bar')).toHaveAttribute('style', 'width: 0%;');
+
+        await setVideo(page, { muted: false });
+        await expect(row.locator('.row_value')).toHaveText('40%', { timeout: 1500 });
+        await expect(popup.locator('#volume_bar')).toHaveAttribute('style', 'width: 40%;');
+    });
+
     test('follows the video while open', async ({ context, page, background, extensionId }) => {
         await activate(page, background);
         const popup = await openPopup(context, background, extensionId, page);
@@ -645,6 +825,8 @@ test.describe('Status', () => {
 
         await setVideo(page, { playbackRate: 2 });
         await expect(popup.locator('#speed_value')).toHaveText('2', { timeout: 1500 });
+        await setVideo(page, { playbackRate: 0.7000000000000001 });
+        await expect(popup.locator('#speed_value')).toHaveText('0.7', { timeout: 1500 });
         await playVideo(page);
         await expect(popup.locator('#play_word')).toHaveText('Playing', { timeout: 1500 });
     });
@@ -657,6 +839,42 @@ test.describe('Status', () => {
         await expect(popup.locator('#cover_letter')).toHaveText('v');
     });
 });
+
+// plays a 320x180 picture, its left half in one color and its right half in the other, in the first video, whose own
+// media has sound only, and waits until it is drawn
+const playPicture = (page: Page, left: string, right: string) => page.locator('#first').evaluate(async (video: HTMLVideoElement, colors) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 180;
+    const context = canvas.getContext('2d')!;
+    const drawn = new Promise((resolve) => video.requestVideoFrameCallback(resolve));
+    video.srcObject = canvas.captureStream();
+    colors.forEach((color, i) => {
+        context.fillStyle = color;
+        context.fillRect(i * 160, 0, 160, 180);
+    });
+    await video.play();
+    await drawn;
+}, [left, right]);
+
+// an image's size, and the colors in the middle of its left and right halves, as [red, green, blue]
+const readImage = (page: Page, src: string) => page.evaluate(async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const getColor = (x: number) => [...context.getImageData(canvas.width * x, canvas.height / 2, 1, 1).data.slice(0, 3)];
+    return {
+        width: canvas.width,
+        height: canvas.height,
+        left: getColor(0.25),
+        right: getColor(0.75)
+    };
+}, src);
 
 test.describe('video details', () => {
     test('give the page\'s title, the site, and the site\'s icon for a video with no thumbnail', async ({ page, background }) => {
@@ -698,6 +916,31 @@ test.describe('video details', () => {
         expect((await askStatus(background, page))!.details.cover).toEqual({
             src: VIDEO_SITE + '/poster.png',
             kind: 'thumbnail'
+        });
+    });
+
+    test('give the video\'s current frame as the thumbnail without artwork or a poster', async ({ page, background }) => {
+        await playPicture(page, 'red', 'blue');
+        await activate(page, background);
+        const { cover } = (await askStatus(background, page))!.details;
+        expect(cover.kind).toBe('thumbnail');
+        expect(cover.src).toMatch(/^data:image\/jpeg/);
+
+        const { width, height, left, right } = await readImage(page, cover.src);
+        expect([width, height]).toEqual([640, 360]);
+        // about red and blue, since a video and a JPEG both change colors a little
+        expect(left[0]).toBeGreaterThan(200);
+        expect(left[2]).toBeLessThan(50);
+        expect(right[0]).toBeLessThan(50);
+        expect(right[2]).toBeGreaterThan(200);
+    });
+
+    test('give the site\'s icon for a video drawn all black, as a protected one is', async ({ page, background }) => {
+        await playPicture(page, 'black', 'black');
+        await activate(page, background);
+        expect((await askStatus(background, page))!.details.cover).toEqual({
+            src: VIDEO_SITE + '/favicon.ico',
+            kind: 'site-icon'
         });
     });
 

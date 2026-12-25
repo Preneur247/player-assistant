@@ -15,7 +15,7 @@ Player Assistant is a **Chrome extension** which acts as an auxiliary tool for *
         | <img src="./.github/assets/action-off-32.png" width="24" alt="Off"> | Indicates that Player Assistant has NOT been enabled on the current page |
 
 2. Turn it on
-    + It turns on automatically when a video starts playing.
+    + By default, it turns on when a video starts playing.
     + You can also click a video to turn it on or switch to it.
     <dl><dd><em>Player Assistant controls only one video at a time.</em></dd></dl>
 
@@ -47,9 +47,15 @@ Player Assistant is a **Chrome extension** which acts as an auxiliary tool for *
 Click the toolbar icon to open the popup on any page.
 <img src="./.github/assets/popup.gif" width="700" alt="Opening the popup from the toolbar icon, then Settings, Support and the Guide">
 
+### Videos on your computer
+Chrome keeps extensions off local files until you allow it:
+1. Open `chrome://extensions`
+2. Click **Details** under Player Assistant
+3. Turn on **Allow access to file URLs**
+
 ## Feedback & Support
 Found a bug, or have an idea for a site or a shortcut? [Send feedback](https://forms.gle/6r7diaLqmvScGToE6). We read every message. <br>
-Player Assistant is free and open source. If it makes your videos easier to watch, you can [support it on Ko-fi](https://ko-fi.com/V3Z72CNXCL) to keep it going.
+Player Assistant is free and open source. If it makes your videos easier to watch, you can [support it on Ko-fi](https://ko-fi.com/playerassistant) to keep it going.
 
 # License
 Copyright (C) 2020-2026 Preneur247

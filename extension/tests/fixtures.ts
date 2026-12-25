@@ -111,14 +111,19 @@ const serveNetflix = (route: Route) => {
 // ==== Fixtures ====
 
 export const test = base.extend<{
+    keepsPages: boolean;
     context: BrowserContext;
     background: Worker; // the extension's service worker
     extensionId: string;
 }>({
+    // whether the browser keeps a page it leaves and shows it again on going back, as Chrome does (its back/forward
+    // cache); Playwright turns this off
+    keepsPages: [false, { option: true }],
     // a fresh browser, and so fresh storage, for every test
-    context: async ({}, use) => {
+    context: async ({ keepsPages }, use) => {
         const context = await chromium.launchPersistentContext('', {
             channel: 'chromium', // the full Chromium, which runs extensions also when headless
+            ignoreDefaultArgs: keepsPages ? ['--disable-back-forward-cache'] : [],
             args: [
                 `--disable-extensions-except=${DIST}`,
                 `--load-extension=${DIST}`,

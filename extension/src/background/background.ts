@@ -1,7 +1,8 @@
 // Service worker.
 //   1. Toolbar icon        each tab's icon follows whether Player Assistant is on in it
 //   2. Settings migration  moves the settings an older version stored to where they are now
-import type { ActiveMessage, ReleaseMessage } from '../shared/messages.ts';
+import { isOlder } from '../shared/messages.ts';
+import type { ActiveFrame, ActiveMessage, ReleaseMessage } from '../shared/messages.ts';
 import type { Settings } from '../shared/settings.ts';
 
 
@@ -17,21 +18,50 @@ const ICON_OFF = {
     32: '../assets/action-off-32.png'
 };
 
-chrome.runtime.onMessage.addListener((message: ActiveMessage, sender) => {
-    const tabId = sender.tab?.id;
-    if (message.msg != 'action' || (message.value != 'on' && message.value != 'off') || tabId === undefined) return;
+// the last icon change of each tab: Chrome may finish two in another order than it was asked to, so each waits for
+// the one before, done or failed
+const icon_queues = new Map<number, Promise<void>>();
 
-    const on = message.value == 'on';
-    chrome.action.setIcon({
-        path: on ? ICON_ON : ICON_OFF,
+const setIcon = (tabId: number, path: typeof ICON_ON) => {
+    const change = () => chrome.action.setIcon({
+        path,
         tabId
     });
-    if (on) {
-        chrome.tabs.sendMessage<ReleaseMessage>(tabId, {
-            msg: 'release',
-            keep: message.frame
-        }).catch(() => {}); // a tab whose frames have all gone has no one to tell
-    }
+    const last_change = icon_queues.get(tabId) ?? Promise.resolve();
+    icon_queues.set(tabId, last_change.then(change, change));
+};
+
+// the frame each tab's icon follows: the one that turned on last, until it turns off. Reports from two frames can
+// arrive in either order. Forgotten when Chrome stops the worker, after which the next report counts whatever its
+// frame.
+const active_frames = new Map<number, ActiveFrame>();
+
+const onTurnedOn = (tabId: number, frame: ActiveFrame) => {
+    const active_frame = active_frames.get(tabId);
+    if (active_frame && isOlder(frame, active_frame)) return;
+
+    active_frames.set(tabId, frame);
+    setIcon(tabId, ICON_ON);
+    chrome.tabs.sendMessage<ReleaseMessage>(tabId, {
+        msg: 'release',
+        frame
+    }).catch(() => {}); // a tab whose frames have all gone has no one to tell
+};
+
+const onTurnedOff = (tabId: number, frame: ActiveFrame) => {
+    const active_frame = active_frames.get(tabId);
+    if (active_frame && frame.id != active_frame.id) return;
+
+    active_frames.delete(tabId);
+    setIcon(tabId, ICON_OFF);
+};
+
+chrome.runtime.onMessage.addListener((message: ActiveMessage, sender) => {
+    const tabId = sender.tab?.id;
+    if (message.msg != 'action' || tabId === undefined) return;
+
+    if (message.value == 'on') onTurnedOn(tabId, message.frame);
+    else if (message.value == 'off') onTurnedOff(tabId, message.frame);
 });
 
 

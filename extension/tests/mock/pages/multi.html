@@ -10,13 +10,10 @@
 </head>
 <body>
     <div id="outside">outside the videos</div>
-    <!-- muted, looping autoplay, as feeds and background videos do; #c starts a second later -->
+    <!-- muted, looping autoplay, as feeds and background videos do; the test starts #c -->
     <video id="a" src="/media.wav" muted autoplay loop></video>
     <video id="b" src="/media.wav" muted autoplay loop></video>
     <video id="c" src="/media.wav" muted loop></video>
     <iframe id="frame" src="/multi-frame.html" width="360" height="220"></iframe>
-    <script>
-        setTimeout(() => document.getElementById('c').play(), 1000);
-    </script>
 </body>
 </html>

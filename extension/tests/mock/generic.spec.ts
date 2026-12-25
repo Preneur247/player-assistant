@@ -554,7 +554,7 @@ test.describe('several videos playing at once', () => {
     });
 });
 
-// a page like a feed: three videos playing in the page, the third started a second later, and one in an iframe
+// a page like a feed: three videos playing in the page, the third started last, and one in an iframe
 test('a page with several videos playing: the last started, the clicked or the replayed one is controlled', async ({ page, background }) => {
     await turnOffOnClickOutside(background);
     await openVideoPage(page, '/multi.html');
@@ -575,8 +575,13 @@ test('a page with several videos playing: the last started, the clicked or the r
     };
 
     await test.step('the video that starts last takes over', async () => {
+        // the iframe can load much later than the page
+        for (const video of [videos.a, videos.b, videos.d]) {
+            await expect.poll(async () => (await getVideoState(video)).time).toBeGreaterThan(0);
+        }
         await expect.poll(() => getToolbarState(background, page)).toBe('on');
-        await expect.poll(async () => (await getVideoState(videos.c)).paused).toBe(false);
+        await page.waitForTimeout(TOGGLE_WAIT); // give the content scripts time to load
+        await playVideo(page, {}, '#c');
         await page.waitForTimeout(TOGGLE_WAIT); // the others keep firing timeupdate
         expect(await findSeeked()).toEqual(['c']);
     });
@@ -685,6 +690,42 @@ test.describe('shortcuts', () => {
         await setVideo(page, { playbackRate: 0.1 });
         await page.keyboard.press('q');
         expect((await getVideo(page)).speed).toBe(0);
+    });
+
+    // once the page has the stored step, with the speed back at 1
+    const setSpeedStep = async (page: Page, background: Worker, step: number) => {
+        await setStorage(background, { steps: { speed: step } });
+        await expect(async () => {
+            await setVideo(page, { playbackRate: 1 });
+            await page.keyboard.press('e');
+            expect((await getVideo(page)).speed).toBe(1 + step);
+        }).toPass();
+        await page.keyboard.press('r');
+    };
+
+    const pressForSpeeds = async (page: Page, key: string, times: number) => {
+        const speeds: number[] = [];
+        for (let i = 0; i < times; i++) {
+            await page.keyboard.press(key);
+            speeds.push((await getVideo(page)).speed);
+        }
+        return speeds;
+    };
+
+    test('a decimal speed step adds up as on paper, down to 0 and back', async ({ page, background }) => {
+        await setSpeedStep(page, background, 0.1);
+        expect(await pressForSpeeds(page, 'q', 11)).toEqual([0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1, 0, 0]);
+        expect(await pressForSpeeds(page, 'e', 11)).toEqual([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1]);
+
+        await setSpeedStep(page, background, 0.125);
+        expect(await pressForSpeeds(page, 'q', 8)).toEqual([0.875, 0.75, 0.625, 0.5, 0.375, 0.25, 0.125, 0]);
+    });
+
+    test('E and Q pass over the speeds between 0 and 0.0625, which Chrome refuses', async ({ page, background }) => {
+        await setSpeedStep(page, background, 0.05);
+        await setVideo(page, { playbackRate: 0.1 });
+        expect(await pressForSpeeds(page, 'q', 2)).toEqual([0, 0]);
+        expect(await pressForSpeeds(page, 'e', 2)).toEqual([0.0625, 0.1125]);
     });
 
     test('W and S change the volume by the volume step within 0-100%, and unmute', async ({ page }) => {

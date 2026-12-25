@@ -8,8 +8,8 @@
 
 
 import { DEFAULT_SETTINGS, settings, loadSettings, saveSettings, changeStep } from '../shared/settings.ts';
-import type { Steps, TurnOffWhen, VideoPlaying } from '../shared/settings.ts';
-import { PLAYBACK_LIMITS } from '../shared/limits.ts';
+import type { Settings, Steps, TurnOffWhen, VideoPlaying } from '../shared/settings.ts';
+import { PLAYBACK_LIMITS, roundSpeed } from '../shared/limits.ts';
 import type { AskMessage, Details, Playback, Status } from '../shared/messages.ts';
 
 
@@ -39,7 +39,7 @@ const ASK_INTERVAL = 500; // ms
 const BARS = Object.freeze({
     time: (playback: Playback) => [playback.time, playback.duration],
     speed: (playback: Playback) => [playback.speed, PLAYBACK_LIMITS.speed.max],
-    volume: (playback: Playback) => [playback.volume, PLAYBACK_LIMITS.volume.max]
+    volume: (playback: Playback) => [playback.muted ? 0 : playback.volume, PLAYBACK_LIMITS.volume.max]
 });
 
 // m:ss, or h:mm:ss from an hour; --:-- for a time the video does not know, such as a live stream's duration
@@ -54,8 +54,8 @@ const formatTime = (seconds: number) => {
 // each row's value and the unit after it
 const LABELS = Object.freeze({
     time: (playback: Playback) => [formatTime(playback.time), '/ ' + formatTime(playback.duration)],
-    speed: (playback: Playback) => [String(playback.speed), 'x'],
-    volume: (playback: Playback) => [String(Math.round(playback.volume)), '%']
+    speed: (playback: Playback) => [String(roundSpeed(playback.speed)), 'x'],
+    volume: (playback: Playback) => (playback.muted ? ['Muted', ''] : [String(Math.round(playback.volume)), '%'])
 });
 
 const setText = (id: string, text: string) => {
@@ -94,21 +94,33 @@ const showPlayback = (playback: Playback) => {
     }
 };
 
-// null when no frame of the tab answers: no video is turned on, or the page runs no content script
-const showStatus = (status: Status | null) => {
-    document.getElementById('status_empty')!.hidden = status != null;
-    document.getElementById('status_video')!.hidden = status == null;
-    if (!status) return;
+// the tab's areas: the controlled video, how to turn one on, and a page Player Assistant does not run on
+const STATUS_AREAS = ['status_video', 'status_empty', 'status_unavailable'] as const;
+
+const showArea = (shown: (typeof STATUS_AREAS)[number]) => {
+    for (const id of STATUS_AREAS) document.getElementById(id)!.hidden = id != shown;
+};
+
+const showStatus = (status: Status) => {
+    showArea('status_video');
     showDetails(status.details);
     showPlayback(status.playback);
 };
 
-// asks the tab's content scripts for a Status; the frame with the activated video answers
+// in Chrome's error when no frame of the tab runs a content script: the page was open before the extension was
+// installed or updated, or Chrome does not let extensions run on it
+const NO_CONTENT_SCRIPT = 'Receiving end does not exist';
+
+// asks the tab's content scripts for a Status; the frame with the activated video answers, and with none turned on
+// Chrome gives another error
 const askStatus = () => {
     chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
         if (tab?.id === undefined) return;
         chrome.tabs.sendMessage<AskMessage, Status | undefined>(tab.id, { msg: 'ask' }, (status) => {
-            showStatus(!chrome.runtime.lastError && status ? status : null);
+            const error = chrome.runtime.lastError?.message;
+            if (error?.includes(NO_CONTENT_SCRIPT)) showArea('status_unavailable');
+            else if (error || !status) showArea('status_empty');
+            else showStatus(status);
         });
     });
 };
@@ -118,6 +130,10 @@ const initStatus = () => {
     const image = document.getElementById('cover_image') as HTMLImageElement;
     image.addEventListener('error', () => { image.hidden = true; });
     document.getElementById('status_guide')!.addEventListener('click', () => showGuide(true));
+    // the icon and the button below it reload the tab the popup was opened on
+    for (const button of document.querySelectorAll('.reload')) {
+        button.addEventListener('click', () => chrome.tabs.reload());
+    }
     askStatus();
     setInterval(askStatus, ASK_INTERVAL);
 };
@@ -130,30 +146,83 @@ const SWITCH_KEYS = Object.keys(DEFAULT_SETTINGS.turn_off_when) as (keyof TurnOf
 const SCROLL_DISTANCE = 60; // px scrolled for each change of a step
 const SCROLL_PAUSE = 200; // ms without scrolling that end a scroll
 
+// saves a group, or shows the stored settings again when Chrome refuses it; gives whether it was saved
+const save = async (group: keyof Settings) => {
+    try {
+        await saveSettings(group);
+        return true;
+    } catch {
+        await loadSettings();
+        showSettings();
+        return false;
+    }
+};
+
 const showSteps = () => {
     for (const key of STEP_KEYS) (document.getElementById(key + '_step') as HTMLInputElement).value = String(settings.steps[key]);
     showGuideAmounts();
 };
 
-// saves the step, or puts the current one back when it cannot be used
-const enterStep = (key: keyof Steps, value: number) => {
-    if (changeStep(key, value)) saveSettings('steps');
-    showSteps();
+// plays the animation of a saved or a refused step; popup.css has both
+const showResult = (stepper: HTMLElement, result: 'saved' | 'refused') => {
+    stepper.classList.remove('saved', 'refused');
+    void stepper.offsetWidth; // applies the removal, so an animation still playing starts again
+    stepper.classList.add(result);
 };
 
-// the next multiple of the stepper's increment above (1) or below (-1) the current step: from 6 by 5s, 10 or 5
+// saves the steps and shows the result on the steppers they were changed from
+const saveSteps = async (...steppers: HTMLElement[]) => {
+    const result = await save('steps') ? 'saved' : 'refused';
+    for (const stepper of steppers) showResult(stepper, result);
+};
+
+// shows and saves the typed step, or puts the current one back when it cannot be used
+const enterStep = (stepper: HTMLElement, value: number) => {
+    const usable = changeStep(stepper.dataset.key as keyof Steps, value);
+    showSteps();
+    if (usable) saveSteps(stepper);
+    else showResult(stepper, 'refused');
+};
+
+// the step with its first digit one up (1) or down (-1): from 0.25, 0.3 or 0.2, and down from 0.1, 0.09
+const changeFirstDigit = (step: number, direction: number) => {
+    const [digits, exponent] = step.toExponential().split('e').map(Number); // 0.25 is 2.5e-1
+    if (direction > 0) return Number(`${Math.floor(digits) + 1}e${exponent}`);
+    if (digits == 1) return Number(`9e${exponent - 1}`);
+    return Number(`${Math.ceil(digits) - 1}e${exponent}`);
+};
+
+// the next multiple of the stepper's increment above (1) or below (-1) the current step: from 6 by 5s, 10 or 5;
+// below the increment, the next first digit
 const getNextStep = (stepper: HTMLElement, direction: number) => {
     const increment = Number(stepper.dataset.increment);
-    const count = settings.steps[stepper.dataset.key as keyof Steps] / increment;
-    const next_count = direction > 0 ? Math.floor(count) + 1 : Math.ceil(count) - 1;
+    const step = settings.steps[stepper.dataset.key as keyof Steps];
+    if (step < increment || (step == increment && direction < 0)) {
+        return Math.min(changeFirstDigit(step, direction), increment);
+    }
+    const next_count = direction > 0 ? Math.floor(step / increment) + 1 : Math.ceil(step / increment) - 1;
     return next_count * increment;
+};
+
+// changes the step without saving it; false when it stays as it is, at the smallest or the largest
+const moveStep = (stepper: HTMLElement, direction: number) => {
+    const key = stepper.dataset.key as keyof Steps;
+    const step = settings.steps[key];
+    changeStep(key, getNextStep(stepper, direction));
+    return settings.steps[key] != step;
+};
+
+const pressStep = (stepper: HTMLElement, direction: number) => {
+    const moved = moveStep(stepper, direction);
+    showSteps();
+    if (moved) saveSteps(stepper);
+    else showResult(stepper, 'refused');
 };
 
 // Scrolling up over a stepper raises its step and scrolling down lowers it: once when the scroll starts, so one notch
 // of any mouse wheel counts, then once every SCROLL_DISTANCE. The step is saved when the scroll ends, since sync
 // storage limits how often it is written.
 const initScroll = (stepper: HTMLElement) => {
-    const key = stepper.dataset.key as keyof Steps;
     let scroll_timer: number | undefined; // set while scrolling
     let distance = 0; // px scrolled since the last change, positive downwards
     let changed = false;
@@ -162,8 +231,9 @@ const initScroll = (stepper: HTMLElement) => {
         clearTimeout(scroll_timer);
         scroll_timer = undefined;
         distance = 0;
-        if (changed) saveSettings('steps');
+        if (!changed) return;
         changed = false;
+        saveSteps(stepper);
     };
 
     stepper.addEventListener('wheel', (event) => {
@@ -179,29 +249,32 @@ const initScroll = (stepper: HTMLElement) => {
         if (!starting && Math.abs(distance) < SCROLL_DISTANCE) return;
         const direction = distance < 0 ? 1 : -1;
         distance = 0;
-        const step = settings.steps[key];
-        changeStep(key, getNextStep(stepper, direction));
-        if (settings.steps[key] == step) return;
+        if (!moveStep(stepper, direction)) return;
         changed = true;
         showSteps();
     });
     window.addEventListener('pagehide', endScroll);
 };
 
+// digits with at most one decimal point; NaN for any other text, such as 1e-7
+const readNumber = (text: string) => /^(\d+\.?\d*|\.\d+)$/.test(text.trim()) ? Number(text) : NaN;
+
 const initSteps = () => {
     for (const stepper of document.querySelectorAll<HTMLElement>('.stepper')) {
-        const key = stepper.dataset.key as keyof Steps;
         const input = stepper.querySelector('input')!;
         // on Enter and on leaving the field
-        input.addEventListener('change', () => enterStep(key, parseFloat(input.value)));
-        stepper.querySelector('.step_down')!.addEventListener('click', () => enterStep(key, getNextStep(stepper, -1)));
-        stepper.querySelector('.step_up')!.addEventListener('click', () => enterStep(key, getNextStep(stepper, 1)));
+        input.addEventListener('change', () => enterStep(stepper, readNumber(input.value)));
+        stepper.querySelector('.step_down')!.addEventListener('click', () => pressStep(stepper, -1));
+        stepper.querySelector('.step_up')!.addEventListener('click', () => pressStep(stepper, 1));
+        stepper.addEventListener('animationend', (event) => {
+            if (event.animationName == 'step_saved' || event.animationName == 'step_refused') stepper.classList.remove('saved', 'refused');
+        });
         initScroll(stepper);
     }
     document.getElementById('reset_steps')!.addEventListener('click', () => {
         Object.assign(settings.steps, DEFAULT_SETTINGS.steps);
-        saveSettings('steps');
         showSteps();
+        saveSteps(...document.querySelectorAll<HTMLElement>('.stepper'));
     });
 };
 
@@ -241,8 +314,8 @@ const initChoice = () => {
     for (const option of getChoices()) {
         option.addEventListener('click', () => {
             settings.turn_on_when.video_playing = option.dataset.value as VideoPlaying;
-            saveSettings('turn_on_when');
             showChoice();
+            save('turn_on_when');
             closeMenu(true);
         });
     }
@@ -269,8 +342,8 @@ const initSwitches = () => {
     for (const key of SWITCH_KEYS) {
         document.getElementById(key)!.addEventListener('click', () => {
             settings.turn_off_when[key] = !settings.turn_off_when[key];
-            saveSettings('turn_off_when');
             showSwitches();
+            save('turn_off_when');
         });
     }
 };
@@ -297,7 +370,7 @@ const initSettings = async () => {
 const STORE_URL = 'https://chromewebstore.google.com/detail/igdagoipdgdcidbkflnildofndcbnfff';
 
 const LINKS = Object.freeze({
-    tip_link: 'https://ko-fi.com/V3Z72CNXCL/?hidefeed=true&widget=true&embed=true',
+    tip_link: 'https://ko-fi.com/playerassistant/?hidefeed=true&widget=true&embed=true',
     rate_link: STORE_URL + '/reviews',
     github_link: 'https://github.com/Preneur247/player-assistant'
 });

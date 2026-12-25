@@ -3,6 +3,8 @@
     --red-dark: #b00c12;
     --red-tint: #fdecec;
     --red-line: #f6c9cb;
+    --green: #1a8f4c;
+    --green-tint: #e3f5ea;
     --soft: #f4f4f4;
     --ink: #262626;
     --muted: #767676;
@@ -23,6 +25,15 @@ body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", sans-serif;
     color: var(--ink);
     background: #fff;
+}
+
+/* Chrome keeps the popup within 600 px, which its default zoom turns into fewer CSS pixels: 480 at 125%. The popup
+   then takes the height there is and its main area scrolls. Not below 300 px, as while Chrome opens the popup,
+   which sizes its window to the body. */
+@media (min-height: 300px) and (max-height: 539px) {
+    body {
+        height: 100vh;
+    }
 }
 
 button {
@@ -104,15 +115,17 @@ nav svg .knob {
     display: none;
 }
 
-/* main area of the selected tab */
+/* main area of the selected tab, which fills it, or is as high as it needs and scrolls */
 
 main {
     flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     padding: 14px 16px;
     overflow: auto;
 }
 
-/* Status with no video turned on */
+/* Status with no video turned on, and on a page Player Assistant does not run on */
 
 /* in the middle of the tab */
 .status_empty {
@@ -161,11 +174,11 @@ main {
     color: var(--muted);
 }
 
-.guide_link {
+.status_button {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    margin-top: 18px;
+    margin-top: 14px;
     padding: 8px 14px;
     border: 1.5px solid var(--red-line);
     border-radius: 99px;
@@ -188,10 +201,6 @@ main {
 
 /* Status of the controlled video: its cover, with the title and site over it, then a row each for time, speed
    and volume, which share the rest of the height */
-
-#status {
-    height: 100%;
-}
 
 #status_video {
     display: flex;
@@ -261,7 +270,7 @@ main {
 /* playing or paused, at the top right of the cover */
 .play_state {
     position: absolute;
-    top: 0.5px;
+    top: 8px;
     right: 8px;
     z-index: 1;
     display: flex;
@@ -316,6 +325,7 @@ main {
 /* the label, bar and value centered on one line */
 .row {
     flex: 1;
+    min-height: 34px;
     display: grid;
     grid-template-columns: 62px 1fr auto;
     align-items: center;
@@ -350,6 +360,11 @@ main {
     font-size: 11px;
     font-weight: 600;
     color: var(--muted);
+}
+
+/* no gap after a value without a unit */
+.row_value small:empty {
+    display: none;
 }
 
 .bar {
@@ -435,10 +450,106 @@ main {
 }
 
 .stepper .unit {
+    position: relative;
     width: 20px;
     padding-left: 3px;
     font-size: 11.5px;
     color: var(--muted);
+}
+
+/* in place of the unit while a saved step shows */
+.stepper .unit::after {
+    content: "✓" / "";
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--green);
+    opacity: 0;
+}
+
+.stepper.saved {
+    animation: step_saved .9s ease-out;
+}
+
+.stepper.saved .unit {
+    animation: unit_away .9s;
+}
+
+.stepper.saved .unit::after {
+    animation: check_pop .9s ease-out;
+}
+
+.stepper.refused {
+    animation: step_shake .36s ease-in-out, step_refused .7s ease-out;
+}
+
+.stepper.refused input {
+    animation: value_refused .7s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stepper.refused {
+        animation: step_refused .7s ease-out;
+    }
+}
+
+@keyframes step_saved {
+    0%, 60% {
+        border-color: var(--green);
+        box-shadow: 0 0 0 3px var(--green-tint);
+    }
+}
+
+@keyframes unit_away {
+    0%, 80% {
+        color: transparent;
+    }
+}
+
+@keyframes check_pop {
+    0% {
+        opacity: 0;
+        transform: scale(.3);
+    }
+    20% {
+        opacity: 1;
+        transform: scale(1.25);
+    }
+    32%, 78% {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes step_shake {
+    20% {
+        transform: translateX(-5px);
+    }
+    40% {
+        transform: translateX(5px);
+    }
+    60% {
+        transform: translateX(-4px);
+    }
+    80% {
+        transform: translateX(3px);
+    }
+}
+
+@keyframes step_refused {
+    0%, 50% {
+        border-color: var(--red);
+        box-shadow: 0 0 0 3px var(--red-tint);
+    }
+}
+
+@keyframes value_refused {
+    0%, 50% {
+        color: var(--red);
+    }
 }
 
 .reset {
@@ -756,7 +867,6 @@ footer {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    height: 100%;
 }
 
 #support[hidden] {
@@ -828,7 +938,7 @@ footer {
 }
 
 .help_list {
-    flex: 1;
+    flex: 1 0 auto;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -838,6 +948,7 @@ footer {
 
 .help_row {
     flex: 1;
+    min-height: 36px;
     display: flex;
     align-items: center;
     gap: 11px;
