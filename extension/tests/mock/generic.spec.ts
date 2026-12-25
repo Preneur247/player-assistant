@@ -109,6 +109,143 @@ test.describe('a video inside a shadow root', () => {
     }
 });
 
+// Pages with the video and what the user clicks in different frames
+test.describe('a click in any frame', () => {
+    const PAGE = 'https://page.test';
+    const OTHER_SITE = 'https://other.test';
+    const VIDEO_POINT = { x: 160, y: 90 };
+    const COVER = 'position: absolute; left: 0; top: 0; width: 320px; height: 180px; border: 0';
+    const VIDEO = `<video src="${VIDEO_SITE}/media.wav" style="display: block; width: 320px; height: 180px; background: black"></video>`;
+    const HTML = '<!DOCTYPE html><meta charset="utf-8"><style>body { margin: 0 }</style>';
+
+    // the pages shown in iframes
+    const FRAMES: Record<string, string> = {
+        '/player': VIDEO,
+        '/ad': '<p>ad</p>',
+        '/form': '<input style="width: 320px; height: 180px">',
+        '/nested-player': `<iframe src="${OTHER_SITE}/player" style="${COVER}"></iframe>`,
+        '/nested-ad': `<iframe src="${OTHER_SITE}/ad" style="${COVER}"></iframe>`
+    };
+    const frame = (pathname: string, style = COVER) => `<iframe src="${OTHER_SITE}${pathname}" style="${style}"></iframe>`;
+    const inShadowRoot = (html: string) => `<div id="host"></div><script>
+        document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = ${JSON.stringify(html)};
+    </script>`;
+
+    const open = async (page: Page, body: string) => {
+        await page.route(`${OTHER_SITE}/**`, (route) => route.fulfill({
+            contentType: 'text/html',
+            body: HTML + FRAMES[new URL(route.request().url()).pathname]
+        }));
+        await page.route(`${PAGE}/**`, (route) => route.fulfill({
+            contentType: 'text/html',
+            body: HTML + (FRAMES[new URL(route.request().url()).pathname] ?? body)
+        }));
+        await page.goto(PAGE);
+        for (const frame of page.frames()) await waitForMedia(frame);
+        await page.waitForTimeout(TOGGLE_WAIT); // give the content scripts time to load
+    };
+
+    // the times of the page's videos, in every frame
+    const getTimes = async (page: Page) => {
+        const videos = (await Promise.all(page.frames().map((frame) => frame.locator('video').all()))).flat();
+        return Promise.all(videos.map(async (video) => (await getVideoState(video)).time));
+    };
+
+    const CASES = [
+        { name: 'in an iframe', body: frame('/player') },
+        { name: 'in an iframe of an iframe', body: frame('/nested-player') },
+        { name: 'in an iframe inside a shadow root', body: inShadowRoot(frame('/player')) },
+        { name: 'in a srcdoc iframe', body: `<iframe srcdoc="${(HTML + VIDEO).replaceAll('"', '&quot;')}" style="${COVER}"></iframe>` },
+        { name: 'in a data: iframe', body: `<iframe src="data:text/html,${encodeURIComponent(HTML + VIDEO)}" style="${COVER}"></iframe>` },
+        {
+            name: 'in a blob: iframe',
+            body: `<iframe style="${COVER}"></iframe><script>
+                document.querySelector('iframe').src = URL.createObjectURL(new Blob([${JSON.stringify(HTML + VIDEO)}], { type: 'text/html' }));
+            </script>`
+        },
+        { name: 'under an iframe', body: VIDEO + frame('/ad') },
+        { name: 'under an iframe of an iframe', body: VIDEO + frame('/nested-ad') },
+        { name: 'under an iframe, both inside a shadow root', body: inShadowRoot(VIDEO + frame('/ad')) },
+        { name: 'in an iframe under an element', body: `${frame('/player')}<div style="${COVER}"></div>` },
+        { name: 'in an iframe under another iframe', body: frame('/player') + frame('/ad') },
+        { name: 'in an iframe of an iframe under another iframe', body: frame('/nested-player') + frame('/nested-ad') }
+    ];
+    for (const { name, body } of CASES) {
+        test(`turns on a video ${name}`, async ({ page, background }) => {
+            await open(page, body);
+            await page.mouse.click(VIDEO_POINT.x, VIDEO_POINT.y);
+            await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        });
+    }
+
+    test('finds the point in iframes with a border and padding that the page scales', async ({ page, background }) => {
+        // twice as wide and 1.5 times as high, so the video ends at 660, 285; the ad is over that corner only
+        const player = frame('/player', 'position: absolute; left: 0; top: 0; width: 320px; height: 180px; border: 4px solid; padding: 6px; transform: scale(2, 1.5); transform-origin: 0 0');
+        const ad = frame('/ad', 'position: absolute; left: 600px; top: 240px; width: 200px; height: 200px; border: 0');
+        await open(page, player + ad);
+
+        await page.mouse.click(664, 289); // outside the video by 4 px
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('off');
+
+        await page.mouse.click(656, 281); // inside it by 4 px
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    });
+
+    test('leaves the video off when the click is on an iframe beside it', async ({ page, background }) => {
+        await open(page, VIDEO + frame('/ad', 'display: block; width: 320px; height: 180px; border: 0'));
+        await page.mouse.click(160, 270);
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('off');
+    });
+
+    test('leaves the focus in a text field over the video', async ({ page, background }) => {
+        await open(page, VIDEO + frame('/form'));
+        await page.mouse.click(VIDEO_POINT.x, VIDEO_POINT.y);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await page.keyboard.type('dad');
+        await expect(page.frameLocator('iframe').locator('input')).toHaveValue('dad');
+        expect(await getTimes(page)).toEqual([0]);
+    });
+
+    // the video on top, and something else 180 px down, in another frame than the video's
+    const BESIDE = 'position: absolute; left: 0; top: 180px; width: 320px; height: 180px; border: 0';
+    const OUTSIDE_POINT = { x: 160, y: 270 };
+    const LAYOUTS = [
+        { name: 'the page around the video\'s iframe', body: `${frame('/player')}<div style="${BESIDE}">text</div>` },
+        { name: 'the page around an iframe of an iframe', body: `${frame('/nested-player')}<div style="${BESIDE}">text</div>` },
+        { name: 'the page around an iframe inside a shadow root', body: `${inShadowRoot(frame('/player'))}<div style="${BESIDE}">text</div>` },
+        { name: 'an iframe beside the video', body: VIDEO + frame('/ad', BESIDE) },
+        { name: 'an iframe beside the video\'s iframe', body: frame('/player') + frame('/ad', BESIDE) },
+        { name: 'an iframe of an iframe beside the video\'s', body: frame('/nested-player') + frame('/nested-ad', BESIDE) }
+    ];
+    const clickVideoThenOutside = async (page: Page, background: Worker) => {
+        await page.mouse.click(VIDEO_POINT.x, VIDEO_POINT.y);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await page.mouse.click(OUTSIDE_POINT.x, OUTSIDE_POINT.y);
+        await page.waitForTimeout(100); // the frames tell each other
+    };
+    for (const { name, body } of LAYOUTS) {
+        test(`with the setting on, a click in ${name} turns the video off`, async ({ page, background }) => {
+            await turnOffOnClickOutside(background);
+            await open(page, body);
+            await clickVideoThenOutside(page, background);
+            await expect.poll(() => getToolbarState(background, page)).toBe('off');
+            await page.keyboard.press('d');
+            await page.waitForTimeout(100);
+            expect(await getTimes(page)).toEqual([0]);
+        });
+    }
+
+    test('is not passed on to the page\'s own scripts', async ({ page, background }) => {
+        const listener = '<script>window.received = []; window.addEventListener("message", (event) => received.push(event.data), true);</script>';
+        await open(page, listener + VIDEO + frame('/ad'));
+        await page.mouse.click(VIDEO_POINT.x, VIDEO_POINT.y);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        expect(await page.evaluate('received')).toEqual([]);
+    });
+});
+
 test.describe('auto activation', () => {
     test.beforeEach(async ({ page, background }) => {
         await turnOffOnClickOutside(background);

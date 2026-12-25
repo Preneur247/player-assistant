@@ -3,7 +3,8 @@
 // Importing this file runs nothing: a site script calls startActivation in Init with its player, and reads the
 // active one with getActivePlayer.
 //   1. Active            the controlled video, turned on and off; every way of turning it on or off below goes through it
-//   2. Click activation  on for the clicked video, off for a click outside any video, as the popup's setting allows
+//   2. Click activation  on for the clicked video, whichever frame it is in, off for a click outside any video, as the
+//                        popup's setting allows
 //   3. Auto activation   on for a video that starts playing, as the popup's setting allows
 //   4. Out of view       off once scrolled out of view and on again once back, as the popup's setting allows
 //   5. Messages          with the background worker and the popup
@@ -11,6 +12,8 @@
 
 
 import { getStatus } from './status.ts';
+import { listenForClicks, passClick } from './frames.ts';
+import type { Click } from './frames.ts';
 import type { Player } from './shortcuts.ts';
 import { keepSettingsUpToDate, settings } from '../shared/settings.ts';
 import { isOlder } from '../shared/messages.ts';
@@ -85,41 +88,61 @@ const activateVideo = (video: HTMLVideoElement) => {
 
 // ==== 2. Click activation ====
 
-const isWithin = (x: number, y: number, rect: DOMRect) =>
+// A click turns on the video at its point, whichever frame holds it. The clicked frame, which is in front, looks
+// first; without a video there it passes the click on, and every other frame does the same.
+
+const isWithin = ({ x, y }: Click, rect: DOMRect) =>
     rect.left <= x && x <= rect.right && rect.top <= y && y <= rect.bottom;
 
-// every element under the pointer, topmost first, those inside an open shadow root before the element holding it
+// every element at the point, topmost first, those inside an open shadow root before the element holding it
 const getElementsAt = (root: DocumentOrShadowRoot & Node, x: number, y: number): Element[] =>
     root.elementsFromPoint(x, y)
         .filter((element) => element.getRootNode() == root) // a shadow root also lists the elements around it
         .flatMap((element) => element.shadowRoot ? [...getElementsAt(element.shadowRoot, x, y), element] : [element]);
 
-// the clicked <video>, also when the click lands on an element holding exactly one video; null if none
-const findClickedVideo = (event: MouseEvent) => {
-    const document = (event.target as Element).ownerDocument;
-    for (const element of getElementsAt(document, event.clientX, event.clientY)) {
+// the clicked <video>, also when the click lands on an element holding exactly one video; undefined if none
+const findClickedVideo = (elements: Element[], click: Click) => {
+    for (const element of elements) {
         const videos = element.tagName == 'VIDEO'
             ? [element as HTMLVideoElement]
             : element.getElementsByTagName('video');
-        if (videos.length == 1 && isWithin(event.clientX, event.clientY, videos[0].getBoundingClientRect())) return videos[0];
+        if (videos.length == 1 && isWithin(click, videos[0].getBoundingClientRect())) return videos[0];
     }
-    return null;
 };
 
 // as the setting allows, a click outside any video turns off, so the keys reach the page, and keeps a video
-// scrolled out of view off; clicks a page script makes are not the user's
+// scrolled out of view off
+const onClickOutside = () => {
+    if (!settings.turn_off_when.click_outside_video) return;
+    if (active) deactivateVideo();
+    else forgetScrolledOut();
+};
+
+// `passed_by`: the frame that passed the click on, null when the click landed in this one
+const handleClick = (click: Click, passed_by: MessageEventSource | null) => {
+    const elements = getElementsAt(document, click.x, click.y);
+    const clicked_video = findClickedVideo(elements, click);
+    if (clicked_video) {
+        activateVideo(clicked_video);
+        return;
+    }
+
+    onClickOutside();
+    passClick(click, elements, passed_by);
+};
+
+// clicks a page script makes are not the user's
 const onClick = (event: MouseEvent) => {
     if (!event.isTrusted) return;
-
-    const clicked_video = findClickedVideo(event);
-    if (clicked_video) activateVideo(clicked_video);
-    else if (!settings.turn_off_when.click_outside_video) return;
-    else if (active) deactivateVideo();
-    else forgetScrolledOut();
+    handleClick({
+        x: event.clientX,
+        y: event.clientY
+    }, null);
 };
 
 const startClickActivation = () => {
     window.addEventListener('click', onClick, true);
+    listenForClicks(handleClick);
 };
 
 

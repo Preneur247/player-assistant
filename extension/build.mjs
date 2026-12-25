@@ -34,7 +34,7 @@ const OPTIONS = {
     outdir: OUT,
     bundle: true,
     format: 'iife',
-    target: 'chrome111', // minimum_chrome_version in the manifest
+    target: 'chrome119', // minimum_chrome_version in the manifest
     banner: {
         js: "'use strict';"
     },
