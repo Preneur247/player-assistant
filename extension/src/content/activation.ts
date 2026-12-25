@@ -224,6 +224,13 @@ const onMessage = (message: AskMessage | ReleaseMessage, sender: chrome.runtime.
     else if (message.msg == 'release' && message.keep != FRAME_ID) releaseVideo();
 };
 
+// Reports for a page that goes away, as one in an iframe the site removes, and for one the browser kept and shows
+// again on going back, with its video still on but the tab's icon reset.
+const startPageReports = () => {
+    window.addEventListener('pagehide', () => { if (active) reportActive(false); });
+    window.addEventListener('pageshow', (event) => { if (event.persisted && active) reportActive(true); });
+};
+
 
 // ==== 6. Start ====
 
@@ -233,6 +240,7 @@ export const startActivation = async (site_script: Site) => {
     startOutOfView();
     startClickActivation();
     chrome.runtime.onMessage.addListener(onMessage);
+    startPageReports();
     await keepSettingsUpToDate(checkOutOfView);
     startAutoActivation();
 };

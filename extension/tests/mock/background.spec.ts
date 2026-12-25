@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { test, expect, activate, getToolbarState, openVideoPage, DIST, VIDEO_SITE } from '../fixtures.ts';
+import { test, expect, activate, getToolbarState, getVideo, openVideoPage, DIST, VIDEO_SITE } from '../fixtures.ts';
 
 test('the toolbar icon is on only on tabs where Player Assistant is on', async ({ context, page, background }) => {
     await openVideoPage(page, '/first-tab.html');
@@ -23,6 +23,41 @@ test('the toolbar icon stays on when another video on the page is clicked', asyn
     await page.click('#second');
     await page.waitForTimeout(600); // time for an "off" report to arrive, if one were sent
     expect(await getToolbarState(background, page)).toBe('on');
+});
+
+test.describe('with the controlled video in an iframe', () => {
+    test.beforeEach(async ({ page, background }) => {
+        await openVideoPage(page, '/frame.html');
+        await activate(page, background, page.frameLocator('#frame').locator('#first'));
+    });
+
+    test('the toolbar icon turns off when the page removes the iframe', async ({ page, background }) => {
+        await page.locator('#frame').evaluate((frame) => frame.remove());
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+    });
+
+    test('the toolbar icon turns off when the iframe loads another page', async ({ page, background }) => {
+        await page.locator('#frame').evaluate((frame: HTMLIFrameElement) => { frame.src = 'about:blank'; });
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+    });
+});
+
+test.describe('in a browser that keeps pages', () => {
+    test.use({ keepsPages: true });
+
+    test('the toolbar icon is on after going back to a page whose video was on', async ({ page, background }) => {
+        await openVideoPage(page);
+        await activate(page, background);
+        await page.evaluate(() => { document.body.dataset.kept = 'yes'; });
+        await page.goto(`${VIDEO_SITE}/other.html`);
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+
+        await page.goBack({ waitUntil: 'commit' });
+        await expect(page.locator('body')).toHaveAttribute('data-kept', 'yes'); // not loaded again
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await page.keyboard.press('KeyE');
+        await expect.poll(async () => (await getVideo(page)).speed).toBe(1.25);
+    });
 });
 
 test('the toolbar icon is off again after the tab loads another page', async ({ page, background }) => {
