@@ -13,7 +13,8 @@
 import { getStatus } from './status.ts';
 import type { Player } from './shortcuts.ts';
 import { keepSettingsUpToDate, settings } from '../shared/settings.ts';
-import type { ActiveMessage, AskMessage, ReleaseMessage } from '../shared/messages.ts';
+import { isOlder } from '../shared/messages.ts';
+import type { ActiveFrame, ActiveMessage, AskMessage, ReleaseMessage } from '../shared/messages.ts';
 
 // what a site script supplies: its player for a video, set up with listeners on `signal`, which is aborted once the
 // video is released
@@ -204,24 +205,37 @@ const startOutOfView = () => {
 
 // ==== 5. Messages ====
 
-// tells this frame's reports apart from the tab's other frames'
-const FRAME_ID = Math.random().toString(36).slice(2);
+// this frame, as the tab's other frames and the background worker know it. Its time is also moved on to that of a
+// frame that turned on later, so it next turns on later than both, even if the clock was set back.
+const own_frame: ActiveFrame = {
+    id: Math.random().toString(36).slice(2),
+    turned_on_at: 0
+};
 
 // background worker: Player Assistant turned on or off in this tab, which switches the toolbar icon; turning on
 // also has the tab's other frames release their video
 const reportActive = (on: boolean) => {
+    if (on) own_frame.turned_on_at = Math.max(Date.now(), own_frame.turned_on_at + 1);
     chrome.runtime.sendMessage<ActiveMessage>({
         msg: 'action',
         value: on ? 'on' : 'off',
-        frame: FRAME_ID
+        frame: own_frame
     });
+};
+
+// another frame of the tab turned on; of two that turn on together, each hears of the other, and only the earlier
+// lets go
+const onOtherTurnedOn = (frame: ActiveFrame) => {
+    if (active && isOlder(frame, own_frame)) return;
+    releaseVideo();
+    own_frame.turned_on_at = Math.max(own_frame.turned_on_at, frame.turned_on_at);
 };
 
 const onMessage = (message: AskMessage | ReleaseMessage, sender: chrome.runtime.MessageSender, sendResponse: (response: unknown) => void) => {
     // popup: the popup asks every frame; a frame without an activated video stays silent
     if (message.msg == 'ask' && active) sendResponse(getStatus(active.player, active.video));
-    // background worker: another frame of the tab turned on
-    else if (message.msg == 'release' && message.keep != FRAME_ID) releaseVideo();
+    // background worker: a frame of the tab turned on
+    else if (message.msg == 'release' && message.frame.id != own_frame.id) onOtherTurnedOn(message.frame);
 };
 
 // Reports for a page that goes away, as one in an iframe the site removes, and for one the browser kept and shows
