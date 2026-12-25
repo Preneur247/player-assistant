@@ -151,25 +151,60 @@ const showSteps = () => {
     showGuideAmounts();
 };
 
-// saves the step, or puts the current one back when it cannot be used
-const enterStep = (key: keyof Steps, value: number) => {
-    if (changeStep(key, value)) saveSettings('steps');
-    showSteps();
+// plays the animation of a saved or a refused step; popup.css has both
+const showResult = (stepper: HTMLElement, result: 'saved' | 'refused') => {
+    stepper.classList.remove('saved', 'refused');
+    void stepper.offsetWidth; // applies the removal, so an animation still playing starts again
+    stepper.classList.add(result);
 };
 
-// the next multiple of the stepper's increment above (1) or below (-1) the current step: from 6 by 5s, 10 or 5
+// saves the typed step, or puts the current one back when it cannot be used
+const enterStep = (stepper: HTMLElement, value: number) => {
+    const usable = changeStep(stepper.dataset.key as keyof Steps, value);
+    if (usable) saveSettings('steps');
+    showSteps();
+    showResult(stepper, usable ? 'saved' : 'refused');
+};
+
+// the step with its first digit one up (1) or down (-1): from 0.25, 0.3 or 0.2, and down from 0.1, 0.09
+const changeFirstDigit = (step: number, direction: number) => {
+    const [digits, exponent] = step.toExponential().split('e').map(Number); // 0.25 is 2.5e-1
+    if (direction > 0) return Number(`${Math.floor(digits) + 1}e${exponent}`);
+    if (digits == 1) return Number(`9e${exponent - 1}`);
+    return Number(`${Math.ceil(digits) - 1}e${exponent}`);
+};
+
+// the next multiple of the stepper's increment above (1) or below (-1) the current step: from 6 by 5s, 10 or 5;
+// below the increment, the next first digit
 const getNextStep = (stepper: HTMLElement, direction: number) => {
     const increment = Number(stepper.dataset.increment);
-    const count = settings.steps[stepper.dataset.key as keyof Steps] / increment;
-    const next_count = direction > 0 ? Math.floor(count) + 1 : Math.ceil(count) - 1;
+    const step = settings.steps[stepper.dataset.key as keyof Steps];
+    if (step < increment || (step == increment && direction < 0)) {
+        return Math.min(changeFirstDigit(step, direction), increment);
+    }
+    const next_count = direction > 0 ? Math.floor(step / increment) + 1 : Math.ceil(step / increment) - 1;
     return next_count * increment;
+};
+
+// changes the step without saving it; false when it stays as it is, at the smallest or the largest
+const moveStep = (stepper: HTMLElement, direction: number) => {
+    const key = stepper.dataset.key as keyof Steps;
+    const step = settings.steps[key];
+    changeStep(key, getNextStep(stepper, direction));
+    return settings.steps[key] != step;
+};
+
+const pressStep = (stepper: HTMLElement, direction: number) => {
+    const moved = moveStep(stepper, direction);
+    if (moved) saveSettings('steps');
+    showSteps();
+    showResult(stepper, moved ? 'saved' : 'refused');
 };
 
 // Scrolling up over a stepper raises its step and scrolling down lowers it: once when the scroll starts, so one notch
 // of any mouse wheel counts, then once every SCROLL_DISTANCE. The step is saved when the scroll ends, since sync
 // storage limits how often it is written.
 const initScroll = (stepper: HTMLElement) => {
-    const key = stepper.dataset.key as keyof Steps;
     let scroll_timer: number | undefined; // set while scrolling
     let distance = 0; // px scrolled since the last change, positive downwards
     let changed = false;
@@ -178,8 +213,10 @@ const initScroll = (stepper: HTMLElement) => {
         clearTimeout(scroll_timer);
         scroll_timer = undefined;
         distance = 0;
-        if (changed) saveSettings('steps');
+        if (!changed) return;
         changed = false;
+        saveSettings('steps');
+        showResult(stepper, 'saved');
     };
 
     stepper.addEventListener('wheel', (event) => {
@@ -195,9 +232,7 @@ const initScroll = (stepper: HTMLElement) => {
         if (!starting && Math.abs(distance) < SCROLL_DISTANCE) return;
         const direction = distance < 0 ? 1 : -1;
         distance = 0;
-        const step = settings.steps[key];
-        changeStep(key, getNextStep(stepper, direction));
-        if (settings.steps[key] == step) return;
+        if (!moveStep(stepper, direction)) return;
         changed = true;
         showSteps();
     });
@@ -209,18 +244,21 @@ const readNumber = (text: string) => /^(\d+\.?\d*|\.\d+)$/.test(text.trim()) ? N
 
 const initSteps = () => {
     for (const stepper of document.querySelectorAll<HTMLElement>('.stepper')) {
-        const key = stepper.dataset.key as keyof Steps;
         const input = stepper.querySelector('input')!;
         // on Enter and on leaving the field
-        input.addEventListener('change', () => enterStep(key, readNumber(input.value)));
-        stepper.querySelector('.step_down')!.addEventListener('click', () => enterStep(key, getNextStep(stepper, -1)));
-        stepper.querySelector('.step_up')!.addEventListener('click', () => enterStep(key, getNextStep(stepper, 1)));
+        input.addEventListener('change', () => enterStep(stepper, readNumber(input.value)));
+        stepper.querySelector('.step_down')!.addEventListener('click', () => pressStep(stepper, -1));
+        stepper.querySelector('.step_up')!.addEventListener('click', () => pressStep(stepper, 1));
+        stepper.addEventListener('animationend', (event) => {
+            if (event.animationName == 'step_saved' || event.animationName == 'step_refused') stepper.classList.remove('saved', 'refused');
+        });
         initScroll(stepper);
     }
     document.getElementById('reset_steps')!.addEventListener('click', () => {
         Object.assign(settings.steps, DEFAULT_SETTINGS.steps);
         saveSettings('steps');
         showSteps();
+        for (const stepper of document.querySelectorAll<HTMLElement>('.stepper')) showResult(stepper, 'saved');
     });
 };
 

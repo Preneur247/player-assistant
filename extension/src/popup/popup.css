@@ -3,6 +3,8 @@
     --red-dark: #b00c12;
     --red-tint: #fdecec;
     --red-line: #f6c9cb;
+    --green: #1a8f4c;
+    --green-tint: #e3f5ea;
     --soft: #f4f4f4;
     --ink: #262626;
     --muted: #767676;
@@ -443,10 +445,106 @@ main {
 }
 
 .stepper .unit {
+    position: relative;
     width: 20px;
     padding-left: 3px;
     font-size: 11.5px;
     color: var(--muted);
+}
+
+/* in place of the unit while a saved step shows */
+.stepper .unit::after {
+    content: "✓" / "";
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--green);
+    opacity: 0;
+}
+
+.stepper.saved {
+    animation: step_saved .9s ease-out;
+}
+
+.stepper.saved .unit {
+    animation: unit_away .9s;
+}
+
+.stepper.saved .unit::after {
+    animation: check_pop .9s ease-out;
+}
+
+.stepper.refused {
+    animation: step_shake .36s ease-in-out, step_refused .7s ease-out;
+}
+
+.stepper.refused input {
+    animation: value_refused .7s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stepper.refused {
+        animation: step_refused .7s ease-out;
+    }
+}
+
+@keyframes step_saved {
+    0%, 60% {
+        border-color: var(--green);
+        box-shadow: 0 0 0 3px var(--green-tint);
+    }
+}
+
+@keyframes unit_away {
+    0%, 80% {
+        color: transparent;
+    }
+}
+
+@keyframes check_pop {
+    0% {
+        opacity: 0;
+        transform: scale(.3);
+    }
+    20% {
+        opacity: 1;
+        transform: scale(1.25);
+    }
+    32%, 78% {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes step_shake {
+    20% {
+        transform: translateX(-5px);
+    }
+    40% {
+        transform: translateX(5px);
+    }
+    60% {
+        transform: translateX(-4px);
+    }
+    80% {
+        transform: translateX(3px);
+    }
+}
+
+@keyframes step_refused {
+    0%, 50% {
+        border-color: var(--red);
+        box-shadow: 0 0 0 3px var(--red-tint);
+    }
+}
+
+@keyframes value_refused {
+    0%, 50% {
+        color: var(--red);
+    }
 }
 
 .reset {

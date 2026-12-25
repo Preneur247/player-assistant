@@ -268,12 +268,10 @@ test.describe('Settings', () => {
         expect(await getStorage(background)).toEqual({ steps: { time: 7 } });
     });
 
-    test('− and + step by 5 seconds, 0.25x and 5%, never down to 0', async ({ context, page, background, extensionId }) => {
+    test('− and + step by 5 seconds, 0.25x and 5%', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
         await popup.locator('[data-key="time"] .step_up').click();
         await popup.locator('[data-key="speed"] .step_up').click();
-        await popup.locator('[data-key="volume"] .step_down').click();
-        await expectFields(popup, ['10', '0.5', '5']);
         await popup.locator('[data-key="volume"] .step_down').click();
         await expectFields(popup, ['10', '0.5', '5']);
         await expect.poll(() => getStorage(background)).toEqual({
@@ -321,12 +319,50 @@ test.describe('Settings', () => {
         });
     });
 
-    test('− leaves a step below the first multiple as it is', async ({ context, page, background, extensionId }) => {
-        await setStorage(background, { steps: { volume: 3 } });
+    test('below 5 seconds, 0.25x and 5%, − and + change the first digit by one, down to the smallest step', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
-        await popup.locator('[data-key="volume"] .step_down').click();
-        await expectFields(popup, ['5', '0.25', '3']);
-        expect(await getStorage(background)).toEqual({ steps: { volume: 3 } });
+        // the step after every click, until one leaves it as it is
+        const clickThrough = (key: string, button: string, last: string) =>
+            popup.locator(`[data-key="${key}"]`).evaluate((stepper, { button, last }) => {
+                const input = stepper.querySelector('input')!;
+                const steps: string[] = [];
+                while (input.value != last && steps.length < 50) {
+                    stepper.querySelector<HTMLElement>(button)!.click();
+                    steps.push(input.value);
+                }
+                return steps;
+            }, { button, last });
+
+        const hundredths = ['0.09', '0.08', '0.07', '0.06', '0.05', '0.04', '0.03', '0.02', '0.01'];
+        const thousandths = ['0.009', '0.008', '0.007', '0.006', '0.005', '0.004', '0.003', '0.002', '0.001'];
+        const tenths = ['0.9', '0.8', '0.7', '0.6', '0.5', '0.4', '0.3', '0.2', '0.1'];
+        const speeds = ['0.2', '0.1', ...hundredths, ...thousandths];
+        expect(await clickThrough('speed', '.step_down', '0.001')).toEqual(speeds);
+        expect(await clickThrough('speed', '.step_up', '0.5')).toEqual([...speeds.slice(0, -1).reverse(), '0.25', '0.5']);
+        expect(await clickThrough('time', '.step_down', '0.001')).toEqual(['4', '3', '2', '1', ...tenths, ...hundredths, ...thousandths]);
+        expect(await clickThrough('volume', '.step_down', '1')).toEqual(['5', '4', '3', '2', '1']);
+    });
+
+    test('a saved step shows a ✓ for a moment, and a refused one shakes', async ({ context, page, background, extensionId }) => {
+        await setStorage(background, { steps: { volume: 1 } });
+        const popup = await openSettings(context, background, extensionId, page);
+        const speed = popup.locator('[data-key="speed"]');
+        const volume = popup.locator('[data-key="volume"]');
+
+        await enterStep(popup, '#speed_step', '0.5');
+        await expect(speed).toHaveClass('stepper saved');
+        await expect(speed).toHaveClass('stepper');
+        await enterStep(popup, '#speed_step', '1e-7');
+        await expect(speed).toHaveClass('stepper refused');
+        await expect(speed).toHaveClass('stepper');
+        await expectFields(popup, ['5', '0.5', '1']);
+
+        await volume.locator('.step_down').click();
+        await expect(volume).toHaveClass('stepper refused');
+        await expectFields(popup, ['5', '0.5', '1']);
+        await volume.locator('.step_up').click();
+        await expect(volume).toHaveClass('stepper saved');
+        await expectFields(popup, ['5', '0.5', '2']);
     });
 
     test.describe('scrolling over a step', () => {
@@ -408,15 +444,17 @@ test.describe('Settings', () => {
         test('stops at the smallest and the largest step', async ({ context, page, background, extensionId }) => {
             await setStorage(background, {
                 steps: {
-                    time: 5,
+                    time: 0.001,
                     volume: 95
                 }
             });
             const popup = await openScrollable(context, background, extensionId, page);
-            await expectFields(popup, ['5', '0.25', '95']);
-            expect(await scrollBy(popup, 'time', [NOTCH, NOTCH])).toEqual(['5', '5']);
+            await expectFields(popup, ['0.001', '0.25', '95']);
+            expect(await scrollBy(popup, 'time', [NOTCH, NOTCH])).toEqual(['0.001', '0.001']);
             expect(await scrollBy(popup, 'volume', [-NOTCH, -NOTCH])).toEqual(['100', '100']);
-            await expect.poll(() => getSaves(popup)).toEqual([{ time: 5, speed: 0.25, volume: 100 }]);
+            await expect(popup.locator('[data-key="volume"]')).toHaveClass('stepper saved');
+            await expect(popup.locator('[data-key="time"]')).toHaveClass('stepper');
+            await expect.poll(() => getSaves(popup)).toEqual([{ time: 0.001, speed: 0.25, volume: 100 }]);
         });
 
         test('goes on from a typed value, and changes nothing elsewhere', async ({ context, page, background, extensionId }) => {
@@ -456,6 +494,7 @@ test.describe('Settings', () => {
         const popup = await openSettings(context, background, extensionId, page);
         await expectFields(popup, ['12', '0.5', '25']);
         await popup.getByRole('button', { name: 'Reset to defaults' }).click();
+        await expect(popup.locator('.stepper')).toHaveClass(Array(3).fill('stepper saved'));
         await expectFields(popup, ['5', '0.25', '10']);
         await expect.poll(() => getStorage(background)).toEqual({
             steps: {
