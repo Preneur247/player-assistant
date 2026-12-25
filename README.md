@@ -47,6 +47,12 @@ Player Assistant is a **Chrome extension** which acts as an auxiliary tool for *
 Click the toolbar icon to open the popup on any page.
 <img src="./.github/assets/popup.gif" width="700" alt="Opening the popup from the toolbar icon, then Settings, Support and the Guide">
 
+### Videos on your computer
+Chrome keeps extensions off local files until you allow it:
+1. Open `chrome://extensions`
+2. Click **Details** under Player Assistant
+3. Turn on **Allow access to file URLs**
+
 ## Feedback & Support
 Found a bug, or have an idea for a site or a shortcut? [Send feedback](https://forms.gle/6r7diaLqmvScGToE6). We read every message. <br>
 Player Assistant is free and open source. If it makes your videos easier to watch, you can [support it on Ko-fi](https://ko-fi.com/playerassistant) to keep it going.
