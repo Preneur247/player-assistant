@@ -49,7 +49,7 @@ Click the toolbar icon to open the popup on any page.
 
 ## Feedback & Support
 Found a bug, or have an idea for a site or a shortcut? [Send feedback](https://forms.gle/6r7diaLqmvScGToE6). We read every message. <br>
-Player Assistant is free and open source. If it makes your videos easier to watch, you can [support it on Ko-fi](https://ko-fi.com/V3Z72CNXCL) to keep it going.
+Player Assistant is free and open source. If it makes your videos easier to watch, you can [support it on Ko-fi](https://ko-fi.com/playerassistant) to keep it going.
 
 # License
 Copyright (C) 2020-2026 Preneur247

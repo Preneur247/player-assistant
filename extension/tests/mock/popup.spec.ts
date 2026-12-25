@@ -597,7 +597,7 @@ test.describe('Support', () => {
 
     test('links to the store\'s reviews, the repository and the Ko-fi tip panel', async ({ context, page, background, extensionId }) => {
         const popup = await openSupport(context, background, extensionId, page);
-        await expect(popup.locator('#tip_link')).toHaveAttribute('href', 'https://ko-fi.com/V3Z72CNXCL/?hidefeed=true&widget=true&embed=true');
+        await expect(popup.locator('#tip_link')).toHaveAttribute('href', 'https://ko-fi.com/playerassistant/?hidefeed=true&widget=true&embed=true');
         await expect(popup.locator('#rate_link')).toHaveAttribute('href', 'https://chromewebstore.google.com/detail/igdagoipdgdcidbkflnildofndcbnfff/reviews');
         await expect(popup.locator('#github_link')).toHaveAttribute('href', 'https://github.com/Preneur247/player-assistant');
         for (const id of ['#rate_link', '#github_link', '#tip_link']) {

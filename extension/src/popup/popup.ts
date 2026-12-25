@@ -313,7 +313,7 @@ const initSettings = async () => {
 const STORE_URL = 'https://chromewebstore.google.com/detail/igdagoipdgdcidbkflnildofndcbnfff';
 
 const LINKS = Object.freeze({
-    tip_link: 'https://ko-fi.com/V3Z72CNXCL/?hidefeed=true&widget=true&embed=true',
+    tip_link: 'https://ko-fi.com/playerassistant/?hidefeed=true&widget=true&embed=true',
     rate_link: STORE_URL + '/reviews',
     github_link: 'https://github.com/Preneur247/player-assistant'
 });
