@@ -18,13 +18,42 @@ REPO="$PROJECTS_ROOT/player-assistant"
 
 (The path has spaces — always quote it.)
 
-## Step 1 — Read the current behavior
+## Step 1 — Pick where to work
+
+Check whether the current checkout already holds other work:
+
+```bash
+git status --short
+git log --oneline origin/main..HEAD
+```
+
+It does when there are uncommitted changes, or the branch has commits that are
+not merged yet. PRs are squash-merged, so a merged branch still lists its
+commits: check its PR with `gh pr view` before counting them.
+
+- **No other work, or the task continues that work:** stay in this checkout.
+- **The task is something else:** do it in a new worktree from `main`, and leave
+  the current checkout as it is. Do not switch its branch, or stash or commit
+  its changes.
+
+```bash
+git -C "$REPO" fetch origin main
+git -C "$REPO" worktree add --no-track -b <type>/<name> "$REPO/.claude/worktrees/<name>" origin/main
+```
+
+- Do everything in the worktree from then on, and tell the user its path and
+  branch.
+- Run `npm install` in its `extension/` before building or testing. Its build is
+  its own `extension/dist/`, so that is the folder to load in Chrome.
+- Once its PR is merged, offer to remove it with `git worktree remove`.
+
+## Step 2 — Read the current behavior
 
 Before planning, designing or editing anything, read the specs under
 `openspec/specs/` that the change touches. They describe how the extension
 behaves today and are what the change's delta specs are written against.
 
-## Step 2 — OpenSpec flow
+## Step 3 — OpenSpec flow
 
 Run every change in this order:
 
@@ -93,7 +122,7 @@ Apply these to code you write or change; do not reformat untouched files.
 
 The repo's `.claude/CLAUDE.md` adds to these rules.
 
-## Step 3 — Dev version name
+## Step 4 — Dev version name
 
 While a version is in development, `extension/src/manifest.json` has a
 `"version_name"`, which `chrome://extensions` shows in place of the version, so
@@ -113,6 +142,6 @@ the user can tell which build Chrome has loaded:
   new `"version"` reaching main publishes a release. The `release` skill
   removes `"version_name"`.
 
-## Step 4 — Commits and PRs
+## Step 5 — Commits and PRs
 
 Use the `commit` and `create-pr` skills, and the `release` skill to publish a version.
