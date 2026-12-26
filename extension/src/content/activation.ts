@@ -137,19 +137,17 @@ const onClickOutside = () => {
 const handleClick = (click: Click, passed_by: MessageEventSource | null) => {
     const elements = getElementsAt(document, click.x, click.y);
     const clicked_video = findClickedVideo(elements, click);
-    if (clicked_video) {
-        activateVideo(clicked_video);
-        return;
-    }
+    if (clicked_video) activateVideo(clicked_video);
+    else onClickOutside();
 
-    onClickOutside();
     if (active && passed_by) reportActive(true); // again, for the clicked frame, which may have loaded since
-    passClick(click, elements, passed_by);
+    if (!clicked_video) passClick(click, elements, passed_by);
 };
 
-// clicks a page script makes are not the user's
+// clicks a page script makes are not the user's, and one made by pressing a button with a key, which has no click
+// count, is not at a point the user chose
 const onClick = (event: MouseEvent) => {
-    if (!event.isTrusted) return;
+    if (!event.isTrusted || event.detail == 0) return;
     handleClick({
         x: event.clientX,
         y: event.clientY

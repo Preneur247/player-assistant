@@ -39,6 +39,17 @@ test.describe('activation', () => {
         expect((await getVideo(page)).time).toBe(5);
     });
 
+    test('with the setting on, a button pressed with the keyboard leaves the video on', async ({ page, background }) => {
+        await turnOffOnClickOutside(background);
+        await openVideoPage(page);
+        await activate(page, background);
+        await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<button id="button">button</button>'));
+        await page.focus('#button');
+        for (const key of ['Enter', 'Space']) await page.keyboard.press(key);
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('on');
+    });
+
     test('clicking another video moves the shortcuts to it', async ({ page, background }) => {
         await openVideoPage(page);
         await activate(page, background);
@@ -371,16 +382,29 @@ test.describe('a click in any frame', () => {
         });
     });
 
-    test('the shortcuts work from an iframe added after the video was turned on', async ({ page, background }) => {
-        await open(page, VIDEO);
-        await page.mouse.click(VIDEO_POINT.x, VIDEO_POINT.y);
-        await expect.poll(() => getToolbarState(background, page)).toBe('on');
-        await page.evaluate((html) => document.body.insertAdjacentHTML('beforeend', html), frame('/ad', BESIDE));
-        await page.waitForTimeout(TOGGLE_WAIT); // give its content script time to load
-        await page.mouse.click(OUTSIDE_POINT.x, OUTSIDE_POINT.y);
-        await page.waitForTimeout(100);
-        await page.keyboard.press('d');
-        await expect.poll(() => getTimes(page)).toEqual([5]);
+    for (const { place, style, point } of [
+        { place: 'beside', style: BESIDE, point: OUTSIDE_POINT },
+        { place: 'over', style: COVER, point: VIDEO_POINT }
+    ]) {
+        test(`the shortcuts work from an iframe added ${place} the video after it was turned on`, async ({ page, background }) => {
+            await open(page, VIDEO);
+            await page.mouse.click(VIDEO_POINT.x, VIDEO_POINT.y);
+            await expect.poll(() => getToolbarState(background, page)).toBe('on');
+            await page.evaluate((html) => document.body.insertAdjacentHTML('beforeend', html), frame('/ad', style));
+            await page.waitForTimeout(TOGGLE_WAIT); // give its content script time to load
+            await page.mouse.click(point.x, point.y);
+            await page.waitForTimeout(100);
+            await page.keyboard.press('d');
+            await expect.poll(() => getTimes(page)).toEqual([5]);
+        });
+    }
+
+    test('a button pressed with the keyboard, which clicks at the top-left corner, does not turn on the video there', async ({ page, background }) => {
+        await open(page, `${VIDEO}<button>button</button>`);
+        await page.focus('button');
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('off');
     });
 
     test('takes over from a video in another iframe, also under an iframe', async ({ page, background }) => {

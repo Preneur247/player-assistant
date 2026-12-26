@@ -12,7 +12,7 @@ While a video is on, a shortcut pressed in another frame of the tab SHALL act on
 - **THEN** the video jumps forward
 
 #### Scenario: Iframe loaded later
-- **WHEN** an iframe is added after the video was turned on, and the user clicks in it and presses D
+- **WHEN** an iframe is added after the video was turned on, beside the video or over it, and the user clicks in it and presses D
 - **THEN** the video jumps forward
 
 #### Scenario: Fullscreen
