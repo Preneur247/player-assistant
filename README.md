@@ -40,7 +40,7 @@ Player Assistant is a **Chrome extension** which acts as an auxiliary tool for *
     | Action                     | Keys         |
     |----------------------------|--------------|
     | Captions 繁中 ⇄ English      | <kbd>C</kbd> |
-    | Skip intro first, when shown | <kbd>S</kbd> |
+    | Skip intro, while its button shows | <kbd>S</kbd> |
     | Next episode               | <kbd>N</kbd> |
 
 ### Popup window
