@@ -17,6 +17,7 @@ const ENTRIES = [
     'content/generic.ts',
     'content/netflix.ts',
     'content/netflix-player.ts',
+    'content/shadow-root-events.ts',
     'popup/popup.ts'
 ];
 

@@ -20,7 +20,7 @@ interface RealSite {
     findVideo: (page: Page) => Promise<Locator>; // the video to test, once the page shows it
     clickAt?: Position; // where to click the video, away from anything the site draws over it; the centre if unset
     skipOnCi?: boolean; // the site treats cloud servers such as GitHub's as bots
-    playsByItself?: boolean; // the site starts the video, which turns Player Assistant on before any click
+    playsByItself?: boolean; // the video plays, which turns Player Assistant on, before any click of the user
     leaveVideo?: (page: Page) => Promise<void>; // goes to a page of the site without the video, without a page load
 }
 
@@ -91,9 +91,10 @@ const SITES: RealSite[] = [
     {
         name: 'Archive.org',
         url: 'https://archive.org/details/BigBuckBunny_124',
+        playsByItself: true, // once findVideo has it play
         findVideo: async (page) => {
             const video = page.locator('play-av video');
-            // the film loads once played; Player Assistant ignores this click, as a script makes it
+            // the film loads once played; a script makes this click, so it is the playing that turns Player Assistant on
             const play_button = page.locator('play-av .jw-display-icon-display .jw-icon-display');
             await expect(async () => {
                 await play_button.evaluate((button: HTMLElement) => button.click());

@@ -2,7 +2,7 @@
     "name": "Player Assistant",
     "description": "One set of keyboard shortcuts for every video on every website",
     "version": "2.0.1",
-    "version_name": "2.0.2.dev-12260142",
+    "version_name": "2.0.2.dev-12261854",
     "manifest_version": 3,
     "minimum_chrome_version": "119",
     "homepage_url": "https://github.com/Preneur247/player-assistant",
@@ -23,6 +23,14 @@
         "service_worker": "background/background.js"
     },
     "content_scripts": [
+        {
+            "all_frames": true,
+            "match_origin_as_fallback": true,
+            "matches": ["http://*/*", "https://*/*", "file:///*"],
+            "js": ["content/shadow-root-events.js"],
+            "world": "MAIN",
+            "run_at": "document_start"
+        },
         {
             "all_frames": true,
             "match_origin_as_fallback": true,

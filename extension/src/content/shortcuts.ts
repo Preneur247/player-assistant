@@ -3,6 +3,7 @@
 //   2. Player   the action runs on the Player each site script provides
 
 
+import { getFocusedInside } from './shadow-roots.ts';
 import { PLAYBACK_LIMITS, SLOWEST_SPEED, roundSpeed } from '../shared/limits.ts';
 import type { Limit } from '../shared/limits.ts';
 import type { Steps } from '../shared/settings.ts';
@@ -82,12 +83,13 @@ const SHARED_KEYS: Readonly<Record<string, Action>> = Object.freeze({
 });
 
 // a key that goes to a place for entering text, or into text an input method is composing, types rather than runs a
-// shortcut; the composed path's first element is the target inside an open shadow tree, not its host
+// shortcut; inside a closed shadow root, the event names only the element holding it, so the focus tells the place
 const isTyping = (event: KeyboardEvent) => {
     if (event.isComposing) return true;
     const target = event.composedPath()[0];
-    return target instanceof HTMLElement
-        && (target.isContentEditable || target.matches('input, textarea, select, [role="textbox"], [role="searchbox"]'));
+    const place = target instanceof Element ? getFocusedInside(target) : null;
+    return place instanceof HTMLElement
+        && (place.isContentEditable || place.matches('input, textarea, select, [role="textbox"], [role="searchbox"]'));
 };
 
 const applies = (action: SiteAction) => action.when ? action.when() : true;

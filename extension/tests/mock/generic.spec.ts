@@ -139,8 +139,8 @@ test.describe('a click in any frame', () => {
         '/nested-ad': `<iframe src="${OTHER_SITE}/ad" style="${COVER}"></iframe>`
     };
     const frame = (pathname: string, style = COVER) => `<iframe src="${OTHER_SITE}${pathname}" style="${style}"></iframe>`;
-    const inShadowRoot = (html: string) => `<div id="host"></div><script>
-        document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = ${JSON.stringify(html)};
+    const inShadowRoot = (html: string, mode = 'open') => `<div id="host"></div><script>
+        document.querySelector('#host').attachShadow({ mode: '${mode}' }).innerHTML = ${JSON.stringify(html)};
     </script>`;
 
     const open = async (page: Page, body: string) => {
@@ -179,6 +179,7 @@ test.describe('a click in any frame', () => {
         { name: 'under an iframe of an iframe', body: VIDEO + frame('/nested-ad') },
         { name: 'under an iframe, both inside a shadow root', body: inShadowRoot(VIDEO + frame('/ad')) },
         { name: 'in an iframe under an element', body: `${frame('/player')}<div style="${COVER}"></div>` },
+        { name: 'in an iframe under an element, both inside a closed shadow root', body: inShadowRoot(`${frame('/player')}<div style="${COVER}"></div>`, 'closed') },
         { name: 'in an iframe under another iframe', body: frame('/player') + frame('/ad') },
         { name: 'in an iframe of an iframe under another iframe', body: frame('/nested-player') + frame('/nested-ad') }
     ];
@@ -571,6 +572,190 @@ test.describe('auto activation', () => {
         await page.keyboard.press('d');
         expect((await getVideo(page)).time).toBe(5);
     });
+});
+
+test.describe('a video playing inside a shadow root', () => {
+    const VIDEO = '<video src="/media.wav" style="display: block; width: 320px; height: 180px"></video>';
+
+    // opens a page and has it add a shadow root holding a playing video, to an element already in the page
+    const addPlayer = async (page: Page, { depth = 1, in_iframe = false } = {}) => {
+        await openVideoPage(page, in_iframe ? '/shadow.html' : '/video.html');
+        if (in_iframe) {
+            await page.evaluate(() => new Promise((resolve) => {
+                const iframe = document.createElement('iframe');
+                iframe.src = '/video.html';
+                iframe.style.cssText = 'width: 400px; height: 400px';
+                iframe.onload = resolve;
+                document.body.prepend(iframe);
+            }));
+        }
+        await page.waitForTimeout(TOGGLE_WAIT); // give the content script time to load
+
+        const frame = page.frames().at(-1)!;
+        await frame.locator('#outside').evaluate((host, { depth, VIDEO }) => {
+            let root = host.attachShadow({ mode: 'open' });
+            for (let level = 1; level < depth; level++) {
+                root.innerHTML = '<div></div>';
+                root = root.querySelector('div')!.attachShadow({ mode: 'open' });
+            }
+            root.innerHTML = VIDEO;
+            return root.querySelector('video')!.play();
+        }, { depth, VIDEO });
+        return frame.locator('#outside video');
+    };
+
+    const CASES = [
+        { name: 'in the page', place: {} },
+        { name: 'nested in others', place: { depth: 3 } },
+        { name: 'in an iframe', place: { in_iframe: true } }
+    ];
+    for (const { name, place } of CASES) {
+        test(`turns on, ${name}`, async ({ page, background }) => {
+            const video = await addPlayer(page, place);
+            await expect.poll(() => getToolbarState(background, page)).toBe('on');
+            await page.keyboard.press('e');
+            await expect.poll(async () => (await getVideoState(video)).speed).toBe(1.25);
+        });
+    }
+
+    test('after a click outside it stays off while it plays on, and turns on once played again', async ({ page, background }) => {
+        await turnOffOnClickOutside(background);
+        const video = await addPlayer(page);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await page.click('#text');
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('off');
+
+        await video.evaluate((video: HTMLVideoElement) => {
+            video.pause();
+            return video.play();
+        });
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    });
+
+    test('with the setting off it stays off, and turns on once the setting allows it', async ({ page, background }) => {
+        await setStorage(background, { turn_on_when: { video_playing: 'off' } });
+        await addPlayer(page);
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('off');
+
+        await setStorage(background, { turn_on_when: { video_playing: 'any' } });
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    });
+});
+
+test.describe('a shadow root the content script is told about', () => {
+    const VIDEO = '<video autoplay src="/media.wav" style="display: block; width: 320px; height: 180px"></video>';
+
+    // opens a page with this body
+    const open = async (page: Page, body: string) => {
+        await page.route('https://video.test/body', (route) => route.fulfill({
+            contentType: 'text/html',
+            body: `<!DOCTYPE html><body>${body}`
+        }));
+        await page.goto('https://video.test/body');
+    };
+
+    for (const mode of ['open', 'closed']) {
+        test(`a video in a ${mode} one the page's HTML declares turns on by playing`, async ({ page, background }) => {
+            await open(page, `<div><template shadowrootmode="${mode}">${VIDEO}</template></div>`);
+            await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        });
+    }
+
+    test('a video already playing in an element the page adds later turns on', async ({ page, background }) => {
+        await open(page, '');
+        await page.waitForTimeout(TOGGLE_WAIT); // give the content script time to load
+        await page.evaluate(async (html) => {
+            const host = document.createElement('div');
+            const shadow_root = host.attachShadow({ mode: 'closed' });
+            const video = document.createElement('video');
+            video.src = '/media.wav';
+            video.style.cssText = 'display: block; width: 320px; height: 180px';
+            shadow_root.append(video);
+            await video.play();
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            document.body.append(host);
+        });
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    });
+
+    test('the page sees neither the extension\'s events nor a changed attachShadow', async ({ page, background }) => {
+        await open(page, '');
+        await page.waitForTimeout(TOGGLE_WAIT); // give the content script time to load
+        const seen = await page.evaluate(async (html) => {
+            const events: string[] = [];
+            window.addEventListener('player-assistant-shadow-root', ({ type }) => events.push(type), true);
+            const host = document.createElement('div');
+            document.body.append(host);
+            const shadow_root = host.attachShadow({ mode: 'open' });
+            shadow_root.innerHTML = html;
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            return {
+                events,
+                is_same_root: host.shadowRoot === shadow_root,
+                source: Element.prototype.attachShadow.toString(),
+                name: Element.prototype.attachShadow.name
+            };
+        }, VIDEO);
+        expect(seen).toEqual({
+            events: [],
+            is_same_root: true,
+            source: expect.stringContaining('[native code]'),
+            name: 'attachShadow'
+        });
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+    });
+});
+
+// tests cannot look into a closed shadow root either, so these read the video from the status
+test.describe('a video inside a closed shadow root', () => {
+    const VIDEO = '<video src="/media.wav" style="display: block; width: 320px; height: 180px"></video>';
+    const inTemplate = (mode: ShadowRootMode, html: string) => `<div><template shadowrootmode="${mode}">${html}</template></div>`;
+
+    // puts the video in the page, in shadow roots of these modes, the outermost first
+    const addVideo = async (page: Page, { modes, declared = false }: { modes: ShadowRootMode[], declared?: boolean }, html: string) => {
+        await openVideoPage(page, '/shadow.html');
+        await page.waitForTimeout(TOGGLE_WAIT); // give the content script time to load
+        const declared_html = modes.reduceRight((inner, mode) => inTemplate(mode, inner), html);
+        await page.locator('#outside').evaluate((outside, { modes, declared_html, declared, html }) => {
+            if (declared) {
+                outside.setHTMLUnsafe(declared_html);
+                return;
+            }
+            let parent: Element | ShadowRoot = outside;
+            for (const mode of modes) {
+                const host = document.createElement('div');
+                parent.append(host);
+                parent = host.attachShadow({ mode });
+            }
+            parent.innerHTML = html;
+        }, { modes, declared_html, declared, html });
+    };
+
+    const CASES: { name: string, place: { modes: ShadowRootMode[], declared?: boolean } }[] = [
+        { name: 'in the page', place: { modes: ['closed'] } },
+        { name: 'inside an open one', place: { modes: ['open', 'closed'] } },
+        { name: 'around an open one', place: { modes: ['closed', 'open'] } },
+        { name: 'declared in HTML added later', place: { modes: ['closed'], declared: true } }
+    ];
+    for (const { name, place } of CASES) {
+        test(`turns on by playing, ${name}`, async ({ page, background }) => {
+            await addVideo(page, place, VIDEO.replace('<video', '<video autoplay'));
+            await expect.poll(() => getToolbarState(background, page)).toBe('on');
+            await page.keyboard.press('e');
+            await expect.poll(async () => (await askStatus(background, page))?.playback.speed).toBe(1.25);
+        });
+
+        test(`turns on by a click, ${name}`, async ({ page, background }) => {
+            await addVideo(page, place, VIDEO);
+            await page.locator('#outside').click({ position: { x: 40, y: 40 } });
+            await expect.poll(() => getToolbarState(background, page)).toBe('on');
+            await page.keyboard.press('d');
+            await expect.poll(async () => (await askStatus(background, page))?.playback.time).toBe(5);
+        });
+    }
 });
 
 test.describe('"Video playing" setting', () => {
@@ -1184,6 +1369,25 @@ test.describe('shortcuts', () => {
             time: 0,
             speed: 1,
             paused: true
+        });
+    });
+
+    test('keys typed into a text field inside closed shadow roots are ignored', async ({ page }) => {
+        const input = await page.evaluateHandle(() => {
+            const outer_host = document.createElement('div');
+            const inner_host = document.createElement('div');
+            const input = document.createElement('input');
+            document.body.append(outer_host);
+            outer_host.attachShadow({ mode: 'closed' }).append(inner_host);
+            inner_host.attachShadow({ mode: 'closed' }).append(input);
+            input.focus();
+            return input;
+        });
+        await page.keyboard.type('de');
+        expect(await input.evaluate((input) => input.value)).toBe('de');
+        expect(await getVideo(page)).toMatchObject({
+            time: 0,
+            speed: 1
         });
     });
 

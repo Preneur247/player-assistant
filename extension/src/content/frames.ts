@@ -4,6 +4,9 @@
 //   2. Clicks    passing a click on, and getting one
 
 
+import { getShadowRoots } from './shadow-roots.ts';
+
+
 // the clicked point, from the frame's top-left corner
 export interface Click {
     x: number;
@@ -13,12 +16,9 @@ export interface Click {
 
 // ==== 1. Iframes ====
 
-// every iframe in this frame, also inside open shadow roots
-export const getIframes = (root: ParentNode = document): HTMLIFrameElement[] =>
-    [...root.querySelectorAll('*')].flatMap((element) => {
-        if (element instanceof HTMLIFrameElement) return [element];
-        return element.shadowRoot ? getIframes(element.shadowRoot) : [];
-    });
+// every iframe in this frame, also inside shadow roots
+export const getIframes = (): HTMLIFrameElement[] =>
+    [document, ...getShadowRoots()].flatMap((root) => [...root.querySelectorAll('iframe')]);
 
 // where the iframe's content starts on this page, inside its border and padding, and how much the page scales it
 const getContentBox = (iframe: HTMLIFrameElement) => {

@@ -13,6 +13,7 @@
 
 import { getStatus } from './status.ts';
 import { getIframes, listenForClicks, passClick } from './frames.ts';
+import { getShadowRoot, listenForShadowRoots } from './shadow-roots.ts';
 import { runPlayerAction } from './shortcuts.ts';
 import type { Click } from './frames.ts';
 import type { Action, Player } from './shortcuts.ts';
@@ -109,11 +110,14 @@ const activateVideo = (video: HTMLVideoElement) => {
 const isWithin = ({ x, y }: Click, rect: DOMRect) =>
     rect.left <= x && x <= rect.right && rect.top <= y && y <= rect.bottom;
 
-// every element at the point, topmost first, those inside an open shadow root before the element holding it
+// every element at the point, topmost first, those inside a shadow root before the element holding it
 const getElementsAt = (root: DocumentOrShadowRoot & Node, x: number, y: number): Element[] =>
     root.elementsFromPoint(x, y)
         .filter((element) => element.getRootNode() == root) // a shadow root also lists the elements around it
-        .flatMap((element) => element.shadowRoot ? [...getElementsAt(element.shadowRoot, x, y), element] : [element]);
+        .flatMap((element) => {
+            const shadow_root = getShadowRoot(element);
+            return shadow_root ? [...getElementsAt(shadow_root, x, y), element] : [element];
+        });
 
 // the clicked <video>, also when the click lands on an element holding exactly one video; undefined if none
 const findClickedVideo = (elements: Element[], click: Click) => {
@@ -190,13 +194,20 @@ const onStopped = (event: Event) => {
     if (event.target instanceof HTMLVideoElement) seen_playing.delete(event.target);
 };
 
+// media events do not bubble, but a capture listener on the window, or on a shadow root, still receives them;
+// `playing` rather than `play`, which also fires when the browser then blocks the playback; one that has the
+// listeners keeps them as they are
+const listenForPlaying = (target: Window | ShadowRoot) => {
+    target.addEventListener('playing', onPlaying, true);
+    target.addEventListener('timeupdate', onPlaying, true);
+    target.addEventListener('pause', onStopped, true);
+    target.addEventListener('emptied', onStopped, true);
+};
+
+// media events never leave a shadow root, so each gets the listeners itself
 const startAutoActivation = () => {
-    // media events do not bubble, but a capture listener on the window still receives them; `playing` rather
-    // than `play`, which also fires when the browser then blocks the playback
-    window.addEventListener('playing', onPlaying, true);
-    window.addEventListener('timeupdate', onPlaying, true);
-    window.addEventListener('pause', onStopped, true);
-    window.addEventListener('emptied', onStopped, true);
+    listenForPlaying(window);
+    listenForShadowRoots(listenForPlaying);
 };
 
 
