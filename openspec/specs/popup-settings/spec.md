@@ -244,7 +244,7 @@ The shortcut steps SHALL be stored in the `steps` group as `time` (seconds, defa
 - **THEN** the shortcuts step by 5 seconds, 0.25x and 10%
 
 ### Requirement: Support layout
-The Support tab SHALL show a card with "Enjoying Player Assistant?", "It's free and open source. A small tip keeps it going." and a "Support me on Ko-fi" button with Ko-fi's cup, then "Other ways to help" with Send feedback, Share Player Assistant with Friends, Rate it on the Chrome Web Store and Star it on GitHub, in that order. The rows SHALL share the height below the card, so the tab fills the popup without scrolling.
+The Support tab SHALL show a card with "Enjoying Player Assistant?", "It's free and open source. A small tip keeps it going." and a "Support me on Ko-fi" button with Ko-fi's cup, then "Other ways to help" with Send feedback, Share Player Assistant with friends, Rate it on the Chrome Web Store and Star it on GitHub, in that order. The rows SHALL share the height below the card, so the tab fills the popup without scrolling.
 
 #### Scenario: Support opened
 - **WHEN** the user selects Support
@@ -258,10 +258,10 @@ Rate it on the Chrome Web Store SHALL open the extension's reviews on the Chrome
 - **THEN** the extension's reviews open in a new tab
 
 ### Requirement: Sharing the store link
-Share Player Assistant with Friends SHALL copy the extension's Chrome Web Store link and show "Link copied" in place of its label for two seconds.
+Share Player Assistant with friends SHALL copy the extension's Chrome Web Store link and show "Link copied" in place of its label for two seconds.
 
 #### Scenario: Share
-- **WHEN** the user clicks Share Player Assistant with Friends
+- **WHEN** the user clicks Share Player Assistant with friends
 - **THEN** the store link is copied and the row reads "Link copied"
 
 ### Requirement: Feedback form

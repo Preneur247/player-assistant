@@ -660,7 +660,7 @@ test.describe('Support', () => {
         await expect(popup.locator('#tip_link img')).toHaveAttribute('src', 'https://storage.ko-fi.com/cdn/cup-border.png');
         await expect(popup.locator('.help_row')).toHaveText([
             'Send feedback',
-            'Share Player Assistant with Friends',
+            'Share Player Assistant with friends',
             'Rate it on the Chrome Web Store',
             'Star it on GitHub'
         ]);
@@ -692,7 +692,7 @@ test.describe('Support', () => {
         await popup.click('#share_store');
         await expect(popup.locator('#share_label')).toHaveText('Link copied');
         expect(await popup.evaluate(() => window.copied)).toEqual(['https://chromewebstore.google.com/detail/igdagoipdgdcidbkflnildofndcbnfff']);
-        await expect(popup.locator('#share_label')).toHaveText('Share Player Assistant with Friends', { timeout: 3000 });
+        await expect(popup.locator('#share_label')).toHaveText('Share Player Assistant with friends', { timeout: 3000 });
     });
 
     test('Send feedback opens the form with the version, browser and settings filled in', async ({ context, page, background, extensionId }) => {
