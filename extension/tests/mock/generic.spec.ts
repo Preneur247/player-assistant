@@ -383,6 +383,22 @@ test.describe('"Video out of view" setting', () => {
         expect((await getVideo(page, '#first')).time).toBe(0);
     });
 
+    test('a video in another frame turned on while it is out of view keeps control once it is back', async ({ page, background }) => {
+        await setStorage(background, { turn_off_when: { video_out_of_view: true } });
+        await openVideoPage(page, '/frame.html');
+        const frame = page.frame({ url: /video\.html$/ })!;
+        await activate(page, background, frame.locator('#first'));
+        await frame.evaluate(() => window.scrollTo(0, 1000));
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        await activate(page, background, page.locator('#top'));
+        await page.waitForTimeout(TOGGLE_WAIT); // the top page reports itself on, then the iframe is told
+        await frame.evaluate(() => window.scrollTo(0, 0));
+        await page.waitForTimeout(TOGGLE_WAIT);
+        await page.keyboard.press('d');
+        await expect.poll(async () => (await getVideo(page, '#top')).time).toBe(5);
+        expect((await getVideo(frame)).time).toBe(0);
+    });
+
     test('turning it on while the controlled video is out of view turns it off', async ({ page, background }) => {
         await openVideoPage(page);
         await activate(page, background);
