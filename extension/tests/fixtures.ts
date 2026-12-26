@@ -28,6 +28,7 @@ declare global {
         textTracks: { bcp47: string }[];
         sessionIds: string[];
         movieId: number;
+        videoMetadata: Record<number, unknown>;
         textTrack: { bcp47: string };
         copied: string[];
     }

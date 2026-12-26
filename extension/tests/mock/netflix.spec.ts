@@ -358,12 +358,31 @@ test.describe('video details', () => {
         });
     });
 
-    test('until Netflix has loaded the episode, the page is named as on other sites', async ({ page, background }) => {
+    test('until Netflix has loaded the episode, the page is named as on other sites, then the episode', async ({ page, background }) => {
         await page.evaluate(() => window.movieId = 80000003);
         await page.waitForTimeout(600);
         expect((await askStatus(background, page))?.details).toMatchObject({
             title: 'Netflix watch page stand-in',
             cover: { kind: 'site-icon' }
+        });
+
+        await page.evaluate(() => window.videoMetadata[80000003] = {
+            _video: {
+                _video: {
+                    title: 'Show title',
+                    seasons: [{
+                        episodes: [{
+                            id: 80000003,
+                            title: 'Episode three',
+                            stills: [{ url: '/still-3.jpg', w: 1920, h: 1080 }]
+                        }]
+                    }]
+                }
+            }
+        });
+        await expect.poll(async () => (await askStatus(background, page))?.details).toMatchObject({
+            title: 'Episode three',
+            cover: { src: NETFLIX + '/still-3.jpg' }
         });
     });
 });
