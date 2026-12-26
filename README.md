@@ -36,6 +36,8 @@ Player Assistant is a **Chrome extension** which acts as an auxiliary tool for *
     | Jump to start / end    | <kbd>Home</kbd> <kbd>End</kbd> |
     | Jump to 0–90%          | <kbd>0</kbd> – <kbd>9</kbd>  |
 
+    The 5 s, 0.25x and 10 % are defaults. You can change them in the popup's Settings.
+
 + Netflix
     | Action                     | Keys         |
     |----------------------------|--------------|
