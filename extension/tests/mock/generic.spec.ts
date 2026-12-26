@@ -46,6 +46,7 @@ test.describe('activation', () => {
         await page.keyboard.press('d');
         expect((await getVideo(page, '#first')).time).toBe(0);
         expect((await getVideo(page, '#second')).time).toBe(5);
+        expect(await page.locator('#first').evaluate((video) => video.style.outline)).toBe(''); // as the site had it
     });
 
     test('a video inside an iframe can be activated', async ({ page, background }) => {
