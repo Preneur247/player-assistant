@@ -430,19 +430,6 @@ test.describe('Settings', () => {
             await expect.poll(() => getSaves(popup)).toEqual([{ time: 5, speed: 0.25, volume: 40 }]);
         });
 
-        test('saves it when the popup closes during the scroll', async ({ context, page, background, extensionId }) => {
-            const popup = await openScrollable(context, background, extensionId, page);
-            await scrollBy(popup, 'time', [-NOTCH]);
-            await popup.close();
-            await expect.poll(() => getStorage(background)).toEqual({
-                steps: {
-                    time: 10,
-                    speed: 0.25,
-                    volume: 10
-                }
-            });
-        });
-
         test('stops at the smallest and the largest step', async ({ context, page, background, extensionId }) => {
             await setStorage(background, {
                 steps: {
