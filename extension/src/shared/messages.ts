@@ -1,10 +1,19 @@
-// The messages the background worker, the content scripts and the popup send each other: their types, and which of
-// two frames turned on first.
-//   1. Turning on and off   content scripts and background worker
-//   2. Status               popup, background worker and content scripts
+// The messages the background worker, the content scripts and the popup send each other, and their types.
+//
+// A tab has one controlled video, in one of its frames. The frames know best whether that is them, so the worker only
+// passes on what they tell it, and asks them when in doubt:
+//   action        frame to worker              my video turned on, or off
+//   active_frame  worker to every frame        the video is in this frame now, or in none
+//   run           frame to worker to frames    a shortcut for the video's frame to run
+//   check         frame to worker              I think the video is in this frame, or in none: is it?
+//   find_video    worker to every frame        who has the video? That frame answers with itself
+//   get_status    popup to every frame         how is the video doing? The frame that has it answers
+//
+//   1. Controlled video   all but the last
+//   2. Status             get_status and its answer
 
 
-// ==== 1. Turning on and off ====
+// ==== 1. Controlled video ====
 
 // a frame that turned a video on
 export interface ActiveFrame {
@@ -19,40 +28,43 @@ export const isOlder = (frame: ActiveFrame, other: ActiveFrame) => {
     return frame.id < other.id;
 };
 
-// content script to background worker: Player Assistant turned on in one of the tab's frames, or off again
 export interface ActiveMessage {
     msg: 'action';
     value: 'on' | 'off';
-    frame: ActiveFrame;
+    frame: ActiveFrame; // the one reporting
 }
 
-// background worker to every frame of a tab when one of them turns on or off: the others release a video they turned
-// on earlier, so one video per tab is controlled, and send it the shortcuts pressed in them
+// the frame named keeps its video, the others release one they turned on earlier and pass their shortcuts on
 export interface ActiveFrameMessage {
     msg: 'active_frame';
-    frame: ActiveFrame | null; // the one that is on, null for none
+    frame: ActiveFrame | null; // null for none
 }
 
-// content script to background worker: an iframe was removed, hidden or loaded another page, maybe with the
-// controlled video. The iframe's own report is lost when the worker is asleep, since Chrome drops a message whose
-// sender is gone before the worker is awake.
-export interface CheckMessage {
-    msg: 'check';
-}
-
-// a shortcut pressed in another frame than the video's: from there to the background worker, and on to every frame of
-// the tab, where the one with the video runs it; only the content scripts know what an action is
+// only the content scripts know what an action is
 export interface RunMessage<Action = unknown> {
     msg: 'run';
     action: Action;
 }
 
+// From an iframe that has just loaded, and so missed where the video is, and from a frame whose iframe was removed,
+// hidden or loaded another page, maybe with the video: the iframe's own report is lost when the worker is asleep, since
+// Chrome drops a message whose sender is gone before the worker is awake. The worker tells the frames if it is not so.
+export interface CheckMessage {
+    msg: 'check';
+    frame: ActiveFrame | null; // where the sender thinks the video is, null for none
+}
+
+// answered with an ActiveFrame; a frame without the controlled video stays silent
+export interface FindVideoMessage {
+    msg: 'find_video';
+}
+
 
 // ==== 2. Status ====
 
-// popup, or background worker, to every frame of the tab; the one with the activated video answers with a Status
-export interface AskMessage {
-    msg: 'ask';
+// answered with a Status; a frame without the controlled video stays silent
+export interface GetStatusMessage {
+    msg: 'get_status';
 }
 
 export interface Status {

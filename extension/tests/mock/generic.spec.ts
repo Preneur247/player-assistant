@@ -129,11 +129,14 @@ test.describe('a click in any frame', () => {
     const VIDEO = `<video src="${VIDEO_SITE}/media.wav" style="display: block; width: 320px; height: 180px; background: black"></video>`;
     const HTML = '<!DOCTYPE html><meta charset="utf-8"><style>body { margin: 0 }</style>';
 
+    const KEY_LISTENER = '<script>window.keys = []; window.addEventListener("keydown", (event) => keys.push([event.code, event.defaultPrevented]));</script>';
+
     // the pages shown in iframes
     const FRAMES: Record<string, string> = {
         '/player': VIDEO,
         '/ad': '<p>ad</p>',
         '/video-ad': VIDEO.replace('<video', '<video autoplay muted loop'),
+        '/keys': KEY_LISTENER,
         '/form': '<input style="width: 320px; height: 180px">',
         '/nested-player': `<iframe src="${OTHER_SITE}/player" style="${COVER}"></iframe>`,
         '/nested-ad': `<iframe src="${OTHER_SITE}/ad" style="${COVER}"></iframe>`
@@ -260,9 +263,15 @@ test.describe('a click in any frame', () => {
         });
     }
 
+    const stopWorker = async (page: Page) => {
+        const devtools = await page.context().newCDPSession(page);
+        await devtools.send('ServiceWorker.enable');
+        await devtools.send('ServiceWorker.stopAllWorkers');
+        await page.waitForTimeout(500);
+    };
+
     test.describe('with the video in an iframe and a click in the page around it', () => {
         const PLAYER = `<iframe src="${OTHER_SITE}/player" style="${COVER}" allowfullscreen></iframe>`;
-        const KEY_LISTENER = '<script>window.keys = []; window.addEventListener("keydown", (event) => keys.push([event.code, event.defaultPrevented]));</script>';
         const getKeys = (page: Page) => page.evaluate('keys');
 
         test('every kind of shortcut works, kept from the page as in the video\'s own frame', async ({ page, background }) => {
@@ -318,12 +327,6 @@ test.describe('a click in any frame', () => {
 
         // Chrome drops the report of a frame that is gone before the worker is awake, so the page around it must notice.
         // The icon cannot be read once the worker restarted; it changes along with the keys.
-        const stopWorker = async (page: Page) => {
-            const devtools = await page.context().newCDPSession(page);
-            await devtools.send('ServiceWorker.enable');
-            await devtools.send('ServiceWorker.stopAllWorkers');
-            await page.waitForTimeout(500);
-        };
         const PLACES = [
             { name: 'in the page', body: PLAYER },
             { name: 'inside a shadow root', body: inShadowRoot(PLAYER) }
@@ -399,6 +402,45 @@ test.describe('a click in any frame', () => {
             await expect.poll(() => getTimes(page)).toEqual([5]);
         });
     }
+
+    // the keyboard focus moves into the iframe without a click, as with Tab or when its page asks for it
+    const focusIframe = async (page: Page) => {
+        const iframe = page.frames().at(-1)!;
+        await iframe.evaluate(() => window.focus());
+        await expect.poll(() => iframe.evaluate(() => document.hasFocus())).toBe(true);
+    };
+    const LATE_IFRAMES = [
+        { name: 'added', body: VIDEO, add: (html: string) => document.body.insertAdjacentHTML('beforeend', html) },
+        { name: 'loaded again', body: VIDEO + frame('/ad', BESIDE), add: () => { document.querySelector('iframe')!.src += '?again'; } }
+    ];
+    for (const { name, body, add } of LATE_IFRAMES) {
+        for (const asleep of [false, true]) {
+            test(`the shortcuts work, without a click, in an iframe ${name} after the video was turned on${asleep ? ', with the worker asleep' : ''}`, async ({ page, background }) => {
+                await open(page, body);
+                await page.mouse.click(VIDEO_POINT.x, VIDEO_POINT.y);
+                await expect.poll(() => getToolbarState(background, page)).toBe('on');
+                if (asleep) await stopWorker(page);
+                await page.evaluate(add, frame('/ad', BESIDE));
+                await page.waitForTimeout(TOGGLE_WAIT); // give its content script time to load
+                await focusIframe(page);
+                await page.keyboard.press('d');
+                await expect.poll(() => getTimes(page)).toEqual([5]);
+            });
+        }
+    }
+
+    test('an iframe added after the video was turned off keeps its keys', async ({ page, background }) => {
+        await turnOffOnClickOutside(background);
+        await open(page, `${VIDEO}<p style="${BESIDE}">text</p>`);
+        await clickVideoThenOutside(page, background);
+        await expect.poll(() => getToolbarState(background, page)).toBe('off');
+        await page.evaluate((html) => document.body.insertAdjacentHTML('beforeend', html), frame('/keys', BESIDE));
+        await page.waitForTimeout(TOGGLE_WAIT); // give its content script time to load
+        await focusIframe(page);
+        await page.keyboard.press('d');
+        expect(await page.frames().at(-1)!.evaluate('keys')).toEqual([['KeyD', false]]);
+        expect(await getTimes(page)).toEqual([0]);
+    });
 
     test('a button pressed with the keyboard, which clicks at the top-left corner, does not turn on the video there', async ({ page, background }) => {
         await open(page, `${VIDEO}<button>button</button>`);

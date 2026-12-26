@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runInNewContext } from 'node:vm';
-import type { ActiveMessage, CheckMessage } from '../../src/shared/messages.ts';
+import type { ActiveFrame, ActiveMessage, CheckMessage } from '../../src/shared/messages.ts';
 import { test, expect, activate, askStatus, getToolbarState, getVideo, openVideoPage, DIST, VIDEO_SITE } from '../fixtures.ts';
 
 test('the toolbar icon is on only on tabs where Player Assistant is on', async ({ context, page, background }) => {
@@ -101,10 +101,11 @@ test('the popup opens on every tab, whether Player Assistant is off or on there'
 // script with a stand-in chrome API.
 test.describe('reports out of order', () => {
     // `finish` stands for the time Chrome takes to change the icon; `icons` lists the changes as they are done
-    // `answer`: what the frames answer the worker's question whether one has the video
-    const startWorker = (finish = async (icon: string) => {}, answer = async (): Promise<object | undefined> => undefined) => {
+    // `answer`: what the frames answer the worker's question who has the video; `told` lists the frames it names to them
+    const startWorker = (finish = async (icon: string) => {}, answer = async (): Promise<ActiveFrame | undefined> => undefined) => {
         let onMessage = (message: ActiveMessage | CheckMessage, sender: object) => {};
         const icons: string[] = [];
+        const told: (string | undefined)[] = [];
         const chrome = {
             runtime: {
                 onMessage: { addListener: (listener: typeof onMessage) => { onMessage = listener; } },
@@ -117,14 +118,20 @@ test.describe('reports out of order', () => {
                     icons.push(icon);
                 }
             },
-            tabs: { sendMessage: async (tabId: number, { msg }: { msg: string }) => msg == 'ask' ? answer() : undefined }
+            tabs: {
+                sendMessage: async (tabId: number, { msg, frame }: { msg: string, frame?: ActiveFrame | null }) => {
+                    if (msg == 'find_video') return answer();
+                    if (msg == 'active_frame') told.push(frame?.id);
+                }
+            }
         };
         runInNewContext(readFileSync(path.join(DIST, 'background', 'background.js'), 'utf8'), { chrome });
         const report = (value: 'on' | 'off', id: string, turned_on_at: number) => {
             onMessage({ msg: 'action', value, frame: { id, turned_on_at } }, { tab: { id: 1 } });
         };
-        const check = () => onMessage({ msg: 'check' }, { tab: { id: 1 } });
-        return { icons, report, check };
+        // a frame checks that the video is in the frame `id`, or in none
+        const check = (id?: string) => onMessage({ msg: 'check', frame: id ? { id, turned_on_at: 1 } : null }, { tab: { id: 1 } });
+        return { icons, told, report, check };
     };
     const settle = () => new Promise((resolve) => setTimeout(resolve, 100)); // after every change
 
@@ -188,23 +195,41 @@ test.describe('reports out of order', () => {
     });
 
     test('a check turns the icon off when no frame has the video, also after the worker was restarted', async () => {
-        const { icons, check } = startWorker();
-        check();
+        const { icons, told, check } = startWorker();
+        check('iframe');
         await settle();
         expect(icons).toEqual(['off']);
+        expect(told).toEqual([undefined]);
     });
 
-    test('a check leaves the icon on when a frame still has the video', async () => {
-        const { icons, report, check } = startWorker(undefined, async () => ({}));
+    test('a check that finds the video where it was changes nothing', async () => {
+        const { icons, told, report, check } = startWorker(undefined, async () => ({ id: 'iframe', turned_on_at: 1 }));
         report('on', 'iframe', 1);
-        check();
+        check('iframe');
         await settle();
         expect(icons).toEqual(['on']);
+        expect(told).toEqual(['iframe']);
+    });
+
+    test('a check of an iframe that has just loaded tells it where the video is, also after the worker was restarted', async () => {
+        const { icons, told, check } = startWorker(undefined, async () => ({ id: 'page', turned_on_at: 1 }));
+        check();
+        await settle();
+        expect(icons).toEqual([]);
+        expect(told).toEqual(['page']);
+    });
+
+    test('a check of an iframe that has just loaded changes nothing while no video is on', async () => {
+        const { icons, told, check } = startWorker();
+        check();
+        await settle();
+        expect(icons).toEqual([]);
+        expect(told).toEqual([]);
     });
 
     test('a check leaves the icon on when a video turns on before the frames have answered', async () => {
         const { icons, report, check } = startWorker(undefined, () => new Promise((resolve) => setTimeout(resolve, 30, undefined)));
-        check();
+        check('iframe');
         report('on', 'page', 1);
         await settle();
         expect(icons).toEqual(['on']);

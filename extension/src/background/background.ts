@@ -3,7 +3,7 @@
 //   2. Messages            between the frames of a tab, whichever of them has the video
 //   3. Settings migration  moves the settings an older version stored to where they are now
 import { isOlder } from '../shared/messages.ts';
-import type { ActiveFrame, ActiveFrameMessage, ActiveMessage, AskMessage, CheckMessage, RunMessage, Status } from '../shared/messages.ts';
+import type { ActiveFrame, ActiveFrameMessage, ActiveMessage, CheckMessage, FindVideoMessage, RunMessage } from '../shared/messages.ts';
 import type { Settings } from '../shared/settings.ts';
 
 
@@ -41,25 +41,24 @@ const sendToFrames = (tabId: number, message: ActiveFrameMessage | RunMessage) =
     chrome.tabs.sendMessage(tabId, message).catch(() => {}); // a tab whose frames have all gone has no one to tell
 };
 
+const tellActiveFrame = (tabId: number, frame: ActiveFrame | null) => sendToFrames(tabId, {
+    msg: 'active_frame',
+    frame
+});
+
 const onTurnedOn = (tabId: number, frame: ActiveFrame) => {
     const active_frame = active_frames.get(tabId);
     if (active_frame && isOlder(frame, active_frame)) return;
 
     active_frames.set(tabId, frame);
     setIcon(tabId, ICON_ON);
-    sendToFrames(tabId, {
-        msg: 'active_frame',
-        frame
-    });
+    tellActiveFrame(tabId, frame);
 };
 
 const turnOff = (tabId: number) => {
     active_frames.delete(tabId);
     setIcon(tabId, ICON_OFF);
-    sendToFrames(tabId, {
-        msg: 'active_frame',
-        frame: null
-    });
+    tellActiveFrame(tabId, null);
 };
 
 const onTurnedOff = (tabId: number, frame: ActiveFrame) => {
@@ -67,11 +66,15 @@ const onTurnedOff = (tabId: number, frame: ActiveFrame) => {
     if (!active_frame || frame.id == active_frame.id) turnOff(tabId);
 };
 
-// turns off once no frame has a controlled video, unless one turned on meanwhile
-const checkVideo = async (tabId: number) => {
+// asks the frames where the video is, and tells them if it is not where one of them thinks
+const checkFrame = async (tabId: number, expected: ActiveFrame | null) => {
     const active_frame = active_frames.get(tabId);
-    const status = await chrome.tabs.sendMessage<AskMessage, Status | undefined>(tabId, { msg: 'ask' }).catch(() => undefined);
-    if (!status && active_frames.get(tabId) === active_frame) turnOff(tabId);
+    const found = await chrome.tabs.sendMessage<FindVideoMessage, ActiveFrame | undefined>(tabId, { msg: 'find_video' }).catch(() => undefined);
+    if (active_frames.get(tabId) !== active_frame) return; // one turned on or off meanwhile, which they were told
+    if (found?.id == expected?.id) return;
+
+    if (found) tellActiveFrame(tabId, found);
+    else turnOff(tabId);
 };
 
 
@@ -83,7 +86,7 @@ chrome.runtime.onMessage.addListener((message: ActiveMessage | CheckMessage | Ru
 
     // Chrome passes on that the user just pressed a key, so the video's frame may go fullscreen
     if (message.msg == 'run') sendToFrames(tabId, message);
-    else if (message.msg == 'check') checkVideo(tabId);
+    else if (message.msg == 'check') checkFrame(tabId, message.frame);
     else if (message.value == 'on') onTurnedOn(tabId, message.frame);
     else onTurnedOff(tabId, message.frame);
 });

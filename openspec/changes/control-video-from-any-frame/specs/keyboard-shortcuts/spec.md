@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Shortcuts from another frame
-While a video is on, a shortcut pressed in another frame of the tab SHALL act on it as if pressed in the video's own frame, and SHALL be kept from the site the same way. This SHALL be so however the video turned on, also when its frame was never clicked or focused. A key that goes to a place for entering text SHALL be left alone.
+While a video is on, a shortcut pressed in another frame of the tab SHALL act on it as if pressed in the video's own frame, and SHALL be kept from the site the same way. This SHALL be so however the video turned on, also when its frame was never clicked or focused, and in every iframe, also one that loads after the video turned on. A key that goes to a place for entering text SHALL be left alone.
 
 #### Scenario: Page around an embedded video
 - **WHEN** the user clicks a video in an iframe, clicks the text around the iframe and presses E
@@ -12,8 +12,12 @@ While a video is on, a shortcut pressed in another frame of the tab SHALL act on
 - **THEN** the video jumps forward
 
 #### Scenario: Iframe loaded later
-- **WHEN** an iframe is added after the video was turned on, beside the video or over it, and the user clicks in it and presses D
-- **THEN** the video jumps forward
+- **WHEN** an iframe is added or loads another page after the video was turned on, the keyboard focus moves into it, by a click or without one, and the user presses D
+- **THEN** the video jumps forward, also when Chrome had stopped the background worker
+
+#### Scenario: Iframe loaded after the video was turned off
+- **WHEN** an iframe is added after the video was turned off, and the user presses D in it
+- **THEN** the site gets the key
 
 #### Scenario: Fullscreen
 - **WHEN** the video is in an iframe allowed to go fullscreen and the user presses F in the page around it

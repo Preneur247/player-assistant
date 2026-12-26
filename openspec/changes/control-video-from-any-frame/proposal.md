@@ -8,6 +8,7 @@ With the controlled video in one frame, such as an embedded player, a click in a
 
 - The shortcuts keep working after a click in another frame: each shortcut goes to the frame of the video, by way of the background worker.
 - This is so for every controlled video, also one that turned on by playing, whether or not the user ever clicked its frame. Setting "Video playing" to "With Sound" keeps muted videos, such as most ads, from taking the page's keys.
+- An iframe that loads after the video turned on has the background worker check where it is, so the shortcuts work there too.
 - When an iframe goes away with the controlled video, the page around it has the background worker check, so the icon turns off and the page gets its keys back. The iframe's own report is lost while the worker is asleep.
 
 ## Capabilities
@@ -24,5 +25,6 @@ None.
 ## Impact
 
 - `extension/src/background/background.ts`, `extension/src/shared/messages.ts`: telling every frame which one has the controlled video, also when it turns off, and passing shortcuts on.
+- `extension/src/content/frames.ts`: everything the frames of a tab tell each other.
 - `extension/src/content/activation.ts`, `extension/src/content/generic.ts`: running a shortcut on the tab's controlled video, whichever frame it is in.
 - `extension/tests/`: shortcuts pressed in another frame than the video's.

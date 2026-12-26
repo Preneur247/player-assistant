@@ -10,7 +10,7 @@
 import { DEFAULT_SETTINGS, settings, loadSettings, saveSettings, changeStep } from '../shared/settings.ts';
 import type { Settings, Steps, TurnOffWhen, VideoPlaying } from '../shared/settings.ts';
 import { PLAYBACK_LIMITS, roundSpeed } from '../shared/limits.ts';
-import type { AskMessage, Details, Playback, Status } from '../shared/messages.ts';
+import type { Details, GetStatusMessage, Playback, Status } from '../shared/messages.ts';
 
 
 // ==== 1. Tabs ====
@@ -116,7 +116,7 @@ const NO_CONTENT_SCRIPT = 'Receiving end does not exist';
 const askStatus = () => {
     chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
         if (tab?.id === undefined) return;
-        chrome.tabs.sendMessage<AskMessage, Status | undefined>(tab.id, { msg: 'ask' }, (status) => {
+        chrome.tabs.sendMessage<GetStatusMessage, Status | undefined>(tab.id, { msg: 'get_status' }, (status) => {
             const error = chrome.runtime.lastError?.message;
             if (error?.includes(NO_CONTENT_SCRIPT)) showArea('status_unavailable');
             else if (error || !status) showArea('status_empty');
