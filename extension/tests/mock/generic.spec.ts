@@ -842,12 +842,14 @@ test.describe('shortcuts', () => {
         await expect(page.locator('#text')).toHaveValue('d');
     });
 
-    test('keys typed into a text area, text inside an editable element, a text box role or a shadow tree are ignored', async ({ page }) => {
+    test('keys typed into a text area, a drop-down, text inside an editable element, a text or search box role or a shadow tree are ignored', async ({ page }) => {
         await page.evaluate(() => {
             document.body.insertAdjacentHTML('beforeend', `
                 <textarea id="area"></textarea>
+                <select id="drop_down"><option>Canada<option>Denmark</select>
                 <div contenteditable="true"><p id="paragraph">text</p></div>
-                <div id="role_box" role="textbox" tabindex="0"></div>
+                <div id="text_role" role="textbox" tabindex="0"></div>
+                <div id="search_role" role="searchbox" tabindex="0"></div>
                 <div id="host"></div>`);
             document.getElementById('host')!.attachShadow({ mode: 'open' }).innerHTML = '<input id="shadow_input">';
         });
@@ -856,8 +858,10 @@ test.describe('shortcuts', () => {
         await page.keyboard.press('Enter');
         await page.locator('#paragraph').click({ position: { x: 1, y: 1 } });
         await page.keyboard.press('d');
-        await page.focus('#role_box');
-        await page.keyboard.press('d');
+        for (const id of ['drop_down', 'text_role', 'search_role']) {
+            await page.focus('#' + id);
+            await page.keyboard.press('d');
+        }
         await page.locator('#host').evaluate((host) => host.shadowRoot!.querySelector('input')!.focus());
         await page.keyboard.type('se');
         await expect(page.locator('#area')).toHaveValue('d w\n');
