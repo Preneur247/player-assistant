@@ -910,7 +910,7 @@ footer {
     margin-bottom: 12px;
     font-size: 12px;
     line-height: 1.45;
-    color: var(--muted);
+    color: #666; /* darker than --muted, to stay readable on the tint */
 }
 
 /* with Ko-fi's cup, loaded from Ko-fi */
