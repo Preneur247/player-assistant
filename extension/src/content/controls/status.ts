@@ -1,19 +1,25 @@
-// The status a content script answers a status request with, from its activated video.
-//   1. Status     the video's playback and details
+// The status of the controlled video, which the popup asks for; the frame with the video answers.
+//   1. Status     the request, and the answer: the video's playback and details
 //   2. Playback   time, speed, volume and whether it is muted or paused, read on every request
 //   3. Details    the video's site, title and cover, read once per video source and media session metadata
+//   4. Start      startStatus
 
 
-import type { Player } from './shortcuts.ts';
-import type { Cover, Details, Playback, Status } from '../shared/messages.ts';
+import { getActive } from './active-video.ts';
+import type { Player } from './players/player.ts';
+import type { Cover, Details, GetStatusMessage, Playback, Status } from '../../shared/messages.ts';
 
 
 // ==== 1. Status ====
 
-export const getStatus = (player: Player, video: HTMLVideoElement): Status => ({
-    playback: getPlayback(player, video),
-    details: getDetails(video)
-});
+const onMessage = (message: GetStatusMessage, sender: chrome.runtime.MessageSender, sendResponse: (status: Status) => void) => {
+    if (message.msg != 'get_status') return;
+    const active = getActive();
+    if (active) sendResponse({
+        playback: getPlayback(active.player, active.video),
+        details: getDetails(active.video)
+    });
+};
 
 
 // ==== 2. Playback ====
@@ -112,3 +118,8 @@ const getDetails = (video: HTMLVideoElement) => {
     }
     return details;
 };
+
+
+// ==== 4. Start ====
+
+export const startStatus = () => chrome.runtime.onMessage.addListener(onMessage);

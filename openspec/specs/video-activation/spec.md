@@ -1,7 +1,7 @@
 # video-activation Specification
 
 ## Purpose
-Decide which `<video>` element on a page Player Assistant controls, on regular sites and on Netflix, and show in the toolbar icon whether it controls one. Implemented by `extension/src/content/activation.ts`, which both sites' content scripts start, and `extension/src/background/background.ts` (service worker).
+Decide which `<video>` element on a page Player Assistant controls, on regular sites and on Netflix, and show in the toolbar icon whether it controls one. Implemented by `extension/src/content/activation/` (turning a video on), which both sites' content scripts start, `extension/src/content/controls/active-video.ts` (the controlled video) and `extension/src/background/background.ts` (service worker).
 
 ## Requirements
 

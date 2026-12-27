@@ -6,7 +6,6 @@
 
 // ==== 1. Looking inside ====
 
-
 // the tags that can have a shadow root, next to custom elements, which have a hyphen in their name
 const HOST_TAGS = new Set([
     'article', 'aside', 'blockquote', 'body', 'div', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'main',
@@ -35,6 +34,10 @@ export const getShadowRoots = (place: Document | ShadowRoot | Element = document
     }
     return shadow_roots;
 };
+
+// every iframe in this frame
+export const getIframes = (): HTMLIFrameElement[] =>
+    [document, ...getShadowRoots()].flatMap((root) => [...root.querySelectorAll('iframe')]);
 
 // the element that has the focus inside the element's shadow root, however deep; the element itself if none
 export const getFocusedInside = (element: Element): Element => {

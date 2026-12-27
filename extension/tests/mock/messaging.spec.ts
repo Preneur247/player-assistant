@@ -1,5 +1,5 @@
 // Messages between the scripts: the status request and who answers it, stored steps reaching open
-// pages, and the window channel from netflix.ts to netflix-player.ts accepting only its own messages.
+// pages, and the window channel from netflix-player.ts to netflix-api.ts accepting only its own messages.
 import type { Page } from '@playwright/test';
 import { test, expect, activate, askStatus, getVideo, leaveWatchPage, openNetflix, openVideoPage, setStorage, setVideo, MEDIA_SECONDS } from '../fixtures.ts';
 
@@ -61,21 +61,21 @@ test.describe('Netflix window channel', () => {
         await openNetflix(page, background);
     });
 
-    test('netflix-player.ts ignores messages without the Player Assistant marker or with an unknown command', async ({ page }) => {
+    test('netflix-api.ts ignores messages without the Player Assistant marker or with an unknown command', async ({ page }) => {
         await page.evaluate(() => {
             window.postMessage({ command: 'seek', value: 1000 }, '*');
             window.postMessage({ channel: 'other', command: 'seek', value: 1000 }, '*');
-            window.postMessage({ channel: 'player-assistant', command: 'constructor', value: 1000 }, '*');
-            window.postMessage({ channel: 'player-assistant', command: 'seek', value: 3000 }, '*'); // the only valid one
+            window.postMessage({ channel: 'player-assistant-netflix-command', command: 'constructor', value: 1000 }, '*');
+            window.postMessage({ channel: 'player-assistant-netflix-command', command: 'seek', value: 3000 }, '*'); // the only valid one
         });
         await expect.poll(() => getCalls(page)).toEqual([['seek', 3000]]);
     });
 
-    test('netflix-player.ts ignores messages from an iframe', async ({ page }) => {
+    test('netflix-api.ts ignores messages from an iframe', async ({ page }) => {
         await page.evaluate(() => new Promise((resolve) => {
             const frame = document.createElement('iframe');
             frame.srcdoc = `<script>
-                parent.postMessage({ channel: 'player-assistant', command: 'seek', value: 1000 }, '*');
+                parent.postMessage({ channel: 'player-assistant-netflix-command', command: 'seek', value: 1000 }, '*');
             </script>`;
             frame.addEventListener('load', () => resolve(null));
             document.body.append(frame);
@@ -84,15 +84,15 @@ test.describe('Netflix window channel', () => {
         expect(await getCalls(page)).toEqual([]);
     });
 
-    test('a shortcut reaches netflix-player.ts as one message per command', async ({ page }) => {
+    test('a shortcut reaches netflix-api.ts as one message per command', async ({ page }) => {
         await page.evaluate(() => {
             window.addEventListener('message', (event) => {
-                if (event.data?.channel == 'player-assistant') window.calls.push(['message', event.data.command, event.data.value]);
+                if (event.data?.channel == 'player-assistant-netflix-command') window.calls.push(['message', event.data.command, event.data.value]);
             });
         });
         await page.keyboard.press('d');
         await page.keyboard.press('c');
-        // netflix-player.ts listens from document_start, so it runs each command before the page's own listener
+        // netflix-api.ts listens from document_start, so it runs each command before the page's own listener
         await expect.poll(() => getCalls(page)).toEqual([
             ['seek', 5000],
             ['message', 'seek', 5000],

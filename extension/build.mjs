@@ -14,10 +14,10 @@ const OUT = `${import.meta.dirname}/dist`;
 // extension, so the manifest points at the same names in dist/.
 const ENTRIES = [
     'background/background.ts',
-    'content/generic.ts',
-    'content/netflix.ts',
-    'content/netflix-player.ts',
-    'content/shadow-root-events.ts',
+    'content/entry/generic.ts',
+    'content/entry/netflix.ts',
+    'content/controls/players/netflix-api.ts',
+    'content/utils/shadow-root-events.ts',
     'popup/popup.ts'
 ];
 

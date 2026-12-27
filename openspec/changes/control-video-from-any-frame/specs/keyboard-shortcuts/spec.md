@@ -11,6 +11,10 @@ While a video is on, a shortcut pressed in another frame of the tab SHALL act on
 - **WHEN** the user clicks a video in the page, clicks an iframe beside it, such as comments, and presses D
 - **THEN** the video jumps forward
 
+#### Scenario: Another site's video on a Netflix page
+- **WHEN** the user turns on a video in another site's iframe on a Netflix page and presses D in the Netflix page
+- **THEN** that video jumps forward and Netflix's own does not
+
 #### Scenario: Iframe loaded later
 - **WHEN** an iframe is added or loads another page after the video was turned on, the keyboard focus moves into it, by a click or without one, and the user presses D
 - **THEN** the video jumps forward, also when Chrome had stopped the background worker

@@ -1,9 +1,9 @@
-// Netflix (netflix.ts and netflix-player.ts) on a stand-in watch page whose fake player API records each call:
+// Netflix (entry/netflix.ts and netflix-api.ts) on a stand-in watch page whose fake player API records each call:
 // turning on with the watch page's video, as on regular sites, off after leaving it, every shortcut, and the
 // watched episode's or film's title and image in the status. Each test starts with the
 // video clicked, which turns Player Assistant on. Default steps: 5 seconds, 0.25x and 10%.
 import type { Page } from '@playwright/test';
-import { test, expect, askStatus, getToolbarState, getVideo, leaveWatchPage, openNetflix, setVideo, MEDIA_SECONDS } from '../fixtures.ts';
+import { test, expect, askStatus, getToolbarState, getVideo, leaveWatchPage, openNetflix, setVideo, waitForMedia, MEDIA_SECONDS, VIDEO_SITE } from '../fixtures.ts';
 
 const VIDEO = 'video';
 
@@ -366,4 +366,29 @@ test.describe('video details', () => {
             cover: { kind: 'site-icon' }
         });
     });
+});
+
+test('the keys control another site\'s video in an iframe on the page while it is on', async ({ page, background }) => {
+    await page.route('https://other.test/**', (route) => route.fulfill({
+        contentType: 'text/html',
+        body: `<!DOCTYPE html><style>body { margin: 0; }</style><video src="${VIDEO_SITE}/media.wav" style="display: block; width: 320px; height: 180px;"></video>`
+    }));
+    await page.evaluate(() => {
+        const iframe = document.createElement('iframe');
+        iframe.src = 'https://other.test/';
+        iframe.style.cssText = 'position: fixed; right: 0; bottom: 0; width: 320px; height: 180px; border: 0; z-index: 9;';
+        document.body.append(iframe);
+    });
+    const video = page.frameLocator('iframe').locator('video');
+    await expect(video).toBeVisible();
+    await waitForMedia(page.frames()[1]);
+    await video.click();
+    await page.waitForTimeout(300);
+
+    const calls = await getCalls(page);
+    await page.evaluate(() => window.focus());
+    await page.keyboard.press('d');
+    await expect.poll(() => video.evaluate((video: HTMLVideoElement) => video.currentTime)).toBe(5);
+    expect(await getCalls(page)).toEqual(calls);
+    expect(await getToolbarState(background, page)).toBe('on');
 });

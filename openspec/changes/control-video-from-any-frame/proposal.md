@@ -25,6 +25,6 @@ None.
 ## Impact
 
 - `extension/src/background/background.ts`, `extension/src/shared/messages.ts`: telling every frame which one has the controlled video, also when it turns off, and passing shortcuts on.
-- `extension/src/content/frames.ts`: everything the frames of a tab tell each other.
-- `extension/src/content/activation.ts`, `extension/src/content/generic.ts`: running a shortcut on the tab's controlled video, whichever frame it is in.
+- `extension/src/content/controls/active-video.ts`: which frame has the tab's controlled video, and running a shortcut on it, whichever frame it is in.
+- `extension/src/content/controls/shortcuts.ts`: the keys of every site, Netflix's page included when the video is in another site's iframe on it.
 - `extension/tests/`: shortcuts pressed in another frame than the video's.

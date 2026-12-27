@@ -2,7 +2,7 @@
     "name": "Player Assistant",
     "description": "One set of keyboard shortcuts for every video on every website",
     "version": "2.0.1",
-    "version_name": "2.0.2.dev-12261940",
+    "version_name": "2.0.2.dev-12262129",
     "manifest_version": 3,
     "minimum_chrome_version": "119",
     "homepage_url": "https://github.com/Preneur247/player-assistant",
@@ -27,7 +27,7 @@
             "all_frames": true,
             "match_origin_as_fallback": true,
             "matches": ["http://*/*", "https://*/*", "file:///*"],
-            "js": ["content/shadow-root-events.js"],
+            "js": ["content/utils/shadow-root-events.js"],
             "world": "MAIN",
             "run_at": "document_start"
         },
@@ -36,17 +36,17 @@
             "match_origin_as_fallback": true,
             "matches": ["http://*/*", "https://*/*", "file:///*"],
             "exclude_matches": ["https://*.netflix.com/*"],
-            "js": ["content/generic.js"],
+            "js": ["content/entry/generic.js"],
             "run_at": "document_start"
         },
         {
             "matches": ["https://*.netflix.com/*"],
-            "js": ["content/netflix.js"],
+            "js": ["content/entry/netflix.js"],
             "run_at": "document_start"
         },
         {
             "matches": ["https://*.netflix.com/*"],
-            "js": ["content/netflix-player.js"],
+            "js": ["content/controls/players/netflix-api.js"],
             "world": "MAIN",
             "run_at": "document_start"
         }
