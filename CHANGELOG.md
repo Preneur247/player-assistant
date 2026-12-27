@@ -1,3 +1,11 @@
+## v2.0.2
++ Turns on for videos it used to miss: in frames, under other parts of the page, and inside web components as soon as they play, such as on Archive.org
++ Shortcuts keep working after a click elsewhere on the page or on a player's progress or volume bar
++ A video that plays on turns on again once an ad or another video that took over is gone
++ The toolbar icon stays in line with the video when you switch videos, go back to a page or a frame goes away
++ The popup offers to reload a page Player Assistant does not run on yet, shows when a video is muted, and fits long videos and a zoomed-in Chrome
++ Requires Chrome 119 or newer
+
 ## v2.0.1
 + Shortcuts work on more sites, including ones that used to take the keys first and ones that hide their video in a web component, such as Archive.org and the BBC
 + Player Assistant's own keys no longer also trigger the site's shortcuts, and S on Netflix skips the intro without lowering the volume
