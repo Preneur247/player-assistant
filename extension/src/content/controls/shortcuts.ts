@@ -67,14 +67,16 @@ const SCROLLING_KEYS = new Set([
     'End'
 ]);
 
+// the places for entering text; a slider, such as a player's progress bar, is an input too, but takes no text
+const TEXT_PLACES = 'input:not([type="range"]), textarea, select, [role="textbox"], [role="searchbox"]';
+
 // a key that goes to a place for entering text, or into text an input method is composing, types rather than runs a
 // shortcut; inside a closed shadow root, the event names only the element holding it, so the focus tells the place
 const isTyping = (event: KeyboardEvent) => {
     if (event.isComposing) return true;
     const target = event.composedPath()[0];
     const place = target instanceof Element ? getFocusedInside(target) : null;
-    return place instanceof HTMLElement
-        && (place.isContentEditable || place.matches('input, textarea, select, [role="textbox"], [role="searchbox"]'));
+    return place instanceof HTMLElement && (place.isContentEditable || place.matches(TEXT_PLACES));
 };
 
 const applies = (action: SiteAction) => action.when ? action.when() : true;
