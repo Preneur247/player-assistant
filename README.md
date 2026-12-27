@@ -29,14 +29,14 @@ Player Assistant is a **Chrome extension** which acts as an auxiliary tool for *
     | Back / forward 5 s     | <kbd>A</kbd> <kbd>D</kbd>    |
     | Slower / faster 0.25x  | <kbd>Q</kbd> <kbd>E</kbd>    |
     | Normal speed           | <kbd>R</kbd>                 |
-    | Volume down / up 10 %  | <kbd>S</kbd> <kbd>W</kbd>    |
+    | Volume down / up 10%   | <kbd>S</kbd> <kbd>W</kbd>    |
     | Play / pause           | <kbd>Space</kbd>             |
     | Mute                   | <kbd>M</kbd>                 |
     | Fullscreen             | <kbd>F</kbd>                 |
     | Jump to start / end    | <kbd>Home</kbd> <kbd>End</kbd> |
     | Jump to 0–90%          | <kbd>0</kbd> – <kbd>9</kbd>  |
 
-    The 5 s, 0.25x and 10 % are defaults. You can change them in the popup's Settings.
+    The 5 s, 0.25x and 10% are defaults. You can change them in the popup's Settings.
 
 + Netflix
     | Action                     | Keys         |
