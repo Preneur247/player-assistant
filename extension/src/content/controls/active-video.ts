@@ -26,19 +26,32 @@ interface ActiveVideo {
 let createPlayer: CreatePlayer; // the site's
 let active: ActiveVideo | null = null; // null until a video is clicked or plays, and once it is turned off
 
-// lets the video go without reporting it, for when a video in another frame takes over; a video waiting to scroll
-// back is let go too
+// lets the video go without reporting it, for when another video takes over; a video waiting to scroll back is let go
+// too
 const releaseVideo = () => {
     active?.listeners.abort();
     active = null;
     forgetScrolledOut();
 };
 
-export const deactivateVideo = () => {
+const deactivateVideo = () => {
     const was_active = active !== null; // one waiting to scroll back is off already
     releaseVideo();
     if (was_active) reportTurnedOff();
 };
+
+// when this frame's videos last turned on, and when a click outside any video last turned them off
+const turned_on_at = new WeakMap<HTMLVideoElement, number>();
+let dismissed_at = 0;
+
+// off because the user clicked outside any video
+export const dismissVideo = () => {
+    dismissed_at = performance.now();
+    deactivateVideo();
+};
+
+// whether the user has clicked outside since the video last turned on
+export const isDismissed = (video: HTMLVideoElement) => (turned_on_at.get(video) ?? 0) < dismissed_at;
 
 // once the page removes or hides it, as YouTube does going home; a video scrolled out of view is still shown
 const deactivateIfGone = () => {
@@ -59,10 +72,11 @@ const hideOutline = (video: HTMLVideoElement, signal: AbortSignal) => {
     signal.addEventListener('abort', () => { video.style.outline = site_outline; });
 };
 
-// the video takes over from the active one, or from one waiting to scroll back, if it is another
+// the video takes over from the active one, or from one waiting to scroll back, if it is another; the tab stays on
+// meanwhile, so that one goes unreported
 export const activateVideo = (video: HTMLVideoElement) => {
     if (video === active?.video) return;
-    deactivateVideo();
+    releaseVideo();
 
     const listeners = new AbortController();
     active = {
@@ -70,6 +84,7 @@ export const activateVideo = (video: HTMLVideoElement) => {
         player: createPlayer(video, listeners.signal),
         listeners
     };
+    turned_on_at.set(video, performance.now());
     const size_observer = new ResizeObserver(deactivateIfGone); // its size drops to 0 once removed or hidden
     size_observer.observe(video);
     listeners.signal.addEventListener('abort', () => size_observer.disconnect());

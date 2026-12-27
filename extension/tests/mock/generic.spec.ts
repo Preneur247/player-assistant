@@ -1,6 +1,6 @@
 // Regular sites (generic.ts): choosing the video by clicking it or by playing it, and letting it go out of view, as
 // the settings allow, one per tab, and every shortcut on it. Default steps: 5 seconds, 0.25x and 10%.
-import type { Page, Worker } from '@playwright/test';
+import type { Frame, Page, Worker } from '@playwright/test';
 import { test, expect, activate, askStatus, getToolbarState, getVideo, getVideoState, openVideoPage, pauseVideo, playVideo, setStorage, setVideo, waitForMedia, MEDIA_SECONDS, VIDEO_SITE } from '../fixtures.ts';
 
 // the toggles run this long after the key unless the site handled it (STANDARD_KEY_DELAY), plus a margin
@@ -616,6 +616,121 @@ test.describe('auto activation', () => {
     });
 });
 
+// a video that plays on once the controlled one is gone, or once it is back itself
+test.describe('a video that plays on', () => {
+    test.beforeEach(async ({ page, background }) => {
+        await turnOffOnClickOutside(background);
+        await openVideoPage(page, '/frame.html');
+        await page.waitForTimeout(TOGGLE_WAIT); // give the content scripts time to load
+    });
+
+    const getFrame = (page: Page) => page.frame({ url: /video\.html$/ })!;
+
+    const expectControlled = async (page: Page, background: Worker, target: Page | Frame, selector: string) => {
+        await page.waitForTimeout(TOGGLE_WAIT); // the videos keep firing timeupdate
+        expect(await getToolbarState(background, page)).toBe('on');
+        await page.keyboard.press('e');
+        await expect.poll(async () => (await getVideo(target, selector)).speed).toBe(1.25);
+        await page.keyboard.press('r');
+        await expect.poll(async () => (await getVideo(target, selector)).speed).toBe(1);
+    };
+
+    const expectOff = async (page: Page, background: Worker) => {
+        await page.waitForTimeout(TOGGLE_WAIT);
+        expect(await getToolbarState(background, page)).toBe('off');
+    };
+
+    const remove = (video: Element) => video.remove();
+    const hide = (element: HTMLElement) => { element.style.display = 'none'; };
+    const show = (element: HTMLElement) => { element.style.display = 'block'; };
+
+    // the video that plays on is in the iframe, and one that takes over in the same frame or in the page around it
+    for (const [gone, leave] of Object.entries({ removed: remove, hidden: hide })) {
+        test(`turns on again once the one that took over in its frame is ${gone}`, async ({ page, background }) => {
+            const frame = getFrame(page);
+            await playVideo(frame);
+            await playVideo(frame, {}, '#second');
+            await expectControlled(page, background, frame, '#second');
+            await frame.locator('#second').evaluate(leave);
+            await expectControlled(page, background, frame, '#first');
+        });
+
+        test(`turns on again once the one that took over in the page around its iframe is ${gone}`, async ({ page, background }) => {
+            const frame = getFrame(page);
+            await playVideo(frame);
+            await playVideo(page, {}, '#top');
+            await expectControlled(page, background, page, '#top');
+            await page.locator('#top').evaluate(leave);
+            await expectControlled(page, background, frame, '#first');
+        });
+
+        test(`turns on again once the iframe whose video took over is ${gone}`, async ({ page, background }) => {
+            await playVideo(page, {}, '#top');
+            await playVideo(getFrame(page));
+            await expectControlled(page, background, getFrame(page), '#first');
+            await page.locator('#frame').evaluate(leave);
+            await expectControlled(page, background, page, '#top');
+        });
+    }
+
+    test('turns off while the page hides it, and on again once shown', async ({ page, background }) => {
+        await playVideo(page, {}, '#top');
+        await page.locator('#top').evaluate(hide);
+        await expectOff(page, background);
+        await page.locator('#top').evaluate(show);
+        await expectControlled(page, background, page, '#top');
+    });
+
+    test('turns off while the page hides its iframe, and on again once shown', async ({ page, background }) => {
+        await playVideo(getFrame(page));
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await page.locator('#frame').evaluate(hide);
+        await expectOff(page, background);
+        await page.locator('#frame').evaluate(show);
+        await expectControlled(page, background, getFrame(page), '#first');
+    });
+
+    test('stays off after a click outside, also once another video came and went, until it is clicked', async ({ page, background }) => {
+        const frame = getFrame(page);
+        const showAd = async () => {
+            await playVideo(page, {}, '#top');
+            await expect.poll(() => getToolbarState(background, page)).toBe('on');
+            await page.locator('#top').evaluate(hide);
+        };
+        await playVideo(frame);
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        await frame.click('#outside');
+        await expectOff(page, background);
+        await showAd();
+        await expectOff(page, background);
+
+        await page.locator('#top').evaluate((video: HTMLVideoElement) => {
+            video.pause();
+            video.style.display = 'block';
+        });
+        await frame.click('#first');
+        await expectControlled(page, background, frame, '#first');
+        await showAd();
+        await expectControlled(page, background, frame, '#first');
+    });
+
+    test('taken out of the page, then put back and played, takes over as one that starts', async ({ page, background }) => {
+        await playVideo(page, {}, '#top');
+        await expect.poll(() => getToolbarState(background, page)).toBe('on');
+        const video = await page.locator('#top').elementHandle();
+        await video!.evaluate(remove);
+        await expectOff(page, background);
+
+        await playVideo(getFrame(page));
+        await expectControlled(page, background, getFrame(page), '#first');
+        await video!.evaluate((video: HTMLVideoElement) => {
+            document.body.prepend(video);
+            return video.play();
+        });
+        await expectControlled(page, background, page, '#top');
+    });
+});
+
 test.describe('a video playing inside a shadow root', () => {
     const VIDEO = '<video src="/media.wav" style="display: block; width: 320px; height: 180px"></video>';
 
@@ -943,6 +1058,43 @@ test.describe('"Video out of view" setting', () => {
         await page.keyboard.press('d');
         await expect.poll(async () => (await getVideo(page, '#top')).time).toBe(5);
         expect((await getVideo(frame)).time).toBe(0);
+    });
+
+    test('a video that starts playing out of view leaves control where it is, and turns on once in view', async ({ page, background }) => {
+        await setStorage(background, { turn_off_when: { video_out_of_view: true } });
+        await openVideoPage(page);
+        await page.locator('#second').evaluate((video) => { video.style.marginTop = '1500px'; });
+        await playVideo(page);
+        await playVideo(page, {}, '#second');
+        await expectStays(page, background, 'on');
+        await page.keyboard.press('e');
+        expect((await getVideo(page)).speed).toBe(1.25);
+        expect((await getVideo(page, '#second')).speed).toBe(1);
+
+        await scrollTo(page, 1500);
+        await expectStays(page, background, 'on');
+        await page.keyboard.press('e');
+        expect((await getVideo(page)).speed).toBe(1.25);
+        expect((await getVideo(page, '#second')).speed).toBe(1.25);
+    });
+
+    test('a playing video scrolled out of view stays off until it is back, or hands control to a playing one still in view', async ({ page, background }) => {
+        await setStorage(background, { turn_off_when: { video_out_of_view: true } });
+        await openVideoPage(page);
+        await playVideo(page);
+        await scrollTo(page, 239); // only the second shows
+        await expectStays(page, background, 'off');
+        await scrollTo(page, 0);
+        await expectStays(page, background, 'on');
+
+        await playVideo(page, {}, '#second');
+        await pauseVideo(page);
+        await playVideo(page); // the first is controlled while both play
+        await scrollTo(page, 239);
+        await expectStays(page, background, 'on');
+        await page.keyboard.press('e');
+        expect((await getVideo(page)).speed).toBe(1);
+        expect((await getVideo(page, '#second')).speed).toBe(1.25);
     });
 
     test('turning it on while the controlled video is out of view turns it off', async ({ page, background }) => {
