@@ -35,7 +35,7 @@ Exactly one tab SHALL be selected at a time, and only the selected tab's main ar
 - **THEN** Settings is selected and its main area is shown, and Status is no longer selected and its main area is hidden
 
 ### Requirement: Status answer
-A content script SHALL answer a status request (`ask`) sent to its tab with its controlled video's playback (current time, duration, speed, volume and whether it is paused) and details (see Video site and title, and Video cover, in the status answer). Only a frame with a controlled video SHALL answer.
+A content script SHALL answer a status request (`get_status`) sent to its tab with its controlled video's playback (current time, duration, speed, volume, whether it is muted and whether it is paused) and details (see Video site and title, and Video cover, in the status answer). Only a frame with a controlled video SHALL answer.
 
 #### Scenario: Frame with the controlled video
 - **WHEN** a status request is sent to a tab whose controlled video is in an iframe, at 12 seconds of 60
@@ -65,11 +65,12 @@ Clicking the `?` button SHALL show the Guide in place of the tabs and their main
 - **THEN** the tabs are shown again with Settings selected, and `?` is not pressed
 
 ### Requirement: Guide content
-The Guide SHALL have two sections. "How to use" SHALL give three numbered steps: "Pin to toolbar", saying the toolbar icon is red while on and gray while off; "Turn it on", saying it turns on when a video starts playing, that clicking a video turns it on or switches to it, and that it controls only one video at a time; and "Press any shortcut". "Shortcuts" SHALL list every shortcut with its keys, in the groups General and Netflix.
+The Guide SHALL have two sections. "How to use" SHALL give three numbered steps: "Pin to toolbar", saying the toolbar icon is red while on and gray while off; "Turn it on", saying it turns on by default when a video starts playing, that clicking a video turns it on or switches to it, and that it controls only one video at a time; and "Press any shortcut". "Shortcuts" SHALL list every shortcut with its keys, in the groups General and Netflix.
 
 #### Scenario: How to use
 - **WHEN** the user opens the Guide
 - **THEN** it shows the steps "Pin to toolbar", "Turn it on" and "Press any shortcut", numbered 1 to 3
+- **AND** "Turn it on" says "By default, it turns on when a video starts playing."
 
 #### Scenario: Every shortcut listed
 - **WHEN** the user opens the Guide
@@ -87,7 +88,7 @@ The amounts the Guide gives for seeking, speed and volume SHALL be the stored sh
 - **THEN** it gives 10 seconds, 0.5x and 20%
 
 ### Requirement: Status of the controlled video
-When a video is turned on in the tab, the Status tab SHALL show its cover, title and site, whether it is playing or paused, and three rows: Time, as the current and the total time, Speed, and Volume. Each row SHALL have a bar filled by the value's share of the duration, the highest speed or the highest volume. A time the video does not know yet, or a live stream's total time, SHALL show as `--:--`.
+When a video is turned on in the tab, the Status tab SHALL show its cover, title and site, whether it is playing or paused, and three rows: Time, as the current and the total time, Speed, and Volume. Each row SHALL have a bar filled by the value's share of the duration, the highest speed or the highest volume. A time the video does not know yet, or a live stream's total time, SHALL show as `--:--`. The speed SHALL show with four decimals at most.
 
 #### Scenario: Video turned on
 - **WHEN** a paused video at 0:12 of 1:00, at speed 1.5 and volume 40% is turned on, and the user opens the popup
@@ -96,6 +97,10 @@ When a video is turned on in the tab, the Status tab SHALL show its cover, title
 #### Scenario: Playing
 - **WHEN** the controlled video plays
 - **THEN** Status shows "Playing"
+
+#### Scenario: Speed with a long decimal
+- **WHEN** the site sets the video's speed to 0.7000000000000001
+- **THEN** Speed shows `0.7x`
 
 ### Requirement: Status layout
 The cover SHALL fill a 16:9 box as wide as the tab, with the title and site over its bottom on a dark shade, and whether it is playing or paused at its top right. The site's icon SHALL take the same box, centered on gray, or the site's first letter when the icon does not load. The three rows SHALL share the height left below the cover, each with its label and value on one line and its bar below them, as wide as the row whatever the length of the value.
@@ -116,11 +121,15 @@ While the popup is open, the Status tab SHALL ask the tab for its status every 0
 - **THEN** Speed shows `2x` within a second
 
 ### Requirement: Status without a controlled video
-When no video is turned on in the tab, or the tab's page does not answer, the Status tab SHALL show, in its middle, "No video turned on", the line "Play or click a video to turn it on.", and a "How to use" button. Clicking the button SHALL open the Guide.
+When the tab runs a content script and no video is turned on in it, the Status tab SHALL show, in its middle, "No video turned on", the line "Play or click a video to turn it on.", and a "How to use" button. Clicking the button SHALL open the Guide.
 
 #### Scenario: No video turned on
 - **WHEN** no video is turned on in the tab and the user opens the popup
 - **THEN** Status shows "No video turned on" and the "How to use" button
+
+#### Scenario: Page without a video
+- **WHEN** the user opens the popup on a regular page that has no video
+- **THEN** Status shows "No video turned on"
 
 #### Scenario: How to use
 - **WHEN** the user clicks "How to use"
@@ -185,7 +194,7 @@ The shortcut step fields SHALL show the stored shortcut steps, or the defaults f
 - **THEN** the speed step is saved as 0.5
 
 ### Requirement: Shortcut step checks
-A shortcut step SHALL be read as a number. A volume step SHALL be rounded to a whole percent. A number whose text is longer than 5 characters, or that is not above 0, SHALL be rejected; a number above the maximum (time 99999, speed 16, volume 100) SHALL be saved as the maximum.
+A shortcut step typed in a field SHALL be digits with at most one decimal point; any other text, such as `1e-7`, SHALL be rejected. A volume step SHALL be rounded to a whole percent. A number whose text is longer than 5 characters, or that is below the minimum (time 0.001, speed 0.001, volume 1), SHALL be rejected; a number above the maximum (time 99999, speed 16, volume 100) SHALL be saved as the maximum.
 
 #### Scenario: Above the maximum
 - **WHEN** the user enters `17` for Speed
@@ -196,11 +205,15 @@ A shortcut step SHALL be read as a number. A volume step SHALL be rounded to a w
 - **THEN** the field shows `6` and the volume step is saved as 6
 
 #### Scenario: Unusable input
-- **WHEN** the stored time step is 7 and the user enters `0`, `-1`, `abc`, nothing, or `123456` for Time
+- **WHEN** the stored time step is 7 and the user enters `0`, `-1`, `abc`, `12abc`, `1e-7`, `0.0000001`, nothing, or `123456` for Time
 - **THEN** the field shows `7` again and nothing is saved
 
+#### Scenario: Smallest step typed
+- **WHEN** the user enters `0.001` for Speed
+- **THEN** the speed step is saved as 0.001
+
 ### Requirement: Shortcut step buttons
-The + button SHALL raise a shortcut step to the next multiple of 5 seconds, 0.25x or 5% above it, and the − button SHALL lower it to the next one below it, and save it with the checks of Shortcut step checks; a step that would reach 0 SHALL save nothing.
+The + button SHALL raise a shortcut step to the next multiple of 5 seconds, 0.25x or 5% above it, and the − button SHALL lower it to the next one below it. Below 5 seconds, 0.25x or 5%, they SHALL change the step's first digit other than 0 by one instead, − going from a 1 to a 9 in the next decimal place, and + going no further than that amount. The buttons SHALL save the step with the checks of Shortcut step checks; a button that leaves the step as it is SHALL save nothing.
 
 #### Scenario: Plus and minus
 - **WHEN** the shortcut steps are the defaults and the user clicks + for Time, + for Speed and − for Volume
@@ -214,8 +227,12 @@ The + button SHALL raise a shortcut step to the next multiple of 5 seconds, 0.25
 - **WHEN** the shortcut steps are 6, 0.3 and 12 and the user clicks − for each
 - **THEN** they become 5, 0.25 and 10, and are saved
 
+#### Scenario: Small steps
+- **WHEN** the Speed step is 0.25 and the user clicks − three times, then + three times
+- **THEN** it becomes 0.2, 0.1 and 0.09, then 0.1, 0.2 and 0.25
+
 #### Scenario: Smallest step
-- **WHEN** the Volume step is 5, or 3, and the user clicks −
+- **WHEN** the Time step is 0.001, or the Volume step 1, and the user clicks −
 - **THEN** it stays as it is and nothing is saved
 
 ### Requirement: Reset to defaults
@@ -287,8 +304,8 @@ Scrolling up over a shortcut step's field or its − and + buttons SHALL change 
 - **THEN** it becomes 10 at the first movement, and 15 once 60 more pixels are scrolled
 
 #### Scenario: Smallest and largest step
-- **WHEN** the Volume step is 5 and the user scrolls down, or it is 100 and the user scrolls up
-- **THEN** it stays 5, or 100
+- **WHEN** the Volume step is 1 and the user scrolls down, or it is 100 and the user scrolls up
+- **THEN** it stays 1, or 100
 
 ### Requirement: Saving a scrolled shortcut step
 The field and the Guide's amounts SHALL show a scrolled step at once. It SHALL be saved once the scroll has stopped for 200 ms, or when the popup closes before that; a scroll that changes nothing SHALL save nothing. A value being typed in a field SHALL be saved before the scroll changes a step.
@@ -348,3 +365,70 @@ A setting its group already holds, as saved on another computer, SHALL be kept, 
 #### Scenario: Setting already in its group
 - **WHEN** `steps` in sync storage has a `time` of 15, an old `time_step` is 8, and the extension is updated
 - **THEN** the time step stays 15
+
+### Requirement: Shortcut step feedback
+When a shortcut step is saved, from its field, its buttons or a scroll over it, it SHALL show a green border and a ✓ in place of its unit for about a second; "Reset to defaults" SHALL show it on all three. When a typed value is rejected, or a button leaves the step as it is, it SHALL shake once with a red border and red digits, or only turn red when the user's system asks for reduced motion. A scroll SHALL show it once, when it ends, and nothing when it changed no step.
+
+#### Scenario: Saved
+- **WHEN** the user enters `0.5` for Speed, or clicks + for it
+- **THEN** Speed shows a green border and a ✓ for a moment, then its unit again
+
+#### Scenario: Reset
+- **WHEN** the user clicks "Reset to defaults"
+- **THEN** Time, Speed and Volume all show a green border and a ✓ for a moment
+
+#### Scenario: Rejected input
+- **WHEN** the user enters `1e-7` for Speed
+- **THEN** Speed shakes with a red border, showing the current value
+
+#### Scenario: Button at the smallest step
+- **WHEN** the Volume step is 1 and the user clicks −
+- **THEN** Volume shakes with a red border, and nothing is saved
+
+### Requirement: Status on a page Player Assistant does not run on
+When no frame of the tab runs a content script, as on a page opened before the extension was installed or updated and on Chrome's own pages, the Status tab SHALL show, in its middle, a reload icon, "Not available on this page", the line "Try loading this page again.", and a "Reload page" button. Clicking the icon or the button SHALL reload the tab.
+
+#### Scenario: Chrome's own page
+- **WHEN** the user opens the popup on `chrome://version`
+- **THEN** Status shows "Not available on this page" and "Try loading this page again.", and not "No video turned on"
+
+#### Scenario: Page opened before the install, then reloaded
+- **WHEN** a page was open before the extension was installed, and the user opens the popup there
+- **THEN** Status shows "Not available on this page", and "No video turned on" once the page is reloaded
+
+#### Scenario: Reload
+- **WHEN** Status shows "Not available on this page" and the user clicks the reload icon or "Reload page"
+- **THEN** the tab reloads
+
+### Requirement: Refused saves
+The popup SHALL show a changed setting at once, and a shortcut step as saved only once Chrome has stored it. When Chrome refuses to store a setting, the Settings tab and the Guide SHALL show the stored settings again, and the shortcut steps being saved SHALL show as refused.
+
+#### Scenario: Step not stored
+- **WHEN** the stored time step is 7, Chrome refuses to save, and the user clicks + for Time
+- **THEN** Time shakes with a red border and shows `7` again
+
+#### Scenario: Switch or menu not stored
+- **WHEN** Chrome refuses to save and the user turns on "Video out of view", or chooses Off for "Video playing"
+- **THEN** the switch is off again, or the menu button shows the stored option again
+
+### Requirement: Popup in less height than its own
+When Chrome gives the popup less height than its own 540 pixels, as with a default zoom of 125% or more, the popup SHALL take the height there is, down to 300 pixels: the header, the tabs and the footer SHALL stay in sight, and the main area or the Guide SHALL scroll between them, down to its end. The rows of Status and Support SHALL keep a readable height instead of being squeezed.
+
+#### Scenario: Default zoom of 125% or 150%
+- **WHEN** Chrome's default zoom is 125% or 150% and the user opens the popup
+- **THEN** the footer with the version and the `?` button is in sight on every tab and in the Guide
+
+#### Scenario: Scrolling to the end
+- **WHEN** Chrome's default zoom is 150% and the user scrolls down Settings, Support or the Guide
+- **THEN** its last row comes into sight above the footer
+
+#### Scenario: Default zoom of 100%
+- **WHEN** Chrome's default zoom is 100% and the user opens the popup
+- **THEN** the popup is 540 pixels high
+
+### Requirement: Volume of a muted video
+While the controlled video is muted, the Status tab's Volume row SHALL show "Muted" with an empty bar in place of the video's volume.
+
+#### Scenario: Muting and unmuting
+- **WHEN** the popup shows Status, and a video at volume 40% is muted, then unmuted
+- **THEN** Volume shows `Muted` with an empty bar, then `40%` again
