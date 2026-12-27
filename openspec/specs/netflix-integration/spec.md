@@ -17,7 +17,7 @@ On `https://*.netflix.com/*` the extension SHALL run `content/controls/players/n
 - **THEN** the request fails
 
 ### Requirement: Message relay
-The content script SHALL read the shortcut steps from `chrome.storage.sync` on start and whenever it changes, with defaults for anything not stored, and SHALL answer a status request (`ask`) itself from the `<video>`. It SHALL report `action` to the background worker itself (see Activation as on regular sites). It SHALL send the page script only player commands: `seek` (milliseconds), `setVolume` (0–1) and `toggleCaptions`. The page script SHALL NOT post messages.
+The content script SHALL read the shortcut steps from `chrome.storage.sync` on start and whenever it changes, with defaults for anything not stored, and SHALL answer a status request (`get_status`) itself from the `<video>`. It SHALL report `action` to the background worker itself (see Activation as on regular sites). It SHALL send the page script only player commands: `seek` (milliseconds), `setVolume` (0–1) and `toggleCaptions`. The page script SHALL NOT post messages.
 
 #### Scenario: Steps loaded on start
 - **WHEN** a Netflix page loads with a stored time step of 10
