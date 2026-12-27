@@ -65,9 +65,9 @@ export const settings: Settings = structuredClone(DEFAULT_SETTINGS);
 const GROUPS = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
 
 // stored settings, defaults for anything not stored, also for a setting its stored group does not have yet
-export const loadSettings = async () => {
-    const stored = await chrome.storage.sync.get<Partial<Settings>>(GROUPS);
-    for (const group of GROUPS) Object.assign(settings[group], DEFAULT_SETTINGS[group], stored[group]);
+export const loadSettings = async (groups = GROUPS) => {
+    const stored = await chrome.storage.sync.get<Partial<Settings>>(groups);
+    for (const group of groups) Object.assign(settings[group], DEFAULT_SETTINGS[group], stored[group]);
 };
 
 // for the content scripts, which must follow what the popup saves; `onLoad` runs each time the settings are read
@@ -83,10 +83,16 @@ export const keepSettingsUpToDate = async (onLoad: () => void) => {
 
 // ==== 3. Saving ====
 
-// saves a group as it is in `settings`; the content scripts pick it up from storage.onChanged.
-// Fails when Chrome refuses it, as above 120 saves a minute
-export const saveSettings = (group: keyof Settings) => {
-    return chrome.storage.sync.set({ [group]: settings[group] });
+// saves a group as it is in `settings`; the content scripts pick it up from storage.onChanged. False when Chrome
+// refuses it, as above 120 saves a minute, which puts the stored group back in `settings`
+export const saveSettings = async (group: keyof Settings) => {
+    try {
+        await chrome.storage.sync.set({ [group]: settings[group] });
+        return true;
+    } catch {
+        await loadSettings([group]);
+        return false;
+    }
 };
 
 // a value below min, or NaN, gives null; a value above max gives max

@@ -1,6 +1,6 @@
-// The popup (popup.ts): the header, the Status, Settings and Support tabs with one main area shown at a time,
+// The popup (popup/): the header, the Status, Settings and Support tabs with one main area shown at a time,
 // the Status of the controlled video, the Settings, the Guide shown from the ? button, and the footer with the version. The
-// details the content script gives the Status (status.ts) are tested here too.
+// details the content script gives the Status (content/controls/status.ts) are tested here too.
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
