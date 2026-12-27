@@ -43,8 +43,15 @@ git -C "$REPO" worktree add --no-track -b <type>/<name> "$REPO/.claude/worktrees
 
 - Do everything in the worktree from then on, and tell the user its path and
   branch.
-- Run `npm install` in its `extension/` before building or testing. Its build is
-  its own `extension/dist/`, so that is the folder to load in Chrome.
+- Run `npm install` in its `extension/` before building or testing.
+- Chrome loads `$REPO/extension/dist/`, not the worktree's. After a build for the
+  user to load, copy it there without asking, and tell them that the next build
+  in `$REPO` replaces it:
+
+  ```bash
+  rsync -a --delete "$REPO/.claude/worktrees/<name>/extension/dist/" "$REPO/extension/dist/"
+  ```
+
 - Once its PR is merged, offer to remove it with `git worktree remove`.
 
 ## Step 2 — Read the current behavior
