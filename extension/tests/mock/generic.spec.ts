@@ -1570,6 +1570,31 @@ test.describe('shortcuts', () => {
         });
     });
 
+    test('the shortcuts work after a click on a slider over the video, which the arrow keys still move', async ({ page }) => {
+        await page.evaluate(() => {
+            document.body.insertAdjacentHTML('beforeend', `
+                <input id="progress" type="range" value="0" style="position: absolute; top: 200px; left: 20px; width: 200px">`);
+        });
+        await page.click('#progress');
+        await expect(page.locator('#progress')).toBeFocused();
+        const value = Number(await page.locator('#progress').inputValue());
+
+        await page.keyboard.press('d');
+        await page.keyboard.press('e');
+        expect(await getVideo(page)).toMatchObject({
+            time: 5,
+            speed: 1.25
+        });
+        await page.keyboard.press('Home');
+        expect((await getVideo(page)).time).toBe(0);
+        await expect(page.locator('#progress')).toHaveValue(String(value));
+        await page.keyboard.press('ArrowRight');
+        await expect(page.locator('#progress')).toHaveValue(String(value + 1));
+        expect((await getVideo(page)).time).toBe(0);
+        await page.keyboard.press('Space');
+        await expect.poll(async () => (await getVideo(page)).paused).toBe(false);
+    });
+
     test('keys typed into a text field inside closed shadow roots are ignored', async ({ page }) => {
         const input = await page.evaluateHandle(() => {
             const outer_host = document.createElement('div');
