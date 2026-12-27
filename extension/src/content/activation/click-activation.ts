@@ -7,7 +7,7 @@
 //   4. Start               startClickActivation
 
 
-import { activateVideo, deactivateVideo } from '../controls/active-video.ts';
+import { activateVideo, dismissVideo } from '../controls/active-video.ts';
 import { getIframes, getShadowRoot } from '../utils/shadow-roots.ts';
 import { settings } from '../../shared/settings.ts';
 
@@ -124,7 +124,7 @@ const handleClick = (click: Click, passed_by: MessageEventSource | null) => {
         return;
     }
 
-    if (settings.turn_off_when.click_outside_video) deactivateVideo(); // so the keys reach the page
+    if (settings.turn_off_when.click_outside_video) dismissVideo(); // so the keys reach the page
     passClick(click, elements, passed_by);
 };
 

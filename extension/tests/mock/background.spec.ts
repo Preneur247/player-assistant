@@ -26,6 +26,23 @@ test('the toolbar icon stays on when another video on the page is clicked', asyn
     expect(await getToolbarState(background, page)).toBe('on');
 });
 
+test('switching to another video on the page never turns the tab off', async ({ page, background }) => {
+    await background.evaluate(() => {
+        const icons: string[] = [];
+        const setIcon = chrome.action.setIcon;
+        chrome.action.setIcon = ((details: chrome.action.TabIconDetails) => {
+            icons.push(JSON.stringify(details.path).includes('action-on') ? 'on' : 'off');
+            return setIcon(details);
+        }) as typeof chrome.action.setIcon;
+        Object.assign(globalThis, { icons });
+    });
+    await openVideoPage(page);
+    await activate(page, background);
+    await page.click('#second');
+    await page.waitForTimeout(600);
+    expect(await background.evaluate('icons')).toEqual(['on', 'on']);
+});
+
 test.describe('with the controlled video in an iframe', () => {
     test.beforeEach(async ({ page, background }) => {
         await openVideoPage(page, '/frame.html');
