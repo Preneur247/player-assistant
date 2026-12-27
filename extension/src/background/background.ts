@@ -1,8 +1,9 @@
 // Service worker.
 //   1. Toolbar icon        each tab's icon follows whether Player Assistant is on in it
-//   2. Settings migration  moves the settings an older version stored to where they are now
+//   2. Messages            between the frames of a tab, whichever of them has the video
+//   3. Settings migration  moves the settings an older version stored to where they are now
 import { isOlder } from '../shared/messages.ts';
-import type { ActiveFrame, ActiveMessage, ReleaseMessage } from '../shared/messages.ts';
+import type { ActiveFrame, ActiveFrameMessage, ActiveMessage, CheckMessage, FindVideoMessage, RunMessage } from '../shared/messages.ts';
 import type { Settings } from '../shared/settings.ts';
 
 
@@ -36,36 +37,62 @@ const setIcon = (tabId: number, path: typeof ICON_ON) => {
 // frame.
 const active_frames = new Map<number, ActiveFrame>();
 
+const sendToFrames = (tabId: number, message: ActiveFrameMessage | RunMessage) => {
+    chrome.tabs.sendMessage(tabId, message).catch(() => {}); // a tab whose frames have all gone has no one to tell
+};
+
+const tellActiveFrame = (tabId: number, frame: ActiveFrame | null) => sendToFrames(tabId, {
+    msg: 'active_frame',
+    frame
+});
+
 const onTurnedOn = (tabId: number, frame: ActiveFrame) => {
     const active_frame = active_frames.get(tabId);
     if (active_frame && isOlder(frame, active_frame)) return;
 
     active_frames.set(tabId, frame);
     setIcon(tabId, ICON_ON);
-    chrome.tabs.sendMessage<ReleaseMessage>(tabId, {
-        msg: 'release',
-        frame
-    }).catch(() => {}); // a tab whose frames have all gone has no one to tell
+    tellActiveFrame(tabId, frame);
+};
+
+const turnOff = (tabId: number) => {
+    active_frames.delete(tabId);
+    setIcon(tabId, ICON_OFF);
+    tellActiveFrame(tabId, null);
 };
 
 const onTurnedOff = (tabId: number, frame: ActiveFrame) => {
     const active_frame = active_frames.get(tabId);
-    if (active_frame && frame.id != active_frame.id) return;
-
-    active_frames.delete(tabId);
-    setIcon(tabId, ICON_OFF);
+    if (!active_frame || frame.id == active_frame.id) turnOff(tabId);
 };
 
-chrome.runtime.onMessage.addListener((message: ActiveMessage, sender) => {
-    const tabId = sender.tab?.id;
-    if (message.msg != 'action' || tabId === undefined) return;
+// asks the frames where the video is, and tells them if it is not where one of them thinks
+const checkFrame = async (tabId: number, expected: ActiveFrame | null) => {
+    const active_frame = active_frames.get(tabId);
+    const found = await chrome.tabs.sendMessage<FindVideoMessage, ActiveFrame | undefined>(tabId, { msg: 'find_video' }).catch(() => undefined);
+    if (active_frames.get(tabId) !== active_frame) return; // one turned on or off meanwhile, which they were told
+    if (found?.id == expected?.id) return;
 
-    if (message.value == 'on') onTurnedOn(tabId, message.frame);
-    else if (message.value == 'off') onTurnedOff(tabId, message.frame);
+    if (found) tellActiveFrame(tabId, found);
+    else turnOff(tabId);
+};
+
+
+// ==== 2. Messages ====
+
+chrome.runtime.onMessage.addListener((message: ActiveMessage | CheckMessage | RunMessage, sender) => {
+    const tabId = sender.tab?.id;
+    if (tabId === undefined) return;
+
+    // Chrome passes on that the user just pressed a key, so the video's frame may go fullscreen
+    if (message.msg == 'run') sendToFrames(tabId, message);
+    else if (message.msg == 'check') checkFrame(tabId, message.frame);
+    else if (message.value == 'on') onTurnedOn(tabId, message.frame);
+    else onTurnedOff(tabId, message.frame);
 });
 
 
-// ==== 2. Settings migration ====
+// ==== 3. Settings migration ====
 
 // where a setting is now: its group, and its name in it
 type Place = { [Group in keyof Settings]: readonly [Group, keyof Settings[Group]] }[keyof Settings];

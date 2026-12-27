@@ -1,8 +1,8 @@
-// Main-world script on Netflix (see manifest), where Netflix's player API is reachable. netflix.ts handles the
-// shortcuts; this script only runs the commands that need the player API, and names the watched video.
+// Main-world script on Netflix (see manifest), where Netflix's player API is reachable. netflix-player.ts
+// is the player; this script only runs the commands that need the player API, and names the watched video.
 //   1. Netflix's player   the parts of its undocumented API this script uses, and the player being watched
-//   2. Commands           what netflix.ts can ask for, run on that player
-//   3. Messages           commands from netflix.ts
+//   2. Commands           what netflix-player.ts can ask for, run on that player
+//   3. Messages           commands from netflix-player.ts
 //   4. Media session      the watched episode's or film's title and image
 
 
@@ -100,7 +100,7 @@ const COMMANDS = Object.freeze({
     }
 });
 
-// what netflix.ts sends over window messages
+// what netflix-player.ts sends over window messages
 export type PlayerCommand = keyof typeof COMMANDS;
 
 const runCommand = (command: PlayerCommand, value: number) => {
@@ -116,7 +116,7 @@ const runCommand = (command: PlayerCommand, value: number) => {
 
 // ==== 3. Messages ====
 
-const CHANNEL = 'player-assistant'; // marks our messages on the window, which Netflix's own scripts use too
+const CHANNEL = 'player-assistant-netflix-command'; // marks our messages on the window, which Netflix's own scripts use too
 
 // only from this window, not from an iframe, and only with our marker
 window.addEventListener('message', (event) => {

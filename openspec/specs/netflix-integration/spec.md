@@ -1,19 +1,19 @@
 # netflix-integration Specification
 
 ## Purpose
-Provide Player Assistant shortcuts on Netflix through Netflix's own in-page player API, while leaving the standard keys and Netflix's other keys to Netflix. Implemented by `extension/src/content/netflix.ts` (isolated-world content script) and `extension/src/content/netflix-player.ts` (main-world content script that runs player commands).
+Provide Player Assistant shortcuts on Netflix through Netflix's own in-page player API, while leaving the standard keys and Netflix's other keys to Netflix. Implemented by `extension/src/content/entry/netflix.ts` (isolated-world content script), which uses `extension/src/content/controls/players/netflix-player.ts`, and `extension/src/content/controls/players/netflix-api.ts` (main-world content script that runs player commands).
 
 ## Requirements
 
 ### Requirement: Page-context script injection
-On `https://*.netflix.com/*` the extension SHALL run `content/netflix-player.js` as a content script in the page's main world, so it can reach `netflix.appContext.state.playerApp.getAPI().videoPlayer`, and `content/netflix.js` as one in the isolated world, both at `document_start`. The extension SHALL NOT expose any of its files as web-accessible resources.
+On `https://*.netflix.com/*` the extension SHALL run `content/controls/players/netflix-api.js` as a content script in the page's main world, so it can reach `netflix.appContext.state.playerApp.getAPI().videoPlayer`, and `content/entry/netflix.js` as one in the isolated world, both at `document_start`. The extension SHALL NOT expose any of its files as web-accessible resources.
 
 #### Scenario: Netflix page load
 - **WHEN** any `netflix.com` page loads
-- **THEN** `netflix-player.js` runs in the page's own JavaScript context and `netflix.js` in the extension's, both before the page's own scripts
+- **THEN** `netflix-api.js` runs in the page's own JavaScript context and `netflix.js` in the extension's, both before the page's own scripts
 
 #### Scenario: Extension files not reachable from pages
-- **WHEN** a page requests `chrome-extension://<extension id>/content/netflix-player.js`
+- **WHEN** a page requests `chrome-extension://<extension id>/content/controls/players/netflix-api.js`
 - **THEN** the request fails
 
 ### Requirement: Message relay

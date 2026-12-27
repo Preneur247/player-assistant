@@ -292,7 +292,7 @@ export const askStatus = async (background: Worker, page: Page) => {
     await page.bringToFront(); // the extension has no tabs permission to find a tab by its URL
     return background.evaluate(async () => {
         const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-        const status: Status | undefined = await chrome.tabs.sendMessage(tab.id!, { msg: 'ask' }).catch(() => undefined);
+        const status: Status | undefined = await chrome.tabs.sendMessage(tab.id!, { msg: 'get_status' }).catch(() => undefined);
         return status ?? null;
     });
 };

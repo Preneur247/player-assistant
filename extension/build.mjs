@@ -14,9 +14,10 @@ const OUT = `${import.meta.dirname}/dist`;
 // extension, so the manifest points at the same names in dist/.
 const ENTRIES = [
     'background/background.ts',
-    'content/generic.ts',
-    'content/netflix.ts',
-    'content/netflix-player.ts',
+    'content/entry/generic.ts',
+    'content/entry/netflix.ts',
+    'content/controls/players/netflix-api.ts',
+    'content/utils/shadow-root-events.ts',
     'popup/popup.ts'
 ];
 
@@ -34,7 +35,7 @@ const OPTIONS = {
     outdir: OUT,
     bundle: true,
     format: 'iife',
-    target: 'chrome111', // minimum_chrome_version in the manifest
+    target: 'chrome119', // minimum_chrome_version in the manifest
     banner: {
         js: "'use strict';"
     },
