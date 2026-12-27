@@ -4,6 +4,7 @@
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import type { Status } from '../../src/shared/messages.ts';
 import { test, expect, activate, askStatus, getStorage, getVideo, openPopup, openVideoPage, playVideo, setStorage, setVideo, waitForMedia, DIST, VIDEO_SITE } from '../fixtures.ts';
 
 const TABS = ['status', 'settings', 'support'];
@@ -787,6 +788,29 @@ test.describe('Status', () => {
         await expect(popup.locator('#volume_value')).toHaveText('40');
         await expect(popup.locator('#volume_unit')).toHaveText('%');
         await expect(popup.locator('#time_bar')).toHaveAttribute('style', 'width: 20%;');
+    });
+
+    test('keeps the three bars the same width for a video of many hours', async ({ context, page, background, extensionId }) => {
+        await activate(page, background);
+        const popup = await openPopup(context, background, extensionId, page);
+        await expect(popup.locator('#time_unit')).toHaveText('/ 1:00');
+        const getWidths = () => popup.locator('.bar').evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().width));
+        const [width] = await getWidths();
+
+        // the video's answers, near the end of a day-long video
+        await popup.evaluate(() => {
+            const { sendMessage } = chrome.tabs;
+            const sendLonger = (tab_id: number, message: unknown, answer: (status: Status) => void) => {
+                sendMessage(tab_id, message, (status: Status) => {
+                    status.playback.time = 23 * 3600;
+                    status.playback.duration = 24 * 3600 - 1;
+                    answer(status);
+                });
+            };
+            Object.assign(chrome.tabs, { sendMessage: sendLonger });
+        });
+        await expect(popup.locator('#time_unit')).toHaveText('/ 23:59:59', { timeout: 1500 });
+        expect(await getWidths()).toEqual([width, width, width]);
     });
 
     test('shows a muted video as Muted with an empty bar, and its volume again once unmuted', async ({ context, page, background, extensionId }) => {

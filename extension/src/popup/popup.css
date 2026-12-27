@@ -322,14 +322,15 @@ main {
     border-radius: 10px;
 }
 
-/* the label, bar and value centered on one line */
+/* the label and value on one line, the bar below at the full width, whatever the length of the value */
 .row {
     flex: 1;
     min-height: 34px;
     display: grid;
-    grid-template-columns: 62px 1fr auto;
-    align-items: center;
-    gap: 10px;
+    grid-template-columns: 1fr auto;
+    align-content: center;
+    align-items: baseline;
+    gap: 6px 10px;
 }
 
 .row + .row {
@@ -348,11 +349,10 @@ main {
 .row_value {
     display: flex;
     align-items: baseline;
-    justify-content: flex-end;
     gap: 3px;
-    min-width: 92px;
     font-size: 15px;
     font-weight: 800;
+    font-variant-numeric: tabular-nums;
     line-height: 1;
 }
 
@@ -368,6 +368,7 @@ main {
 }
 
 .bar {
+    grid-column: 1 / -1;
     height: 6px;
     overflow: hidden;
     border-radius: 99px;
