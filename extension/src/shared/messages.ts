@@ -8,9 +8,11 @@
 //   check         frame to worker              I think the video is in this frame, or in none: is it?
 //   find_video    worker to every frame        who has the video? That frame answers with itself
 //   get_status    popup to every frame         how is the video doing? The frame that has it answers
+//   get_site      popup to the top frame       which site is this? It answers with a Site
 //
-//   1. Controlled video   all but the last
+//   1. Controlled video   all but the last two
 //   2. Status             get_status and its answer
+//   3. Site               get_site and its answer
 
 
 // ==== 1. Controlled video ====
@@ -92,4 +94,18 @@ export interface Details {
 export interface Cover {
     src: string;
     kind: 'thumbnail' | 'site-icon';
+}
+
+
+// ==== 3. Site ====
+
+// answered with a Site
+export interface GetSiteMessage {
+    msg: 'get_site';
+}
+
+// the site of the tab's page
+export interface Site {
+    name: string; // as toSite gives it; empty for a page without a host, such as a local file
+    icon: string; // its address
 }

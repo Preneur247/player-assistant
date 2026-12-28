@@ -4,7 +4,7 @@
 //   3. Changing   typing and − and +
 //   4. Scrolling
 //   5. Start
-import { getElement } from '../dom.ts';
+import { getElement } from '../utils/dom.ts';
 import { DEFAULT_SETTINGS, settings, saveSettings, changeStep } from '../../shared/settings.ts';
 import type { Steps } from '../../shared/settings.ts';
 

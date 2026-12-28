@@ -3,7 +3,8 @@
 //   2. Playback  whether it plays, and its time, speed and volume
 //   3. Asking    the browser tab's answer, and which of the areas it shows
 //   4. Start
-import { getElement, setText } from '../dom.ts';
+import { getElement, setText } from '../utils/dom.ts';
+import { askSite, getCurrentSite, includeSite, isCurrentSiteExcluded, onSitesChange } from '../utils/site.ts';
 import { PLAYBACK_LIMITS, roundSpeed } from '../../shared/limits.ts';
 import type { Details, GetStatusMessage, Playback, Status } from '../../shared/messages.ts';
 
@@ -77,8 +78,9 @@ const showPlayback = (playback: Playback) => {
 
 const ASK_INTERVAL = 500; // ms
 
-// the tab's areas: the controlled video, how to turn one on, and a page Player Assistant does not run on
-const STATUS_AREAS = ['status_video', 'status_empty', 'status_unavailable'] as const;
+// the tab's areas: the controlled video, how to turn one on, an excluded site, and a page Player Assistant does not
+// run on
+const STATUS_AREAS = ['status_video', 'status_empty', 'status_excluded', 'status_unavailable'] as const;
 
 const showArea = (shown: (typeof STATUS_AREAS)[number]) => {
     for (const id of STATUS_AREAS) getElement(id).hidden = id != shown;
@@ -101,11 +103,28 @@ const askStatus = () => {
         if (tab?.id === undefined) return;
         chrome.tabs.sendMessage<GetStatusMessage, Status | undefined>(tab.id, { msg: 'get_status' }, (status) => {
             const error = chrome.runtime.lastError?.message;
-            if (error?.includes(NO_CONTENT_SCRIPT)) showArea('status_unavailable');
+            if (isCurrentSiteExcluded()) showArea('status_excluded');
+            else if (error?.includes(NO_CONTENT_SCRIPT)) showArea('status_unavailable');
             else if (error || !status) showArea('status_empty');
             else showStatus(status);
         });
     });
+};
+
+// the site first, since an excluded one has no video to tell of
+const askTab = async () => {
+    await askSite();
+    askStatus();
+};
+
+// without waiting for the next answer when the site is excluded or included
+const showSiteChange = () => {
+    if (isCurrentSiteExcluded()) {
+        setText('excluded_name', getCurrentSite()!.name);
+        showArea('status_excluded');
+    } else if (!getElement('status_excluded').hidden) {
+        showArea('status_empty');
+    }
 };
 
 
@@ -119,6 +138,11 @@ export const initStatus = () => {
     for (const button of document.querySelectorAll('.reload')) {
         button.addEventListener('click', () => chrome.tabs.reload());
     }
-    askStatus();
-    setInterval(askStatus, ASK_INTERVAL);
+    // the icon and the button below it include the site again
+    for (const button of document.querySelectorAll('.include_site')) {
+        button.addEventListener('click', () => includeSite(getCurrentSite()!.name));
+    }
+    onSitesChange(showSiteChange);
+    askTab();
+    setInterval(askTab, ASK_INTERVAL);
 };

@@ -1,7 +1,7 @@
 # popup-settings Specification
 
 ## Purpose
-Toolbar popup, opened on every tab: a header, the Status, Settings and Support tabs and a footer with the version; the status the content scripts answer it with; and the settings, kept in `chrome.storage.sync`. Implemented by `extension/src/popup/` (`popup.html`, `popup.css`, `popup.ts` and a file for each tab and the Guide in `tabs/`), `extension/src/shared/settings.ts` (the settings), `extension/src/content/controls/status.ts` (the status) and `extension/src/background/background.ts` (moving the settings of older versions).
+Toolbar popup, opened on every tab: a header, the Status, Settings and Support tabs and a footer with the version; the status the content scripts answer it with; and the settings, kept in `chrome.storage.sync`. Implemented by `extension/src/popup/` (`popup.html`, `popup.css`, `popup.ts`, a file for the header and each tab in `sections/`, and what they share in `utils/`), `extension/src/shared/settings.ts` (the settings), `extension/src/content/controls/status.ts` (the status) and `extension/src/background/background.ts` (moving the settings of older versions).
 
 ## Requirements
 

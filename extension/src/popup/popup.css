@@ -17,7 +17,12 @@
     padding: 0;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 body {
+    position: relative;
     width: 360px;
     height: 540px;
     display: flex;
@@ -55,7 +60,7 @@ header {
     color: #fff;
 }
 
-header img {
+header > img {
     width: 30px;
     height: 30px;
 }
@@ -63,6 +68,184 @@ header img {
 header h1 {
     font-size: 16px;
     font-weight: 700;
+}
+
+/* the current site's button, and the card it opens */
+
+/* the site's icon in a circle, or its first letter on a color when the icon does not load */
+.site_icon {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #355070;
+    font-size: 12px;
+    font-weight: 800;
+    color: #fff;
+}
+
+.site_icon:has(img:not([hidden])) {
+    background: #fff;
+}
+
+.site_icon img {
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    object-fit: contain;
+    filter: drop-shadow(0 0 .8px rgba(0, 0, 0, .5)); /* outlines a white icon */
+}
+
+.site_icon:has(img[hidden])::before {
+    content: attr(data-letter);
+    text-transform: uppercase;
+}
+
+.site_icon.excluded:has(img[hidden]) {
+    background: #9a9a9a;
+}
+
+.site_icon.excluded img {
+    filter: grayscale(1);
+    opacity: .6;
+}
+
+/* lighter than the header while the site is in use, darker while it is excluded */
+#site_button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    margin: -1px 0 -1px auto; /* no higher than the logo, so the header stays the same without the button */
+    padding: 0 10px 0 4px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, .18);
+}
+
+#site_button:hover,
+#site_button[aria-expanded="true"] {
+    background: rgba(255, 255, 255, .28);
+}
+
+#site_button:has(.excluded) {
+    background: rgba(0, 0, 0, .2);
+}
+
+#site_button:has(.excluded):hover,
+#site_button:has(.excluded)[aria-expanded="true"] {
+    background: rgba(0, 0, 0, .3);
+}
+
+#site_button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+#site_button .excluded:has(img:not([hidden])) {
+    background: rgba(255, 255, 255, .6);
+}
+
+#site_button svg {
+    width: 9px;
+    height: 6px;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: .85;
+}
+
+#site_button[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+#site_card {
+    position: absolute;
+    top: 54px;
+    right: 12px;
+    z-index: 6;
+    width: 250px;
+    padding: 14px;
+    border-radius: 12px;
+    background: #fff;
+    color: var(--ink);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .22), 0 2px 6px rgba(0, 0, 0, .08);
+}
+
+.site {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+#site_card .site_icon {
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
+}
+
+#site_card .site_icon:has(img:not([hidden])) {
+    background: var(--soft);
+}
+
+#site_card .site_icon img {
+    width: 20px;
+    height: 20px;
+}
+
+.site_about {
+    flex: 1;
+    min-width: 0;
+}
+
+#site_name {
+    font-size: 13.5px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+#site_state {
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+#site_toggle {
+    width: 100%;
+    height: 36px;
+    border: 1.5px solid var(--red);
+    border-radius: 9px;
+    background: var(--red);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #fff;
+}
+
+#site_toggle.include {
+    border-color: var(--red-line);
+    background: #fff;
+    color: var(--red);
+}
+
+#site_list {
+    display: flex;
+    width: 100%;
+    margin-top: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+#site_count {
+    margin-left: auto;
+}
+
+#site_count::after {
+    content: " ›" / "";
 }
 
 /* tabs */
@@ -102,17 +285,13 @@ nav svg .knob {
     fill: #fff;
 }
 
-/* the tabs and the Guide: one view shown at a time, between the header and the footer */
+/* the tabs, the Guide and the pages of the Settings: one view shown at a time, between the header and the footer */
 
 .view {
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
-}
-
-.view[hidden] {
-    display: none;
 }
 
 /* main area of the selected tab, which fills it, or is as high as it needs and scrolls */
@@ -125,7 +304,7 @@ main {
     overflow: auto;
 }
 
-/* Status with no video turned on, and on a page Player Assistant does not run on */
+/* Status with no video turned on, on an excluded site, and on a page Player Assistant does not run on */
 
 /* in the middle of the tab */
 .status_empty {
@@ -136,10 +315,6 @@ main {
     height: 100%;
     padding-bottom: 12px;
     text-align: center;
-}
-
-.status_empty[hidden] {
-    display: none;
 }
 
 .empty_icon {
@@ -163,9 +338,18 @@ main {
     stroke-linejoin: round;
 }
 
+#status_excluded .empty_icon {
+    background: var(--soft);
+}
+
+#status_excluded svg {
+    stroke: #8a8a8a;
+}
+
 .status_empty h3 {
     margin-bottom: 6px;
     font-size: 15px;
+    overflow-wrap: anywhere;
 }
 
 .status_empty p {
@@ -207,10 +391,6 @@ main {
     flex-direction: column;
     gap: 10px;
     height: 100%;
-}
-
-#status_video[hidden] {
-    display: none;
 }
 
 /* the cover fills a 16:9 box; the title and site sit on a shade at its bottom */
@@ -382,10 +562,10 @@ main {
     background: var(--red);
 }
 
-/* Settings: shortcut steps, then how a video turns on and off; one setting per row, its control on the right */
+/* Settings and its pages: boxes of rows, one setting per row, with its control on the right */
 
 .set_title {
-    margin-bottom: 2px;
+    margin-bottom: 6px;
     font-size: 10.5px;
     font-weight: 800;
     letter-spacing: .08em;
@@ -394,7 +574,13 @@ main {
 }
 
 .set_title:not(:first-child) {
-    margin-top: 8px;
+    margin-top: 12px;
+}
+
+.set_box {
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
 }
 
 .set_row {
@@ -403,16 +589,55 @@ main {
     justify-content: space-between;
     gap: 10px;
     min-height: 40px;
-    padding: 5px 0;
+    padding: 4px 0;
 }
 
-.set_row + .set_row {
+.set_row + .set_row,
+.page_row + .page_row {
     border-top: 1px solid var(--line);
 }
 
 .set_name {
+    flex: 1;
+    min-width: 0;
     font-size: 13px;
     font-weight: 600;
+}
+
+/* what the setting does, or in the tab its current value */
+.set_name small {
+    display: block;
+    margin-top: 2px;
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.page_content .set_row {
+    min-height: 54px;
+}
+
+/* a row that opens a page */
+.page_row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 47px;
+    text-align: left;
+}
+
+.page_row .set_name small {
+    margin-top: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.page_row::after {
+    content: "›" / "";
+    font-size: 16px;
+    color: #b5b5b5;
 }
 
 /* a shortcut step between its − and + */
@@ -553,17 +778,11 @@ main {
     }
 }
 
-.reset {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 2px;
-}
-
-.reset button {
-    padding: 4px 10px;
-    border: 1px solid var(--red-line);
-    border-radius: 99px;
-    font-size: 11.5px;
+#reset_steps {
+    width: 100%;
+    height: 36px;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px;
     font-weight: 700;
     color: var(--red);
 }
@@ -614,7 +833,7 @@ main {
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 3px 4px 3px 8px;
+    padding: 3px 0 3px 8px;
     border-radius: 6px;
     font-size: 12.5px;
     font-weight: 600;
@@ -672,23 +891,23 @@ main {
     color: #fff;
 }
 
-/* Guide */
+/* a page in place of the tabs: the Guide, or one of the Settings */
 
-.guide_bar {
+.page_bar {
     position: relative;
     padding: 10px 14px;
     border-bottom: 1px solid var(--line);
     font-size: 13px;
 }
 
-#guide_back {
+.back {
     position: relative;
     z-index: 1;
     color: var(--red);
     font-weight: 700;
 }
 
-.guide_bar h2 {
+.page_bar h2 {
     position: absolute;
     inset: 0;
     display: flex;
@@ -698,11 +917,147 @@ main {
     font-weight: 800;
 }
 
-.guide_content {
+.page_content {
     flex: 1;
     padding: 14px 16px;
     overflow: auto;
 }
+
+/* Excluded sites */
+
+.lead {
+    margin-bottom: 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+#excluded_list {
+    list-style: none;
+}
+
+#excluded_list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#excluded_list li + li,
+#excluded_list:not(:empty) ~ * {
+    border-top: 1px solid var(--line);
+}
+
+#excluded_list li.found {
+    animation: site_found 1.2s ease-out;
+}
+
+/* the shadows fill the box to its sides */
+@keyframes site_found {
+    0%, 60% {
+        background: var(--red-tint);
+        box-shadow: 12px 0 var(--red-tint), -12px 0 var(--red-tint);
+    }
+}
+
+.site_label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.this_site {
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: var(--red-tint);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--red);
+}
+
+.remove_site {
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+#add_site,
+#add_form {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+}
+
+#add_site {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--red);
+}
+
+/* the row has no room for a ring around it */
+#add_site:focus-visible {
+    outline: none;
+    text-decoration: underline;
+}
+
+#add_site span {
+    width: 18px;
+    font-size: 17px;
+}
+
+#add_form input {
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    padding: 0 9px;
+    border: 1px solid var(--red);
+    border-radius: 8px;
+    outline: none;
+    box-shadow: 0 0 0 3px var(--red-tint);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#add_form input::placeholder {
+    font-weight: 500;
+    color: #a5a5a5;
+}
+
+#add_form input.refused {
+    animation: step_shake .36s ease-in-out, value_refused .7s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #add_form input.refused {
+        animation: value_refused .7s ease-out;
+    }
+}
+
+#add_form button {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 8px;
+    background: var(--red);
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+}
+
+#add_hint {
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: var(--red);
+}
+
+/* Guide */
 
 /* sections: How to use and Shortcuts */
 
@@ -870,10 +1225,6 @@ footer {
     gap: 12px;
 }
 
-#support[hidden] {
-    display: none;
-}
-
 .tip_card {
     display: flex;
     flex-direction: column;
@@ -935,6 +1286,7 @@ footer {
 }
 
 #support .set_title {
+    margin-top: 8px;
     margin-bottom: -4px;
 }
 

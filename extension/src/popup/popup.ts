@@ -1,12 +1,14 @@
-// Popup: starts what each tab and the Guide show, each in its own file in tabs/.
+// Popup: starts the header and what each tab shows, each in its own file in sections/, and the pages shown in place of
+// the tabs.
 //   1. Tabs    Status, Settings and Support; one main area is shown at a time, Status when the popup opens
 //   2. Footer  the version
 //   3. Start
-import { getElement, setText } from './dom.ts';
-import { initGuide } from './tabs/guide.ts';
-import { initSettings } from './tabs/settings.ts';
-import { initStatus } from './tabs/status.ts';
-import { initSupport } from './tabs/support.ts';
+import { getElement, setText } from './utils/dom.ts';
+import { initHeader } from './sections/header.ts';
+import { initSettings } from './sections/settings.ts';
+import { initStatus } from './sections/status.ts';
+import { initSupport } from './sections/support.ts';
+import { initViews } from './utils/views.ts';
 
 
 // ==== 1. Tabs ====
@@ -34,11 +36,12 @@ const initFooter = () => setText('version', 'v' + chrome.runtime.getManifest().v
 
 // ==== 3. Start ====
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     initTabs();
-    initStatus();
-    initSettings();
+    initViews();
+    initHeader();
     initSupport();
-    initGuide();
     initFooter();
+    await initSettings();
+    initStatus(); // needs the settings to tell whether the site is excluded
 });

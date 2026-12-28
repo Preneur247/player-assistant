@@ -2,7 +2,7 @@
 //   1. Links     to tip, rate and star the extension, and sharing it
 //   2. Feedback  the feedback form with its details filled in
 //   3. Start
-import { getElement } from '../dom.ts';
+import { getElement } from '../utils/dom.ts';
 import { describeSettings } from './settings.ts';
 
 

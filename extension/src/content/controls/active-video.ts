@@ -1,6 +1,7 @@
 // The tab's controlled video: one at a time, in whichever frame turned one on last. Everything that turns a video on or
 // off, or runs a shortcut on it, goes through this file, so no other needs to know which frame it is in.
-//   1. This frame's video   turned on and off, also off by itself once the page removes or hides it
+//   1. This frame's video   turned on and off, also off by itself once the page removes or hides it; none turns on while
+//                           the user has excluded the site
 //   2. Out of view          off once scrolled out of view and on again once back, as the popup's setting allows
 //   3. The tab's video      by way of the background worker: which frame has it, and the shortcuts pressed in the others;
 //                           what each message says is listed in shared/messages.ts
@@ -9,6 +10,7 @@
 
 import { runPlayerAction } from './players/player.ts';
 import type { Action, CreatePlayer, Player } from './players/player.ts';
+import { isSiteExcluded } from './site.ts';
 import { getIframes } from '../utils/shadow-roots.ts';
 import { isOlder } from '../../shared/messages.ts';
 import type { ActiveFrame, ActiveFrameMessage, ActiveMessage, CheckMessage, FindVideoMessage, RunMessage } from '../../shared/messages.ts';
@@ -44,8 +46,9 @@ const deactivateVideo = () => {
 const turned_on_at = new WeakMap<HTMLVideoElement, number>();
 let dismissed_at = 0;
 
-// off because the user clicked outside any video
+// off because the user clicked outside any video; on an excluded site such a click says nothing about the videos
 export const dismissVideo = () => {
+    if (isSiteExcluded()) return;
     dismissed_at = performance.now();
     deactivateVideo();
 };
@@ -56,6 +59,11 @@ export const isDismissed = (video: HTMLVideoElement) => (turned_on_at.get(video)
 // once the page removes or hides it, as YouTube does going home; a video scrolled out of view is still shown
 const deactivateIfGone = () => {
     if (active && (!active.video.isConnected || !active.video.checkVisibility())) deactivateVideo();
+};
+
+// once the user excludes the site
+export const deactivateIfExcluded = () => {
+    if (isSiteExcluded()) deactivateVideo();
 };
 
 // this frame's video, for when it is asked for: one hidden along with its iframe has not noticed yet
@@ -75,7 +83,7 @@ const hideOutline = (video: HTMLVideoElement, signal: AbortSignal) => {
 // the video takes over from the active one, or from one waiting to scroll back, if it is another; the tab stays on
 // meanwhile, so that one goes unreported
 export const activateVideo = (video: HTMLVideoElement) => {
-    if (video === active?.video) return;
+    if (video === active?.video || isSiteExcluded()) return;
     releaseVideo();
 
     const listeners = new AbortController();
