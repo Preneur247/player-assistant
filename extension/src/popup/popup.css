@@ -14,11 +14,6 @@
     --menu: #fafafa;
     --soft: #f4f4f4;
     --soft-hover: #e8e8e8;
-    --icon-back: #fff; /* behind a site's icon */
-    --icon-back-card: #f4f4f4;
-    --icon-back-excluded: rgba(255, 255, 255, .6);
-    --icon-excluded-light: 1;
-    --icon-outline: rgba(0, 0, 0, .5); /* sets an icon in the circle's color off from it */
     --ink: #262626;
     --muted: #767676;
     --tint-muted: #666; /* --muted on --red-tint */
@@ -47,11 +42,6 @@
     --menu: #2a2a2c;
     --soft: #2c2c2e;
     --soft-hover: #3a3a3c;
-    --icon-back: #48484a;
-    --icon-back-card: #48484a;
-    --icon-back-excluded: rgba(72, 72, 74, .6);
-    --icon-excluded-light: 2;
-    --icon-outline: rgba(255, 255, 255, .5);
     --ink: #ececee;
     --muted: #a1a1a6;
     --tint-muted: #b8abac;
@@ -164,7 +154,7 @@ header h1 {
 }
 
 .site_icon:has(img:not([hidden])) {
-    background: var(--icon-back);
+    background: #fff; /* in both looks, since many icons are black */
 }
 
 .site_icon img {
@@ -172,7 +162,7 @@ header h1 {
     height: 16px;
     border-radius: 3px;
     object-fit: contain;
-    filter: drop-shadow(0 0 .8px var(--icon-outline));
+    filter: drop-shadow(0 0 .8px rgba(0, 0, 0, .5)); /* outlines a white icon */
 }
 
 .site_icon:has(img[hidden])::before {
@@ -185,7 +175,7 @@ header h1 {
 }
 
 .site_icon.excluded img {
-    filter: grayscale(1) brightness(var(--icon-excluded-light));
+    filter: grayscale(1);
     opacity: .6;
 }
 
@@ -229,7 +219,7 @@ header h1 {
 }
 
 #site_button .excluded:has(img:not([hidden])) {
-    background: var(--icon-back-excluded);
+    background: rgba(255, 255, 255, .6);
 }
 
 #site_button svg {
@@ -274,7 +264,7 @@ header h1 {
 }
 
 #site_card .site_icon:has(img:not([hidden])) {
-    background: var(--icon-back-card);
+    background: #f4f4f4;
 }
 
 #site_card .site_icon img {
