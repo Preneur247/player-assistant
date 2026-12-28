@@ -2,7 +2,7 @@
     "name": "Player Assistant",
     "description": "One set of keyboard shortcuts for every video on every website",
     "version": "2.0.2",
-    "version_name": "2.1.0.dev-12281352",
+    "version_name": "2.1.0.dev-12281745",
     "manifest_version": 3,
     "minimum_chrome_version": "119",
     "homepage_url": "https://github.com/Preneur247/player-assistant",

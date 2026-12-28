@@ -1,7 +1,7 @@
 // Messages between the scripts: the status request and who answers it, stored steps reaching open
 // pages, and the window channel from netflix-player.ts to netflix-api.ts accepting only its own messages.
 import type { Page } from '@playwright/test';
-import { test, expect, activate, askStatus, getVideo, leaveWatchPage, openNetflix, openVideoPage, setStorage, setVideo, MEDIA_SECONDS } from '../fixtures.ts';
+import { test, expect, activate, askStatus, getVideo, leaveWatchPage, openNetflix, openVideoPage, setSettings, setVideo, MEDIA_SECONDS } from '../fixtures.ts';
 
 test.describe('status request', () => {
     test('is answered by the frame whose video is activated', async ({ page, background }) => {
@@ -35,7 +35,7 @@ test.describe('stored steps', () => {
     test('reach a regular site without reloading it', async ({ page, background }) => {
         await openVideoPage(page);
         await activate(page, background);
-        await setStorage(background, { steps: { time: 9 } });
+        await setSettings(background, { shortcut: { steps: { time: 9 } } });
         await expect(async () => {
             await setVideo(page, { currentTime: 0 });
             await page.keyboard.press('d');
@@ -45,7 +45,7 @@ test.describe('stored steps', () => {
 
     test('reach Netflix without reloading it', async ({ page, background }) => {
         await openNetflix(page, background);
-        await setStorage(background, { steps: { speed: 0.5 } });
+        await setSettings(background, { shortcut: { steps: { speed: 0.5 } } });
         await expect(async () => {
             await setVideo(page, { playbackRate: 1 }, 'video');
             await page.keyboard.press('e');

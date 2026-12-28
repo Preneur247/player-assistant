@@ -1,6 +1,7 @@
 // The header: the button of the current site, and the card it opens, which excludes or includes the site.
 import { getElement, setText } from '../utils/dom.ts';
 import { excludeSite, getCurrentSite, includeSite, isCurrentSiteExcluded, onSitesChange } from '../utils/site.ts';
+import { selectTab, showGuide } from '../utils/views.ts';
 import type { Site } from '../../shared/messages.ts';
 import { settings } from '../../shared/settings.ts';
 
@@ -17,6 +18,12 @@ const showIcons = (site: Site, excluded: boolean) => {
     }
 };
 
+// a long name breaks after a dot
+const showName = (name: string) => {
+    const parts = name.split(/(?<=\.)/);
+    getElement('site_name').replaceChildren(...parts.flatMap((part) => [part, document.createElement('wbr')]));
+};
+
 const isCardOpen = () => !getElement('site_card').hidden;
 
 const showCard = (shown: boolean) => {
@@ -31,18 +38,15 @@ const showSite = () => {
 
     const excluded = isCurrentSiteExcluded();
     showIcons(site, excluded);
-    getElement('site_button').ariaLabel = `${site.name}, Player Assistant is ${excluded ? 'off' : 'on'}`;
-    setText('site_name', site.name);
-    setText('site_state', `Player Assistant is ${excluded ? 'off' : 'on'}`);
-    setText('site_toggle', excluded ? 'Include this site' : 'Exclude this site');
-    getElement('site_toggle').classList.toggle('include', excluded);
-    setText('site_count', String(settings.sites.excluded.length));
+    getElement('site_button').ariaLabel = `${site.name}, ${excluded ? 'excluded' : 'included'}`;
+    showName(site.name);
+    getElement('site_toggle').ariaLabel = `Use Player Assistant on ${site.name}`;
+    getElement('site_toggle').ariaChecked = String(!excluded);
+    setText('site_count', String(settings.activation.excluded_sites.length));
 };
 
 const toggleSite = () => {
     const { name } = getCurrentSite()!;
-    showCard(false);
-    getElement('site_button').focus();
     if (isCurrentSiteExcluded()) includeSite(name);
     else excludeSite(name);
 };
@@ -59,7 +63,14 @@ export const initHeader = () => {
         if (isCardOpen()) getElement('site_toggle').focus();
     });
     getElement('site_toggle').addEventListener('click', toggleSite);
-    getElement('site_list').addEventListener('click', () => showCard(false));
+    // to the list in the Settings, also from the Guide
+    getElement('site_list').addEventListener('click', () => {
+        showCard(false);
+        showGuide(false);
+        selectTab('settings');
+        selectTab('activation');
+        getElement('excluded_title').scrollIntoView();
+    });
     document.addEventListener('click', ({ target }) => {
         if (!card.contains(target as Node) && !button.contains(target as Node)) showCard(false);
     });

@@ -1,20 +1,80 @@
+/* the colors of both looks, then those that differ in the dark one, which sections/settings-theme.ts turns on */
+
 :root {
-    --red: #e8141c;
+    --red: #e8141c; /* text, lines and icons */
+    --red-fill: #e8141c; /* filled controls, with white on them */
     --red-dark: #b00c12;
+    --red-hover: #c91017; /* a filled control under the pointer */
     --red-tint: #fdecec;
+    --red-tint-hover: #fadadb;
     --red-line: #f6c9cb;
     --green: #1a8f4c;
     --green-tint: #e3f5ea;
+    --page: #fff;
+    --menu: #fafafa;
     --soft: #f4f4f4;
+    --soft-hover: #e8e8e8;
     --ink: #262626;
     --muted: #767676;
+    --tint-muted: #666; /* --muted on --red-tint */
+    --placeholder: #a5a5a5;
+    --arrow: #b5b5b5;
     --line: #ececec;
+    --control-line: #ddd;
+    --switch-off: #d4d4d4;
+    --switch-off-hover: #bdbdbd;
+    --switch-on: #f6a3a6;
+    --switch-on-hover: #f18f93;
+    --switch-knob: #8e8e93;
+    --switch-disabled: .5;
+    --segment: #fff; /* the selected category of the Settings */
+}
+
+[data-theme="dark"] {
+    color-scheme: dark;
+    --red: #ff6b70;
+    --red-tint: #3a2022;
+    --red-tint-hover: #4c2729;
+    --red-line: #74393c;
+    --green: #4cc27a;
+    --green-tint: #1d3a28;
+    --page: #1c1c1e;
+    --menu: #2a2a2c;
+    --soft: #2c2c2e;
+    --soft-hover: #3a3a3c;
+    --ink: #ececee;
+    --muted: #a1a1a6;
+    --tint-muted: #b8abac;
+    --placeholder: #8a8a8f;
+    --arrow: #6e6e73;
+    --line: #38383a;
+    --control-line: #48484a;
+    --switch-off: #5a5a5e;
+    --switch-off-hover: #6c6c70;
+    --switch-on: #76252a;
+    --switch-on-hover: #8a2c31;
+    --switch-knob: #a1a1a6;
+    --switch-disabled: .7;
+    --segment: #5a5a5e;
+}
+
+/* what opens over the popup is lighter than it */
+[data-theme="dark"] :is(#site_card, .menu) {
+    --soft: #38383a;
+    --line: #3f3f42;
+    border-color: var(--line);
+    background: var(--menu);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .6), 0 2px 6px rgba(0, 0, 0, .3);
 }
 
 * {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
+}
+
+.changing_look * {
+    transition: none !important;
 }
 
 [hidden] {
@@ -29,7 +89,7 @@ body {
     flex-direction: column;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", sans-serif;
     color: var(--ink);
-    background: #fff;
+    background: var(--page);
 }
 
 /* Chrome keeps the popup within 600 px, which its default zoom turns into fewer CSS pixels: 480 at 125%. The popup
@@ -49,6 +109,12 @@ button {
     cursor: pointer;
 }
 
+/* every button and link changes under the pointer, each next to its style below */
+button,
+a {
+    transition: background-color .12s, border-color .12s, box-shadow .12s, color .12s;
+}
+
 /* header */
 
 header {
@@ -56,7 +122,7 @@ header {
     align-items: center;
     gap: 10px;
     padding: 14px 16px;
-    background: linear-gradient(135deg, var(--red) 0%, var(--red-dark) 100%);
+    background: linear-gradient(135deg, var(--red-fill) 0%, var(--red-dark) 100%);
     color: #fff;
 }
 
@@ -88,7 +154,7 @@ header h1 {
 }
 
 .site_icon:has(img:not([hidden])) {
-    background: #fff;
+    background: #fff; /* in both looks, since many icons are black */
 }
 
 .site_icon img {
@@ -130,6 +196,10 @@ header h1 {
     background: rgba(255, 255, 255, .28);
 }
 
+#site_button[aria-expanded="true"]:hover {
+    background: rgba(255, 255, 255, .36);
+}
+
 #site_button:has(.excluded) {
     background: rgba(0, 0, 0, .2);
 }
@@ -137,6 +207,10 @@ header h1 {
 #site_button:has(.excluded):hover,
 #site_button:has(.excluded)[aria-expanded="true"] {
     background: rgba(0, 0, 0, .3);
+}
+
+#site_button:has(.excluded)[aria-expanded="true"]:hover {
+    background: rgba(0, 0, 0, .38);
 }
 
 #site_button:focus-visible {
@@ -168,10 +242,10 @@ header h1 {
     top: 54px;
     right: 12px;
     z-index: 6;
-    width: 250px;
-    padding: 14px;
+    width: 264px;
+    overflow: hidden; /* the row's background ends at the rounded corners */
     border-radius: 12px;
-    background: #fff;
+    background: var(--page);
     color: var(--ink);
     box-shadow: 0 10px 28px rgba(0, 0, 0, .22), 0 2px 6px rgba(0, 0, 0, .08);
 }
@@ -180,7 +254,7 @@ header h1 {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-bottom: 12px;
+    padding: 10px 14px;
 }
 
 #site_card .site_icon {
@@ -190,7 +264,7 @@ header h1 {
 }
 
 #site_card .site_icon:has(img:not([hidden])) {
-    background: var(--soft);
+    background: #f4f4f4;
 }
 
 #site_card .site_icon img {
@@ -198,46 +272,28 @@ header h1 {
     height: 20px;
 }
 
-.site_about {
+#site_name {
     flex: 1;
     min-width: 0;
-}
-
-#site_name {
     font-size: 13.5px;
     font-weight: 700;
     overflow-wrap: anywhere;
 }
 
-#site_state {
-    font-size: 11.5px;
-    color: var(--muted);
-}
-
-#site_toggle {
-    width: 100%;
-    height: 36px;
-    border: 1.5px solid var(--red);
-    border-radius: 9px;
-    background: var(--red);
-    font-size: 12.5px;
-    font-weight: 700;
-    color: #fff;
-}
-
-#site_toggle.include {
-    border-color: var(--red-line);
-    background: #fff;
-    color: var(--red);
-}
-
 #site_list {
     display: flex;
     width: 100%;
-    margin-top: 12px;
+    padding: 8px 14px;
+    border-top: 1px solid var(--line);
+    outline-offset: -2px;
     font-size: 12px;
     font-weight: 600;
     color: var(--muted);
+}
+
+#site_list:hover {
+    background: var(--soft);
+    color: var(--ink);
 }
 
 #site_count {
@@ -263,6 +319,11 @@ nav button {
     border-bottom: 2.5px solid transparent;
 }
 
+nav button:hover {
+    border-bottom-color: var(--switch-off);
+    color: var(--ink);
+}
+
 nav button[aria-selected="true"] {
     color: var(--red);
     border-bottom-color: var(--red);
@@ -282,10 +343,10 @@ nav svg {
 }
 
 nav svg .knob {
-    fill: #fff;
+    fill: var(--page);
 }
 
-/* the tabs, the Guide and the pages of the Settings: one view shown at a time, between the header and the footer */
+/* the tabs or the Guide: one view shown at a time, between the header and the footer */
 
 .view {
     flex: 1;
@@ -338,8 +399,16 @@ main {
     stroke-linejoin: round;
 }
 
+button.empty_icon:hover {
+    background: var(--red-tint-hover);
+}
+
 #status_excluded .empty_icon {
     background: var(--soft);
+}
+
+#status_excluded .empty_icon:hover {
+    background: var(--soft-hover);
 }
 
 #status_excluded svg {
@@ -369,6 +438,10 @@ main {
     font-size: 12.5px;
     font-weight: 700;
     color: var(--red);
+}
+
+.status_button:hover {
+    background: var(--red-tint);
 }
 
 .guide_mark {
@@ -464,7 +537,7 @@ main {
 }
 
 .now[data-paused="false"] .play_state {
-    background: var(--red);
+    background: var(--red-fill);
 }
 
 .about {
@@ -559,10 +632,39 @@ main {
     display: block;
     height: 100%;
     border-radius: 99px;
-    background: var(--red);
+    background: var(--red-fill);
 }
 
-/* Settings and its pages: boxes of rows, one setting per row, with its control on the right */
+/* the categories of the Settings, side by side over the selected one */
+
+.segments {
+    display: flex;
+    margin-bottom: 12px;
+    padding: 2px;
+    border-radius: 8px;
+    background: var(--soft);
+}
+
+.segments button {
+    flex: 1;
+    padding: 4px 0;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.segments button:hover {
+    color: var(--ink);
+}
+
+.segments button[aria-selected="true"] {
+    background: var(--segment);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .18);
+    color: var(--ink);
+}
+
+/* Settings: boxes of rows, one setting per row, with its control on the right */
 
 .set_title {
     margin-bottom: 6px;
@@ -579,8 +681,14 @@ main {
 
 .set_box {
     padding: 0 12px;
+    overflow: hidden; /* a row's background ends at the rounded corners */
     border: 1px solid var(--line);
     border-radius: 12px;
+}
+
+/* the menu opens over the box */
+.set_box:has(.menu) {
+    overflow: visible;
 }
 
 .set_row {
@@ -588,12 +696,11 @@ main {
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    min-height: 40px;
-    padding: 4px 0;
+    min-height: 37px;
+    padding: 3px 0;
 }
 
-.set_row + .set_row,
-.page_row + .page_row {
+.set_row + .set_row {
     border-top: 1px solid var(--line);
 }
 
@@ -604,40 +711,10 @@ main {
     font-weight: 600;
 }
 
-/* what the setting does, or in the tab its current value */
-.set_name small {
-    display: block;
-    margin-top: 2px;
-    font-size: 11.5px;
-    font-weight: 400;
-    color: var(--muted);
-}
-
-.page_content .set_row {
-    min-height: 54px;
-}
-
-/* a row that opens a page */
-.page_row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    min-height: 47px;
-    text-align: left;
-}
-
-.page_row .set_name small {
-    margin-top: 1px;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.page_row::after {
-    content: "›" / "";
-    font-size: 16px;
-    color: #b5b5b5;
+/* the shadows fill the box to its sides, in place before the pointer comes so they fade in with the background */
+#reset_steps,
+#add_site {
+    box-shadow: 12px 0 transparent, -12px 0 transparent;
 }
 
 /* a shortcut step between its − and + */
@@ -646,7 +723,7 @@ main {
     align-items: center;
     height: 30px;
     overflow: hidden;
-    border: 1px solid #ddd;
+    border: 1px solid var(--control-line);
     border-radius: 8px;
 }
 
@@ -664,10 +741,15 @@ main {
     color: var(--red);
 }
 
+.stepper button:hover {
+    background: var(--red-tint-hover);
+}
+
 .stepper input {
     width: 46px;
     height: 100%;
     border: 0;
+    background: none;
     outline: none;
     font: inherit;
     font-size: 13.5px;
@@ -780,11 +862,17 @@ main {
 
 #reset_steps {
     width: 100%;
-    height: 36px;
+    height: 37px;
     border-top: 1px solid var(--line);
     font-size: 12.5px;
     font-weight: 700;
     color: var(--red);
+}
+
+#reset_steps:hover,
+#add_site:hover {
+    background: var(--red-tint);
+    box-shadow: 12px 0 var(--red-tint), -12px 0 var(--red-tint);
 }
 
 /* on when aria-checked; a disabled one is always on */
@@ -794,33 +882,45 @@ main {
     width: 34px;
     height: 20px;
     border-radius: 99px;
-    background: #d4d4d4;
+    background: var(--switch-off);
     transition: background .15s;
 }
 
 .switch::after {
     content: "";
     position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 16px;
-    height: 16px;
+    top: 1px;
+    left: 1px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
-    transition: left .15s;
+    background: var(--switch-knob);
+    transition: left .15s, background .15s;
 }
 
 .switch[aria-checked="true"] {
-    background: var(--red);
+    background: var(--switch-on);
 }
 
 .switch[aria-checked="true"]::after {
-    left: 16px;
+    left: 15px;
+    background: var(--red-fill);
+}
+
+.switch:enabled:hover {
+    background: var(--switch-off-hover);
+}
+
+.switch[aria-checked="true"]:enabled:hover {
+    background: var(--switch-on-hover);
+}
+
+.switch[aria-checked="true"]:enabled:hover::after {
+    background: var(--red-hover);
 }
 
 .switch:disabled {
-    opacity: .5;
+    opacity: var(--switch-disabled);
     cursor: default;
 }
 
@@ -839,6 +939,7 @@ main {
     font-weight: 600;
 }
 
+.choice_button:hover,
 .choice_button[aria-expanded="true"] {
     background: var(--soft);
 }
@@ -847,7 +948,7 @@ main {
     width: 14px;
     height: 16px;
     border-radius: 4px;
-    background: var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 16' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 7 4l2.5 2.5M4.5 9.5 7 12l2.5-2.5'/%3E%3C/svg%3E") center no-repeat;
+    background: var(--red-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 16' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 7 4l2.5 2.5M4.5 9.5 7 12l2.5-2.5'/%3E%3C/svg%3E") center no-repeat;
 }
 
 .menu {
@@ -858,7 +959,7 @@ main {
     padding: 5px;
     border: 1px solid rgba(0, 0, 0, .08);
     border-radius: 9px;
-    background: #fafafa;
+    background: var(--menu);
     box-shadow: 0 10px 28px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .08);
 }
 
@@ -887,11 +988,11 @@ main {
 .menu button:hover,
 .menu button:focus-visible {
     outline: none;
-    background: var(--red);
+    background: var(--red-fill);
     color: #fff;
 }
 
-/* a page in place of the tabs: the Guide, or one of the Settings */
+/* the Guide's bar and what is below it */
 
 .page_bar {
     position: relative;
@@ -900,11 +1001,19 @@ main {
     font-size: 13px;
 }
 
-.back {
+#guide_back {
     position: relative;
     z-index: 1;
+    margin: -4px -8px;
+    padding: 4px 8px;
+    border-radius: 7px;
     color: var(--red);
+    font-size: 12.5px;
     font-weight: 700;
+}
+
+#guide_back:hover {
+    background: var(--red-tint);
 }
 
 .page_bar h2 {
@@ -925,13 +1034,6 @@ main {
 
 /* Excluded sites */
 
-.lead {
-    margin-bottom: 12px;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--muted);
-}
-
 #excluded_list {
     list-style: none;
 }
@@ -940,7 +1042,7 @@ main {
     display: flex;
     align-items: center;
     gap: 10px;
-    min-height: 44px;
+    min-height: 37px;
     font-size: 13px;
     font-weight: 600;
 }
@@ -982,8 +1084,14 @@ main {
 .remove_site {
     width: 24px;
     height: 24px;
+    border-radius: 50%;
     font-size: 14px;
     color: var(--muted);
+}
+
+.remove_site:hover {
+    background: var(--red-tint);
+    color: var(--red);
 }
 
 #add_site,
@@ -992,11 +1100,11 @@ main {
     align-items: center;
     gap: 10px;
     width: 100%;
-    min-height: 44px;
+    min-height: 37px;
 }
 
 #add_site {
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 700;
     color: var(--red);
 }
@@ -1018,7 +1126,8 @@ main {
     height: 30px;
     padding: 0 9px;
     border: 1px solid var(--red);
-    border-radius: 8px;
+    border-radius: 9px;
+    background: none;
     outline: none;
     box-shadow: 0 0 0 3px var(--red-tint);
     font: inherit;
@@ -1028,7 +1137,7 @@ main {
 
 #add_form input::placeholder {
     font-weight: 500;
-    color: #a5a5a5;
+    color: var(--placeholder);
 }
 
 #add_form input.refused {
@@ -1044,11 +1153,15 @@ main {
 #add_form button {
     height: 30px;
     padding: 0 12px;
-    border-radius: 8px;
-    background: var(--red);
-    font-size: 12px;
+    border-radius: 9px;
+    background: var(--red-fill);
+    font-size: 12.5px;
     font-weight: 700;
     color: #fff;
+}
+
+#add_form button:hover {
+    background: var(--red-hover);
 }
 
 #add_hint {
@@ -1176,10 +1289,10 @@ main {
 kbd {
     min-width: 20px;
     padding: 1px 5px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--control-line);
     border-bottom-width: 2px;
     border-radius: 5px;
-    background: #fff;
+    background: var(--page);
     font-family: inherit;
     font-size: 10.5px;
     font-weight: 700;
@@ -1210,10 +1323,20 @@ footer {
     line-height: 1;
 }
 
+#guide_button:hover {
+    background: var(--red-tint-hover);
+}
+
 /* while the Guide is shown */
 #guide_button[aria-pressed="true"] {
-    background: var(--red);
+    border-color: var(--red-fill);
+    background: var(--red-fill);
     color: #fff;
+}
+
+#guide_button[aria-pressed="true"]:hover {
+    border-color: var(--red-hover);
+    background: var(--red-hover);
 }
 
 
@@ -1243,7 +1366,7 @@ footer {
     height: 32px;
     margin-bottom: 8px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--page);
 }
 
 .tip_heart svg {
@@ -1262,7 +1385,7 @@ footer {
     margin-bottom: 12px;
     font-size: 12px;
     line-height: 1.45;
-    color: #666; /* darker than --muted, to stay readable on the tint */
+    color: var(--tint-muted);
 }
 
 /* with Ko-fi's cup, loaded from Ko-fi */
@@ -1271,14 +1394,18 @@ footer {
     align-items: center;
     justify-content: center;
     gap: 7px;
-    height: 39px;
-    padding: 0 24px 2px; /* the bottom lifts the text, whose capitals sit below the line's middle, to the button's middle */
+    height: 36px;
+    padding: 0 24px;
     border-radius: 9px;
-    background: var(--red);
-    font-size: 13px;
+    background: var(--red-fill);
+    font-size: 12.5px;
     font-weight: 700;
     color: #fff;
     text-decoration: none;
+}
+
+.tip_button:hover {
+    background: var(--red-hover);
 }
 
 .tip_button img {
@@ -1325,7 +1452,7 @@ footer {
 .help_row::after {
     content: "›";
     font-size: 16px;
-    color: #b5b5b5;
+    color: var(--arrow);
 }
 
 .help_icon {
@@ -1341,7 +1468,7 @@ footer {
 }
 
 .help_row:hover .help_icon {
-    background: #fff;
+    background: var(--page);
 }
 
 .help_icon svg {

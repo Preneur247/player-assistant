@@ -1,4 +1,4 @@
-// The Excluded sites page of the Settings tab.
+// The Excluded sites of the Settings tab.
 //   1. List    the excluded sites, each with a button that includes it again
 //   2. Adding  the row that turns into a field
 //   3. Start
@@ -31,7 +31,7 @@ const createRow = (name: string) => {
     return row;
 };
 
-const showList = () => getElement('excluded_list').replaceChildren(...settings.sites.excluded.map(createRow));
+const showList = () => getElement('excluded_list').replaceChildren(...settings.activation.excluded_sites.map(createRow));
 
 
 // ==== 2. Adding ====
@@ -69,11 +69,6 @@ const openForm = () => {
     input.focus();
 };
 
-const closeForm = () => {
-    showForm(false);
-    getElement('add_site').focus();
-};
-
 // plays an animation of popup.css, from its start if it is still playing
 const animate = (element: HTMLElement, name: string) => {
     element.classList.remove(name);
@@ -95,8 +90,14 @@ const addSite = async () => {
         animate(row, 'found');
         return;
     }
-    if (await excludeSite(name)) closeForm();
-    else animate(input, 'refused');
+    if (!await excludeSite(name)) {
+        animate(input, 'refused');
+        return;
+    }
+    showForm(false);
+    // the new row moved Add a site down, which is last in the tab
+    const area = document.querySelector('main')!;
+    area.scrollTop = area.scrollHeight;
 };
 
 
@@ -113,7 +114,7 @@ export const initExcludedSites = () => {
     form.addEventListener('keydown', (event) => {
         if (event.key != 'Escape') return;
         event.preventDefault(); // or Chrome closes the popup
-        closeForm();
+        showForm(false);
     });
     form.addEventListener('focusout', (event) => {
         if (!form.contains(event.relatedTarget as Node | null)) showForm(false);

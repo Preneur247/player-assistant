@@ -4,7 +4,7 @@
 //   3. Settings migration  moves the settings an older version stored to where they are now
 import { isOlder } from '../shared/messages.ts';
 import type { ActiveFrame, ActiveFrameMessage, ActiveMessage, CheckMessage, FindVideoMessage, RunMessage } from '../shared/messages.ts';
-import type { Settings } from '../shared/settings.ts';
+import { fillIn } from '../shared/settings.ts';
 
 
 // ==== 1. Toolbar icon ====
@@ -94,40 +94,46 @@ chrome.runtime.onMessage.addListener((message: ActiveMessage | CheckMessage | Ru
 
 // ==== 3. Settings migration ====
 
-// where a setting is now: its group, and its name in it
-type Place = { [Group in keyof Settings]: readonly [Group, keyof Settings[Group]] }[keyof Settings];
+// the keys older versions stored the settings under
+const OLD_KEYS = [
+    'time_offset', 'speed_offset', 'volume_offset', // before 2.0.0, in local storage
+    'time_step', 'speed_step', 'volume_step', 'auto_activation', 'off_click_outside', 'off_out_of_view', // 2.0.0
+    'steps', 'turn_on_when', 'turn_off_when' // from 2.0.1
+];
 
-// the keys older versions stored each setting under; a later one's value replaces an earlier one's
-const OLD_KEYS: Readonly<Record<string, Place>> = Object.freeze({
-    // before 2.0.0, in local storage
-    time_offset: ['steps', 'time'],
-    speed_offset: ['steps', 'speed'],
-    volume_offset: ['steps', 'volume'],
-    // 2.0.0, in sync storage
-    time_step: ['steps', 'time'],
-    speed_step: ['steps', 'speed'],
-    volume_step: ['steps', 'volume'],
-    auto_activation: ['turn_on_when', 'video_playing'],
-    off_click_outside: ['turn_off_when', 'click_outside_video'],
-    off_out_of_view: ['turn_off_when', 'video_out_of_view']
-});
-
-// Moves what older versions stored to its group in sync storage, unless the group already has the setting from another
-// computer. A volume_offset below 1 is a 0-1 fraction saved by an even older version, dropped so the default applies.
+// Moves what older versions stored to `settings`, a later version's value before an earlier one's, unless `settings`
+// already has it from another computer. A volume_offset below 1 is a 0-1 fraction saved by an even older version,
+// dropped so the default applies.
 const moveOldSettings = async () => {
-    const local = await chrome.storage.local.get<Record<string, unknown>>(null);
-    const synced = await chrome.storage.sync.get<Record<string, unknown>>(null);
-    const stored = { ...local, ...synced };
-    if ((stored.volume_offset as number) < 1) delete stored.volume_offset;
+    const local = await chrome.storage.local.get<Record<string, any>>(null);
+    const synced = await chrome.storage.sync.get<Record<string, any>>(null);
+    const old = { ...local, ...synced };
+    if (!OLD_KEYS.some((key) => key in old)) return;
+    if (old.volume_offset < 1) delete old.volume_offset;
 
-    const groups: Record<string, Record<string, unknown>> = {};
-    for (const [old_key, [group, name]] of Object.entries(OLD_KEYS)) {
-        if (old_key in stored) groups[group] = { ...groups[group], [name]: stored[old_key] };
-    }
-    for (const group of Object.keys(groups)) Object.assign(groups[group], synced[group]);
-
-    await chrome.storage.sync.set(groups);
-    await chrome.storage.sync.remove(Object.keys(OLD_KEYS));
+    const moved = {
+        shortcut: {
+            steps: {
+                time: old.time_step ?? old.time_offset,
+                speed: old.speed_step ?? old.speed_offset,
+                volume: old.volume_step ?? old.volume_offset,
+                ...old.steps
+            }
+        },
+        activation: {
+            turn_on_when: {
+                video_playing: old.auto_activation,
+                ...old.turn_on_when
+            },
+            turn_off_when: {
+                click_outside_video: old.off_click_outside,
+                video_out_of_view: old.off_out_of_view,
+                ...old.turn_off_when
+            }
+        }
+    };
+    await chrome.storage.sync.set({ settings: fillIn(moved, synced.settings) });
+    await chrome.storage.sync.remove(OLD_KEYS);
     await chrome.storage.local.remove(Object.keys(local));
 };
 
