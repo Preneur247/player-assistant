@@ -50,7 +50,7 @@ Click the toolbar icon to open the popup on any page.
 <img src="./.github/assets/popup.gif" width="700" alt="Opening the popup from the toolbar icon, then Settings, Support and the Guide">
 
 ### Excluded sites
-To keep Player Assistant off on a site, click the site's icon at the top right of the popup, then **Exclude this site**. The same button includes it again. <br>
+To keep Player Assistant off on a site, click the site's icon at the top right of the popup and turn its switch off. Turn it on to use Player Assistant there again. <br>
 The popup's Settings list every excluded site, where you can also add others.
 
 ### Videos on your computer

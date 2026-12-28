@@ -17,6 +17,12 @@ const showIcons = (site: Site, excluded: boolean) => {
     }
 };
 
+// a long name breaks after a dot
+const showName = (name: string) => {
+    const parts = name.split(/(?<=\.)/);
+    getElement('site_name').replaceChildren(...parts.flatMap((part) => [part, document.createElement('wbr')]));
+};
+
 const isCardOpen = () => !getElement('site_card').hidden;
 
 const showCard = (shown: boolean) => {
@@ -31,18 +37,15 @@ const showSite = () => {
 
     const excluded = isCurrentSiteExcluded();
     showIcons(site, excluded);
-    getElement('site_button').ariaLabel = `${site.name}, Player Assistant is ${excluded ? 'off' : 'on'}`;
-    setText('site_name', site.name);
-    setText('site_state', `Player Assistant is ${excluded ? 'off' : 'on'}`);
-    setText('site_toggle', excluded ? 'Include this site' : 'Exclude this site');
-    getElement('site_toggle').classList.toggle('include', excluded);
+    getElement('site_button').ariaLabel = `${site.name}, ${excluded ? 'excluded' : 'included'}`;
+    showName(site.name);
+    getElement('site_toggle').ariaLabel = `Use Player Assistant on ${site.name}`;
+    getElement('site_toggle').ariaChecked = String(!excluded);
     setText('site_count', String(settings.sites.excluded.length));
 };
 
 const toggleSite = () => {
     const { name } = getCurrentSite()!;
-    showCard(false);
-    getElement('site_button').focus();
     if (isCurrentSiteExcluded()) includeSite(name);
     else excludeSite(name);
 };

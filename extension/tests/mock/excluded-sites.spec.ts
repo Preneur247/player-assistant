@@ -159,7 +159,7 @@ test.describe('site button and card', () => {
         const popup = await openPopup(context, background, extensionId, page);
         const button = popup.locator('#site_button');
         const card = popup.getByRole('dialog', { name: 'video.test' });
-        await expect(button).toHaveAccessibleName('video.test, Player Assistant is on');
+        await expect(button).toHaveAccessibleName('video.test, included');
         await expect(button.locator('.site_icon')).toHaveAttribute('data-letter', 'v');
         await expect(button.locator('img')).toBeHidden(); // the stand-in site has no icon
         await expect(card).toBeHidden();
@@ -167,8 +167,7 @@ test.describe('site button and card', () => {
         await button.click();
         await expect(card).toBeVisible();
         await expect(button).toHaveAttribute('aria-expanded', 'true');
-        await expect(popup.locator('#site_state')).toHaveText('Player Assistant is on');
-        await expect(popup.locator('#site_toggle')).toHaveText('Exclude this site');
+        await expect(card.getByRole('switch', { name: 'Use Player Assistant on video.test' })).toBeChecked();
         await expect(popup.locator('#site_count')).toHaveText('0');
 
         await popup.keyboard.press('Escape');
@@ -190,20 +189,22 @@ test.describe('site button and card', () => {
         const button = popup.locator('#site_button');
         await expect(popup.locator('#status_video')).toBeVisible();
 
+        const site_switch = popup.locator('#site_toggle');
         await button.click();
-        await popup.click('#site_toggle');
-        await expect(popup.locator('#site_card')).toBeHidden();
+        await site_switch.click();
+        await expect(site_switch).not.toBeChecked();
+        await expect(popup.locator('#site_count')).toHaveText('1');
+        await expect(button).toHaveAccessibleName('video.test, excluded');
         await expect(button.locator('.site_icon')).toHaveClass(/excluded/);
         await expect(popup.locator('#status_excluded h3')).toHaveText('video.test is excluded');
         await expect.poll(() => getStorage(background)).toEqual({ sites: { excluded: ['video.test'] } });
         await expectOff(background, page);
         await expect(popup.locator('#status_excluded')).toBeVisible();
 
-        await button.click();
-        await expect(popup.locator('#site_state')).toHaveText('Player Assistant is off');
-        await expect(popup.locator('#site_toggle')).toHaveText('Include this site');
-        await expect(popup.locator('#site_count')).toHaveText('1');
-        await popup.click('#site_toggle');
+        // the card stays open
+        await site_switch.click();
+        await expect(site_switch).toBeChecked();
+        await expect(popup.locator('#site_count')).toHaveText('0');
         await expect(button.locator('.site_icon')).not.toHaveClass(/excluded/);
         await expect.poll(() => getExcluded(background)).toEqual([]);
         await expect(popup.locator('#status_empty')).toBeVisible();
