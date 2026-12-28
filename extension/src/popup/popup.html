@@ -8,6 +8,22 @@
         <header>
             <img src="../assets/icon-128.png" alt="">
             <h1>Player Assistant</h1>
+            <button id="site_button" aria-haspopup="dialog" aria-expanded="false" hidden>
+                <span class="site_icon"><img alt=""></span>
+                <svg viewBox="0 0 10 6"><path d="M1 1l4 4 4-4"/></svg>
+            </button>
+
+            <div id="site_card" role="dialog" aria-labelledby="site_name" hidden>
+                <div class="site">
+                    <span class="site_icon"><img alt=""></span>
+                    <div class="site_about">
+                        <h2 id="site_name"></h2>
+                        <p id="site_state"></p>
+                    </div>
+                </div>
+                <button id="site_toggle"></button>
+                <button id="site_list" data-view="excluded_view">Excluded sites<span id="site_count"></span></button>
+            </div>
         </header>
 
         <div id="tabs_view" class="view">
@@ -42,7 +58,19 @@
                         </div>
                         <h3>No video turned on</h3>
                         <p>Play or click a video to turn it on.</p>
-                        <button id="status_guide" class="status_button"><span class="guide_mark">?</span>How to use</button>
+                        <button class="status_button" data-view="guide_view"><span class="guide_mark">?</span>How to use</button>
+                    </div>
+
+                    <div id="status_excluded" class="status_empty" hidden>
+                        <button class="empty_icon include_site" tabindex="-1" aria-label="Include this site">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M12 3v9"/>
+                                <path d="M6.3 6.8a8 8 0 1 0 11.4 0"/>
+                            </svg>
+                        </button>
+                        <h3><span id="excluded_name"></span> is excluded</h3>
+                        <p>Player Assistant still works on other sites.</p>
+                        <button class="status_button include_site">Include this site</button>
                     </div>
 
                     <div id="status_unavailable" class="status_empty" hidden>
@@ -91,64 +119,48 @@
                 </section>
                 <section id="settings" role="tabpanel" aria-labelledby="settings_tab">
                     <h3 class="set_title">Shortcut steps</h3>
-                    <div class="set_row">
-                        <label class="set_name" for="time_step">Time</label>
-                        <div class="stepper" data-key="time" data-increment="5">
-                            <button class="step_down" aria-label="Less">−</button>
-                            <input id="time_step" inputmode="decimal" autocomplete="off">
-                            <span class="unit">s</span>
-                            <button class="step_up" aria-label="More">+</button>
+                    <div class="set_box">
+                        <div class="set_row">
+                            <label class="set_name" for="time_step">Time</label>
+                            <div class="stepper" data-key="time" data-increment="5">
+                                <button class="step_down" aria-label="Less">−</button>
+                                <input id="time_step" inputmode="decimal" autocomplete="off">
+                                <span class="unit">s</span>
+                                <button class="step_up" aria-label="More">+</button>
+                            </div>
                         </div>
-                    </div>
-                    <div class="set_row">
-                        <label class="set_name" for="speed_step">Speed</label>
-                        <div class="stepper" data-key="speed" data-increment="0.25">
-                            <button class="step_down" aria-label="Less">−</button>
-                            <input id="speed_step" inputmode="decimal" autocomplete="off">
-                            <span class="unit">x</span>
-                            <button class="step_up" aria-label="More">+</button>
+                        <div class="set_row">
+                            <label class="set_name" for="speed_step">Speed</label>
+                            <div class="stepper" data-key="speed" data-increment="0.25">
+                                <button class="step_down" aria-label="Less">−</button>
+                                <input id="speed_step" inputmode="decimal" autocomplete="off">
+                                <span class="unit">x</span>
+                                <button class="step_up" aria-label="More">+</button>
+                            </div>
                         </div>
-                    </div>
-                    <div class="set_row">
-                        <label class="set_name" for="volume_step">Volume</label>
-                        <div class="stepper" data-key="volume" data-increment="5">
-                            <button class="step_down" aria-label="Less">−</button>
-                            <input id="volume_step" inputmode="decimal" autocomplete="off">
-                            <span class="unit">%</span>
-                            <button class="step_up" aria-label="More">+</button>
+                        <div class="set_row">
+                            <label class="set_name" for="volume_step">Volume</label>
+                            <div class="stepper" data-key="volume" data-increment="5">
+                                <button class="step_down" aria-label="Less">−</button>
+                                <input id="volume_step" inputmode="decimal" autocomplete="off">
+                                <span class="unit">%</span>
+                                <button class="step_up" aria-label="More">+</button>
+                            </div>
                         </div>
-                    </div>
-                    <div class="reset">
                         <button id="reset_steps">↺ Reset to defaults</button>
                     </div>
 
-                    <h3 id="turn_on_title" class="set_title">Turn on when</h3>
-                    <div class="set_row">
-                        <span id="click_on_label" class="set_name">You click a video</span>
-                        <button class="switch" role="switch" aria-checked="true" aria-labelledby="turn_on_title click_on_label" disabled></button>
-                    </div>
-                    <div class="set_row">
-                        <span id="auto_on_label" class="set_name">Video playing</span>
-                        <div class="choice">
-                            <button id="auto_on" class="choice_button" aria-haspopup="true" aria-expanded="false" aria-labelledby="turn_on_title auto_on_label auto_on">
-                                <span id="auto_on_value"></span><span class="chevrons" aria-hidden="true"></span>
-                            </button>
-                            <div id="auto_on_menu" class="menu" hidden>
-                                <button role="menuitemradio" data-value="off">Off</button>
-                                <button role="menuitemradio" data-value="any">Any Video</button>
-                                <button role="menuitemradio" data-value="sound">With Sound</button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <h3 id="turn_off_title" class="set_title">Turn off when</h3>
-                    <div class="set_row">
-                        <span id="click_off_label" class="set_name">You click outside the video</span>
-                        <button id="click_outside_video" class="switch" role="switch" aria-checked="false" aria-labelledby="turn_off_title click_off_label"></button>
-                    </div>
-                    <div class="set_row">
-                        <span id="out_of_view_label" class="set_name">Video out of view</span>
-                        <button id="video_out_of_view" class="switch" role="switch" aria-checked="false" aria-labelledby="turn_off_title out_of_view_label"></button>
+                    <h3 class="set_title">Activation</h3>
+                    <div class="set_box">
+                        <button class="page_row" data-view="turn_on_view">
+                            <span class="set_name">Turn on when<small id="turn_on_summary"></small></span>
+                        </button>
+                        <button class="page_row" data-view="turn_off_view">
+                            <span class="set_name">Turn off when<small id="turn_off_summary"></small></span>
+                        </button>
+                        <button class="page_row" data-view="excluded_view">
+                            <span class="set_name">Excluded sites<small id="excluded_summary"></small></span>
+                        </button>
                     </div>
                 </section>
                 <section id="support" role="tabpanel" aria-labelledby="support_tab">
@@ -187,11 +199,11 @@
         </div>
 
         <div id="guide_view" class="view" hidden>
-            <div class="guide_bar">
-                <button id="guide_back">← Back</button>
+            <div class="page_bar">
+                <button class="back">← Back</button>
                 <h2>Guide</h2>
             </div>
-            <div class="guide_content">
+            <div class="page_content guide_content">
                 <section>
                     <h3>How to use</h3>
                     <ol class="steps">
@@ -239,6 +251,72 @@
                         <div class="shortcut"><span>Next episode</span><span class="keys"><kbd>N</kbd></span></div>
                     </div>
                 </section>
+            </div>
+        </div>
+
+        <div id="turn_on_view" class="view" hidden>
+            <div class="page_bar">
+                <button class="back">← Back</button>
+                <h2 id="turn_on_title">Turn on when</h2>
+            </div>
+            <div class="page_content">
+                <div class="set_box">
+                    <div class="set_row">
+                        <span class="set_name"><span id="click_on_label">You click a video</span><small>Always on</small></span>
+                        <button class="switch" role="switch" aria-checked="true" aria-labelledby="turn_on_title click_on_label" disabled></button>
+                    </div>
+                    <div class="set_row">
+                        <span class="set_name"><span id="auto_on_label">Video playing</span><small>As soon as it starts playing</small></span>
+                        <div class="choice">
+                            <button id="auto_on" class="choice_button" aria-haspopup="true" aria-expanded="false" aria-labelledby="turn_on_title auto_on_label auto_on">
+                                <span id="auto_on_value"></span><span class="chevrons" aria-hidden="true"></span>
+                            </button>
+                            <div id="auto_on_menu" class="menu" hidden>
+                                <button role="menuitemradio" data-value="off">Off</button>
+                                <button role="menuitemradio" data-value="any">Any Video</button>
+                                <button role="menuitemradio" data-value="sound">With Sound</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="turn_off_view" class="view" hidden>
+            <div class="page_bar">
+                <button class="back">← Back</button>
+                <h2 id="turn_off_title">Turn off when</h2>
+            </div>
+            <div class="page_content">
+                <div class="set_box">
+                    <div class="set_row">
+                        <span class="set_name"><span id="click_off_label">You click outside the video</span><small>The keys go back to the page</small></span>
+                        <button id="click_outside_video" class="switch" role="switch" aria-checked="false" aria-labelledby="turn_off_title click_off_label"></button>
+                    </div>
+                    <div class="set_row">
+                        <span class="set_name"><span id="out_of_view_label">Video out of view</span><small>Turns on again once you scroll back</small></span>
+                        <button id="video_out_of_view" class="switch" role="switch" aria-checked="false" aria-labelledby="turn_off_title out_of_view_label"></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="excluded_view" class="view" hidden>
+            <div class="page_bar">
+                <button class="back">← Back</button>
+                <h2>Excluded sites</h2>
+            </div>
+            <div class="page_content">
+                <p class="lead">Player Assistant stays off on these sites, and every key is left to the site.</p>
+                <div class="set_box">
+                    <ul id="excluded_list"></ul>
+                    <button id="add_site"><span aria-hidden="true">+</span>Add a site</button>
+                    <form id="add_form" novalidate hidden>
+                        <input id="add_name" aria-label="Site" aria-describedby="add_hint" placeholder="example.com" autocomplete="off" spellcheck="false">
+                        <button>Add</button>
+                    </form>
+                </div>
+                <p id="add_hint" role="alert" hidden>Enter a site, such as example.com</p>
             </div>
         </div>
 

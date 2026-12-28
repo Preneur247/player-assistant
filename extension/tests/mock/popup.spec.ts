@@ -1,6 +1,7 @@
 // The popup (popup/): the header, the Status, Settings and Support tabs with one main area shown at a time,
-// the Status of the controlled video, the Settings, the Guide shown from the ? button, and the footer with the version. The
-// details the content script gives the Status (content/controls/status.ts) are tested here too.
+// the Status of the controlled video, the Settings and their pages, the Guide shown from the ? button, and the footer
+// with the version. The details the content script gives the Status (content/controls/status.ts) are tested here too;
+// the excluded sites are in excluded-sites.spec.ts.
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -22,9 +23,9 @@ test.beforeEach(async ({ page }) => {
 
 test('shows the header, the three tabs and the footer', async ({ context, page, background, extensionId }) => {
     const popup = await openPopup(context, background, extensionId, page);
-    await expect(popup.locator('header')).toHaveText('Player Assistant');
-    await expect(popup.locator('header img')).toHaveJSProperty('complete', true);
-    expect(await popup.locator('header img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(popup.locator('header h1')).toHaveText('Player Assistant');
+    await expect(popup.locator('header > img')).toHaveJSProperty('complete', true);
+    expect(await popup.locator('header > img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     await expect(popup.getByRole('tab')).toHaveText(['Status', 'Settings', 'Support']);
 
     // the tabs share the width equally
@@ -79,7 +80,10 @@ for (const [zoom, height] of [['125%', 480], ['150%', 400]] as const) {
         await expectFits('main', '.playback');
         for (const row of await popup.locator('.row').all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(34);
         await popup.click('#settings_tab');
-        await expectFits('main', '#settings .set_row');
+        await expectFits('main', '#settings .page_row');
+        await popup.click('.page_row[data-view="excluded_view"]');
+        await expectFits('#excluded_view .page_content', '#add_site');
+        await popup.click('#excluded_view .back');
         await popup.click('#support_tab');
         await expectFits('main', '.help_list');
         for (const row of await popup.locator('.help_row').all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(36);
@@ -105,7 +109,7 @@ test.describe('Guide', () => {
         await expect(popup.locator('header')).toBeVisible();
         await expect(popup.locator('footer')).toBeVisible();
 
-        await popup.click('#guide_back');
+        await popup.click('#guide_view .back');
         await expect(popup.locator('#guide_view')).toBeHidden();
         await expect(popup.getByRole('tablist')).toBeVisible();
         await expectSelected(popup, 'settings');
@@ -170,6 +174,12 @@ test.describe('Settings', () => {
         return popup;
     };
 
+    // a page of the Settings tab, which opens from its row
+    const openPage = async (popup: Page, name: 'turn_on' | 'turn_off') => {
+        await popup.click(`.page_row[data-view="${name}_view"]`);
+        await expect(popup.locator(`#${name}_view`)).toBeVisible();
+    };
+
     // types `text` into the field and presses Enter, as the user does
     const enterStep = async (popup: Page, field: string, text: string) => {
         await popup.locator(field).fill(text);
@@ -180,15 +190,15 @@ test.describe('Settings', () => {
         for (const [i, field] of FIELDS.entries()) await expect(popup.locator(field)).toHaveValue(values[i]);
     };
 
-    test('shows the shortcut steps, the defaults for those not stored, and the Turn on when and Turn off when controls', async ({ context, page, background, extensionId }) => {
+    test('shows the shortcut steps, the defaults for those not stored, and the values of the Activation rows', async ({ context, page, background, extensionId }) => {
         await setStorage(background, { steps: { time: 8 } });
         const popup = await openSettings(context, background, extensionId, page);
-        await expect(popup.locator('#settings .set_title')).toHaveText(['Shortcut steps', 'Turn on when', 'Turn off when']);
+        await expect(popup.locator('#settings .set_title')).toHaveText(['Shortcut steps', 'Activation']);
         await expect(popup.locator('#settings label[for$="_step"]')).toHaveText(['Time', 'Speed', 'Volume']);
         await expectFields(popup, ['8', '0.25', '10']);
         await expect(popup.locator('#settings .unit')).toHaveText(['s', 'x', '%']);
-        await expect(popup.locator('#auto_on')).toHaveText('Any Video');
-        await expect(popup.locator('#video_out_of_view')).toHaveAttribute('aria-checked', 'false');
+        await expect(popup.locator('.page_row')).toContainText(['Turn on when', 'Turn off when', 'Excluded sites']);
+        await expect(popup.locator('.page_row small')).toHaveText(['You click a video · Any video plays', 'Never by itself', 'None']);
         // all of it fits without scrolling
         expect(await popup.locator('main').evaluate((main) => main.scrollHeight - main.clientHeight)).toBe(0);
     });
@@ -524,8 +534,11 @@ test.describe('Settings', () => {
         await expectFields(popup, ['7', '0.25', '10']);
         await expect(popup.locator('[data-step]')).toHaveText(['7', '0.25', '10']);
 
+        await openPage(popup, 'turn_off');
         await popup.locator('#video_out_of_view').click();
         await expect(popup.locator('#video_out_of_view')).toHaveAttribute('aria-checked', 'false');
+        await popup.click('#turn_off_view .back');
+        await openPage(popup, 'turn_on');
         await popup.locator('#auto_on').click();
         await popup.getByRole('menuitemradio', { name: 'Off' }).click();
         await expect(popup.locator('#auto_on_value')).toHaveText('Any Video');
@@ -533,6 +546,7 @@ test.describe('Settings', () => {
 
     test('the menu opens with a check on the chosen option, and choosing one closes it', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
+        await openPage(popup, 'turn_on');
         const button = popup.locator('#auto_on');
         const menu = popup.locator('#auto_on_menu');
         await expect(button).toHaveAttribute('aria-haspopup', 'true');
@@ -565,6 +579,7 @@ test.describe('Settings', () => {
             }
         });
         const popup = await openSettings(context, background, extensionId, page);
+        await openPage(popup, 'turn_off');
         await expect(popup.getByRole('switch', { name: 'Video out of view' })).toHaveAttribute('aria-checked', 'true');
         await expect(popup.getByRole('switch', { name: 'You click outside the video' })).toHaveAttribute('aria-checked', 'false');
     });
@@ -587,6 +602,8 @@ test.describe('Settings', () => {
     test('the menu button shows the stored option', async ({ context, page, background, extensionId }) => {
         await setStorage(background, { turn_on_when: { video_playing: 'off' } });
         const popup = await openSettings(context, background, extensionId, page);
+        await expect(popup.locator('#turn_on_summary')).toHaveText('You click a video');
+        await openPage(popup, 'turn_on');
         await expect(popup.locator('#auto_on')).toHaveText('Off');
         await popup.locator('#auto_on').click();
         await expect(popup.getByRole('menuitemradio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true');
@@ -594,6 +611,7 @@ test.describe('Settings', () => {
 
     test('Escape, a click outside or Tab out of the menu closes it without a change', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
+        await openPage(popup, 'turn_on');
         const button = popup.locator('#auto_on');
         const menu = popup.locator('#auto_on_menu');
 
@@ -603,7 +621,7 @@ test.describe('Settings', () => {
         await expect(button).toBeFocused();
 
         await button.click();
-        await popup.locator('.set_title').first().click();
+        await popup.locator('#turn_on_title').click();
         await expect(menu).toBeHidden();
 
         await button.click();
@@ -614,6 +632,7 @@ test.describe('Settings', () => {
 
     test('the Turn off when switches turn on and off and are stored; the Turn on when switch stays on', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
+        await openPage(popup, 'turn_off');
         const scroll_switch = popup.getByRole('switch', { name: 'Turn off when Video out of view' });
         await scroll_switch.click();
         await expect(scroll_switch).toHaveAttribute('aria-checked', 'true');
@@ -641,8 +660,45 @@ test.describe('Settings', () => {
                 video_out_of_view: false
             }
         });
+        await popup.click('#turn_off_view .back');
+        await openPage(popup, 'turn_on');
         await expect(popup.getByRole('switch', { name: 'You click a video' })).toBeDisabled();
         await expect(popup.getByRole('switch', { name: 'You click a video' })).toHaveAttribute('aria-checked', 'true');
+    });
+
+    test('a row opens its page, Back returns to the tab, and the row gives the new value', async ({ context, page, background, extensionId }) => {
+        const popup = await openSettings(context, background, extensionId, page);
+        const off_value = popup.locator('#turn_off_summary');
+        await openPage(popup, 'turn_off');
+        await expect(popup.locator('#turn_off_view h2')).toHaveText('Turn off when');
+        await expect(popup.getByRole('tablist')).toBeHidden();
+        await popup.click('#video_out_of_view');
+        await popup.click('#turn_off_view .back');
+        await expectSelected(popup, 'settings');
+        await expect(off_value).toBeVisible();
+        await expect(off_value).toHaveText('Video out of view');
+
+        await openPage(popup, 'turn_off');
+        await popup.click('#click_outside_video');
+        await expect(off_value).toHaveText('You click outside the video · Video out of view');
+        await popup.click('#turn_off_view .back');
+        await openPage(popup, 'turn_on');
+        await popup.click('#auto_on');
+        await popup.getByRole('menuitemradio', { name: 'With Sound' }).click();
+        await expect(popup.locator('#turn_on_summary')).toHaveText('You click a video · A video with sound plays');
+    });
+
+    test('the Guide opened from a page returns to it', async ({ context, page, background, extensionId }) => {
+        const popup = await openSettings(context, background, extensionId, page);
+        await openPage(popup, 'turn_off');
+        const guide_button = popup.getByRole('button', { name: 'Guide' });
+        await guide_button.click();
+        await expect(popup.locator('#turn_off_view')).toBeHidden();
+        await popup.click('#guide_view .back');
+        await expect(popup.locator('#turn_off_view')).toBeVisible();
+        await expect(guide_button).toHaveAttribute('aria-pressed', 'false');
+        await popup.click('#turn_off_view .back');
+        await expectSelected(popup, 'settings');
     });
 });
 
@@ -704,6 +760,9 @@ test.describe('Support', () => {
             },
             turn_on_when: {
                 video_playing: 'sound'
+            },
+            sites: {
+                excluded: ['blog.test', 'news.test']
             }
         });
         const popup = await openSupport(context, background, extensionId, page);
@@ -717,7 +776,8 @@ test.describe('Support', () => {
         expect(url.searchParams.get('entry.33127104')).toBe([
             'Shortcut steps: Time 8s · Speed 0.25x · Volume 10%',
             'Turn on when: Video playing: With Sound',
-            'Turn off when: You click outside the video: off · Video out of view: off'
+            'Turn off when: You click outside the video: off · Video out of view: off',
+            'Excluded sites: 2'
         ].join('\n'));
     });
 });
@@ -800,7 +860,8 @@ test.describe('Status', () => {
         // the video's answers, near the end of a day-long video
         await popup.evaluate(() => {
             const { sendMessage } = chrome.tabs;
-            const sendLonger = (tab_id: number, message: unknown, answer: (status: Status) => void) => {
+            const sendLonger = (tab_id: number, message: { msg: string }, answer: (status: Status) => void) => {
+                if (message.msg != 'get_status') return sendMessage(tab_id, message);
                 sendMessage(tab_id, message, (status: Status) => {
                     status.playback.time = 23 * 3600;
                     status.playback.duration = 24 * 3600 - 1;

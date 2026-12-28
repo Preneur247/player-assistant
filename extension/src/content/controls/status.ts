@@ -6,6 +6,7 @@
 
 
 import { getActive } from './active-video.ts';
+import { getSite } from './site.ts';
 import type { Player } from './players/player.ts';
 import type { Cover, Details, GetStatusMessage, Playback, Status } from '../../shared/messages.ts';
 
@@ -37,17 +38,6 @@ const getPlayback = (player: Player, video: HTMLVideoElement): Playback => ({
 // ==== 3. Details ====
 
 const COVER_WIDTH = 640; // px of a captured frame: the cover is about 330 px wide, drawn at twice that on high-density screens
-
-// the tab's page: this frame's, or the top frame's for a video in an iframe
-const getPageOrigin = () => location.ancestorOrigins[location.ancestorOrigins.length - 1] ?? location.origin;
-
-const getSite = () => new URL(getPageOrigin()).hostname.replace(/^www\./, '');
-
-// the icon the page declares; an iframe cannot read the top page's, so it takes the site's /favicon.ico
-const getSiteIcon = () => {
-    const declared = window == top ? document.querySelector<HTMLLinkElement>('link[rel~="icon"]')?.href : null;
-    return declared || getPageOrigin() + '/favicon.ico';
-};
 
 // the widest of the artwork the page gives the browser's media controls, by the sizes it declares ("96x96 128x128")
 const getArtwork = () => {
@@ -82,19 +72,19 @@ const captureFrame = (video: HTMLVideoElement) => {
     return canvas.toDataURL('image/jpeg', 0.8);
 };
 
-const getCover = (video: HTMLVideoElement): Cover => {
+const getCover = (video: HTMLVideoElement, site_icon: string): Cover => {
     const thumbnail = getArtwork() || video.poster || captureFrame(video);
     return thumbnail
         ? { src: thumbnail, kind: 'thumbnail' }
-        : { src: getSiteIcon(), kind: 'site-icon' };
+        : { src: site_icon, kind: 'site-icon' };
 };
 
 const readDetails = (video: HTMLVideoElement): Details => {
     const site = getSite();
     return {
-        site,
-        title: navigator.mediaSession.metadata?.title || document.title || site,
-        cover: getCover(video)
+        site: site.name,
+        title: navigator.mediaSession.metadata?.title || document.title || site.name,
+        cover: getCover(video, site.icon)
     };
 };
 

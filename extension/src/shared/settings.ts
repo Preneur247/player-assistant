@@ -1,8 +1,9 @@
 // Everything the user can change in the popup's Settings, kept in sync storage so it follows the Chrome profile. The
 // scripts read it from `settings`; importing this file runs nothing, so each script loads it itself.
-//   1. Settings  their types, defaults and the live values the scripts read
-//   2. Loading   reading them from storage, once or kept up to date
-//   3. Saving    saving a group from the popup, and checking a step first
+//   1. Settings        their types, defaults and the live values the scripts read
+//   2. Loading         reading them from storage, once or kept up to date
+//   3. Saving          saving a group from the popup, and checking a step first
+//   4. Excluded sites  what a site is called, and whether it is excluded
 import { STEP_LIMITS } from './limits.ts';
 import type { Limit } from './limits.ts';
 
@@ -34,10 +35,16 @@ export interface TurnOffWhen {
     video_out_of_view: boolean;
 }
 
+// Excluded sites: where no video turns on, by the names toSite gives, in the order they were added
+export interface Sites {
+    excluded: readonly string[]; // replaced on a change, since the default is shared
+}
+
 export interface Settings {
     steps: Steps;
     turn_on_when: TurnOnWhen;
     turn_off_when: TurnOffWhen;
+    sites: Sites;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
@@ -53,6 +60,9 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
     turn_off_when: Object.freeze({
         click_outside_video: false,
         video_out_of_view: false
+    }),
+    sites: Object.freeze({
+        excluded: Object.freeze([])
     })
 });
 
@@ -115,3 +125,12 @@ export const changeStep = (key: keyof Steps, value: number) => {
     settings.steps[key] = step;
     return true;
 };
+
+
+// ==== 4. Excluded sites ====
+
+// what a site is called: its host name without a leading www., so www.youtube.com is youtube.com, and
+// music.youtube.com another site
+export const toSite = (hostname: string) => hostname.replace(/^www\./, '');
+
+export const isExcluded = (site: string) => settings.sites.excluded.includes(site);
