@@ -1,11 +1,14 @@
 :root {
     --red: #e8141c;
     --red-dark: #b00c12;
+    --red-hover: #c91017; /* red under the pointer */
     --red-tint: #fdecec;
+    --red-tint-hover: #fadadb;
     --red-line: #f6c9cb;
     --green: #1a8f4c;
     --green-tint: #e3f5ea;
     --soft: #f4f4f4;
+    --soft-hover: #e8e8e8;
     --ink: #262626;
     --muted: #767676;
     --line: #ececec;
@@ -47,6 +50,12 @@ button {
     background: none;
     border: 0;
     cursor: pointer;
+}
+
+/* every button and link changes under the pointer, each next to its style below */
+button,
+a {
+    transition: background-color .12s, border-color .12s, color .12s;
 }
 
 /* header */
@@ -130,6 +139,10 @@ header h1 {
     background: rgba(255, 255, 255, .28);
 }
 
+#site_button[aria-expanded="true"]:hover {
+    background: rgba(255, 255, 255, .36);
+}
+
 #site_button:has(.excluded) {
     background: rgba(0, 0, 0, .2);
 }
@@ -137,6 +150,10 @@ header h1 {
 #site_button:has(.excluded):hover,
 #site_button:has(.excluded)[aria-expanded="true"] {
     background: rgba(0, 0, 0, .3);
+}
+
+#site_button:has(.excluded)[aria-expanded="true"]:hover {
+    background: rgba(0, 0, 0, .38);
 }
 
 #site_button:focus-visible {
@@ -225,19 +242,35 @@ header h1 {
     color: #fff;
 }
 
+#site_toggle:hover {
+    border-color: var(--red-hover);
+    background: var(--red-hover);
+}
+
 #site_toggle.include {
     border-color: var(--red-line);
     background: #fff;
     color: var(--red);
 }
 
+#site_toggle.include:hover {
+    background: var(--red-tint);
+}
+
 #site_list {
     display: flex;
-    width: 100%;
-    margin-top: 12px;
+    width: calc(100% + 16px);
+    margin: 7px -8px -5px;
+    padding: 5px 8px;
+    border-radius: 7px;
     font-size: 12px;
     font-weight: 600;
     color: var(--muted);
+}
+
+#site_list:hover {
+    background: var(--soft);
+    color: var(--ink);
 }
 
 #site_count {
@@ -261,6 +294,11 @@ nav button {
     font-size: 11.5px;
     color: var(--muted);
     border-bottom: 2.5px solid transparent;
+}
+
+nav button:hover {
+    border-bottom-color: #d4d4d4;
+    color: var(--ink);
 }
 
 nav button[aria-selected="true"] {
@@ -338,8 +376,16 @@ main {
     stroke-linejoin: round;
 }
 
+button.empty_icon:hover {
+    background: var(--red-tint-hover);
+}
+
 #status_excluded .empty_icon {
     background: var(--soft);
+}
+
+#status_excluded .empty_icon:hover {
+    background: var(--soft-hover);
 }
 
 #status_excluded svg {
@@ -369,6 +415,10 @@ main {
     font-size: 12.5px;
     font-weight: 700;
     color: var(--red);
+}
+
+.status_button:hover {
+    background: var(--red-tint);
 }
 
 .guide_mark {
@@ -579,8 +629,14 @@ main {
 
 .set_box {
     padding: 0 12px;
+    overflow: hidden; /* a row's background ends at the rounded corners */
     border: 1px solid var(--line);
     border-radius: 12px;
+}
+
+/* the menu opens over the box */
+.set_box:has(.menu) {
+    overflow: visible;
 }
 
 .set_row {
@@ -640,6 +696,16 @@ main {
     color: #b5b5b5;
 }
 
+/* the shadows fill the box to its sides */
+.page_row:hover {
+    background: var(--soft);
+    box-shadow: 12px 0 var(--soft), -12px 0 var(--soft);
+}
+
+.page_row:hover::after {
+    color: var(--muted);
+}
+
 /* a shortcut step between its − and + */
 .stepper {
     display: flex;
@@ -662,6 +728,10 @@ main {
     font-size: 15px;
     font-weight: 700;
     color: var(--red);
+}
+
+.stepper button:hover {
+    background: var(--red-tint-hover);
 }
 
 .stepper input {
@@ -787,6 +857,12 @@ main {
     color: var(--red);
 }
 
+#reset_steps:hover,
+#add_site:hover {
+    background: var(--red-tint);
+    box-shadow: 12px 0 var(--red-tint), -12px 0 var(--red-tint);
+}
+
 /* on when aria-checked; a disabled one is always on */
 .switch {
     flex: none;
@@ -815,6 +891,14 @@ main {
     background: var(--red);
 }
 
+.switch:enabled:hover {
+    background: #bdbdbd;
+}
+
+.switch[aria-checked="true"]:enabled:hover {
+    background: var(--red-hover);
+}
+
 .switch[aria-checked="true"]::after {
     left: 16px;
 }
@@ -839,6 +923,7 @@ main {
     font-weight: 600;
 }
 
+.choice_button:hover,
 .choice_button[aria-expanded="true"] {
     background: var(--soft);
 }
@@ -903,8 +988,15 @@ main {
 .back {
     position: relative;
     z-index: 1;
+    margin: -4px -8px;
+    padding: 4px 8px;
+    border-radius: 7px;
     color: var(--red);
     font-weight: 700;
+}
+
+.back:hover {
+    background: var(--red-tint);
 }
 
 .page_bar h2 {
@@ -982,8 +1074,14 @@ main {
 .remove_site {
     width: 24px;
     height: 24px;
+    border-radius: 50%;
     font-size: 14px;
     color: var(--muted);
+}
+
+.remove_site:hover {
+    background: var(--red-tint);
+    color: var(--red);
 }
 
 #add_site,
@@ -1049,6 +1147,10 @@ main {
     font-size: 12px;
     font-weight: 700;
     color: #fff;
+}
+
+#add_form button:hover {
+    background: var(--red-hover);
 }
 
 #add_hint {
@@ -1210,10 +1312,19 @@ footer {
     line-height: 1;
 }
 
+#guide_button:hover {
+    background: var(--red-tint-hover);
+}
+
 /* while the Guide is shown */
 #guide_button[aria-pressed="true"] {
     background: var(--red);
     color: #fff;
+}
+
+#guide_button[aria-pressed="true"]:hover {
+    border-color: var(--red-hover);
+    background: var(--red-hover);
 }
 
 
@@ -1279,6 +1390,10 @@ footer {
     font-weight: 700;
     color: #fff;
     text-decoration: none;
+}
+
+.tip_button:hover {
+    background: var(--red-hover);
 }
 
 .tip_button img {

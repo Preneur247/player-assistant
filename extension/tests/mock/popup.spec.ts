@@ -51,6 +51,71 @@ test('opens on Status, and a click on a tab selects it', async ({ context, page,
     await expectSelected(popup, 'status');
 });
 
+// hovers over each button and link in sight in the area; a selected tab and a disabled control stay the same
+const expectHoverFeedback = async (popup: Page, area = 'body') => {
+    const getLook = (element: Element) => {
+        const { backgroundColor, borderColor, boxShadow, color } = getComputedStyle(element);
+        return [backgroundColor, borderColor, boxShadow, color].join(' ');
+    };
+    for (const button of await popup.locator(area).locator('button:visible, a:visible').all()) {
+        const name = await button.evaluate((element) => element.outerHTML.slice(0, 80));
+        const stays = await button.evaluate((element) => element.matches(':disabled, [aria-selected="true"]'));
+        await popup.mouse.move(0, 0);
+        const look = await button.evaluate(getLook);
+        await button.hover({ force: true });
+        if (stays) expect(await button.evaluate(getLook), name).toBe(look);
+        else await expect.poll(() => button.evaluate(getLook), name).not.toBe(look);
+        await popup.mouse.move(0, 0);
+        await expect.poll(() => button.evaluate(getLook), name).toBe(look);
+    }
+};
+
+test('every button and link responds to the pointer', async ({ context, page, background, extensionId }) => {
+    const popup = await openPopup(context, background, extensionId, page);
+    await popup.addStyleTag({ content: '* { transition: none !important; }' });
+    const back = popup.locator('.back:visible');
+    await expect(popup.locator('#status_empty')).toBeVisible();
+    await expectHoverFeedback(popup);
+    await popup.click('#support_tab');
+    await expectHoverFeedback(popup);
+    await popup.click('#guide_button');
+    await expectHoverFeedback(popup);
+    await back.click();
+
+    await popup.click('#settings_tab');
+    await expectHoverFeedback(popup);
+    await popup.click('.page_row[data-view="turn_on_view"]');
+    await expectHoverFeedback(popup);
+    await popup.click('#auto_on');
+    await expectHoverFeedback(popup, '#auto_on_menu'); // over the button
+    await popup.keyboard.press('Escape');
+    await back.click();
+    await popup.click('.page_row[data-view="turn_off_view"]');
+    await expectHoverFeedback(popup);
+    await popup.click('#click_outside_video'); // one on, one off
+    await expectHoverFeedback(popup);
+    await back.click();
+    await popup.click('.page_row[data-view="excluded_view"]');
+    await expectHoverFeedback(popup);
+    await popup.click('#add_site');
+    await popup.click('#add_form button');
+    await expect(popup.locator('#excluded_list li')).toHaveCount(1);
+    await expectHoverFeedback(popup);
+    await popup.click('#add_site');
+    await expectHoverFeedback(popup);
+
+    // the site is excluded now
+    await popup.click('#site_button');
+    await expectHoverFeedback(popup, 'header'); // the card is over the tabs
+    await popup.keyboard.press('Escape');
+    await back.click();
+    await popup.click('#status_tab');
+    await expectHoverFeedback(popup);
+    await popup.locator('#status_excluded .status_button').click();
+    await popup.click('#site_button');
+    await expectHoverFeedback(popup, 'header'); // the card is over the tabs
+});
+
 // Chrome keeps the popup within 600 px, so its default zoom leaves it fewer CSS pixels
 for (const [zoom, height] of [['125%', 480], ['150%', 400]] as const) {
     test(`keeps the footer in sight at ${zoom} zoom, and scrolls to the end of every tab and the Guide`, async ({ context, page, background, extensionId }) => {
