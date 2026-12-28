@@ -55,7 +55,7 @@ button {
 /* every button and link changes under the pointer, each next to its style below */
 button,
 a {
-    transition: background-color .12s, border-color .12s, color .12s;
+    transition: background-color .12s, border-color .12s, box-shadow .12s, color .12s;
 }
 
 /* header */
@@ -662,7 +662,13 @@ button.empty_icon:hover {
     color: #b5b5b5;
 }
 
-/* the shadows fill the box to its sides */
+/* the shadows fill the box to its sides, in place before the pointer comes so they fade in with the background */
+.page_row,
+#reset_steps,
+#add_site {
+    box-shadow: 12px 0 transparent, -12px 0 transparent;
+}
+
 .page_row:hover {
     background: var(--soft);
     box-shadow: 12px 0 var(--soft), -12px 0 var(--soft);
@@ -958,6 +964,7 @@ button.empty_icon:hover {
     padding: 4px 8px;
     border-radius: 7px;
     color: var(--red);
+    font-size: 12.5px;
     font-weight: 700;
 }
 
@@ -1060,7 +1067,7 @@ button.empty_icon:hover {
 }
 
 #add_site {
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 700;
     color: var(--red);
 }
@@ -1082,7 +1089,7 @@ button.empty_icon:hover {
     height: 30px;
     padding: 0 9px;
     border: 1px solid var(--red);
-    border-radius: 8px;
+    border-radius: 9px;
     outline: none;
     box-shadow: 0 0 0 3px var(--red-tint);
     font: inherit;
@@ -1108,9 +1115,9 @@ button.empty_icon:hover {
 #add_form button {
     height: 30px;
     padding: 0 12px;
-    border-radius: 8px;
+    border-radius: 9px;
     background: var(--red);
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 700;
     color: #fff;
 }
@@ -1348,11 +1355,11 @@ footer {
     align-items: center;
     justify-content: center;
     gap: 7px;
-    height: 39px;
+    height: 36px;
     padding: 0 24px 2px; /* the bottom lifts the text, whose capitals sit below the line's middle, to the button's middle */
     border-radius: 9px;
     background: var(--red);
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 700;
     color: #fff;
     text-decoration: none;
