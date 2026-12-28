@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Status } from '../src/shared/messages.ts';
+import { DEFAULT_SETTINGS, fillIn, type Settings, type Stored } from '../src/shared/settings.ts';
 
 export const DIST = path.join(__dirname, '..', 'dist');
 const PAGES = path.join(__dirname, 'mock', 'pages');
@@ -283,9 +284,14 @@ export const getToolbarState = async (background: Worker, page: Page) => {
 
 export const getStorage = (background: Worker) => background.evaluate(() => chrome.storage.sync.get());
 
-export const setStorage = (background: Worker, items: Record<string, unknown>) => {
-    return background.evaluate((items) => chrome.storage.sync.set(items), items);
+// stores the settings, with those stored already that `changed` does not have; no defaults are added
+export const setSettings = async (background: Worker, changed: Stored<Settings>) => {
+    const { settings = {} } = await getStorage(background) as { settings?: Stored<Settings> };
+    await background.evaluate((settings) => chrome.storage.sync.set({ settings }), fillIn(settings, changed));
 };
+
+// all that is in storage once the popup has saved: the settings, with the defaults for those not given
+export const saved = (settings: Stored<Settings>) => ({ settings: fillIn(DEFAULT_SETTINGS, settings) });
 
 // the answer to a status request sent to the page's tab, as the popup sends it, or null when no frame answers
 export const askStatus = async (background: Worker, page: Page) => {

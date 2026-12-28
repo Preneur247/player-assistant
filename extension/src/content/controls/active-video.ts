@@ -115,7 +115,7 @@ let view_observer: IntersectionObserver;
 // which switching tabs does not do
 const onViewChange = (entries: IntersectionObserverEntry[]) => {
     for (const { target, isIntersecting } of entries) {
-        if (!isIntersecting && target === active?.video && settings.turn_off_when.video_out_of_view) {
+        if (!isIntersecting && target === active?.video && settings.activation.turn_off_when.video_out_of_view) {
             deactivateVideo();
             scrolled_out = target as HTMLVideoElement;
             view_observer.observe(target);
@@ -221,7 +221,7 @@ export const isTabActive = () => active !== null || isActiveElsewhere();
 
 // runs a shortcut on the tab's controlled video, whichever frame it is in
 export const runAction = (action: Action) => {
-    if (active) runPlayerAction(action, active.player, settings.steps);
+    if (active) runPlayerAction(action, active.player, settings.shortcut.steps);
     else passAction(action);
 };
 

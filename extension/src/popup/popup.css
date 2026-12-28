@@ -27,7 +27,7 @@
     --switch-on-hover: #f18f93;
     --switch-knob: #8e8e93;
     --switch-disabled: .5;
-    --segment: #fff; /* the chosen option of a few side by side */
+    --segment: #fff; /* the selected category of the Settings */
 }
 
 [data-theme="dark"] {
@@ -346,7 +346,7 @@ nav svg .knob {
     fill: var(--page);
 }
 
-/* the tabs, the Guide and the pages of the Settings: one view shown at a time, between the header and the footer */
+/* the tabs or the Guide: one view shown at a time, between the header and the footer */
 
 .view {
     flex: 1;
@@ -635,7 +635,36 @@ button.empty_icon:hover {
     background: var(--red-fill);
 }
 
-/* Settings and its pages: boxes of rows, one setting per row, with its control on the right */
+/* the categories of the Settings, side by side over the selected one */
+
+.segments {
+    display: flex;
+    margin-bottom: 12px;
+    padding: 2px;
+    border-radius: 8px;
+    background: var(--soft);
+}
+
+.segments button {
+    flex: 1;
+    padding: 4px 0;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.segments button:hover {
+    color: var(--ink);
+}
+
+.segments button[aria-selected="true"] {
+    background: var(--segment);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .18);
+    color: var(--ink);
+}
+
+/* Settings: boxes of rows, one setting per row, with its control on the right */
 
 .set_title {
     margin-bottom: 6px;
@@ -671,9 +700,7 @@ button.empty_icon:hover {
     padding: 3px 0;
 }
 
-.set_row + .set_row,
-.page_row + .page_row,
-.page_row + .set_row {
+.set_row + .set_row {
     border-top: 1px solid var(--line);
 }
 
@@ -684,56 +711,10 @@ button.empty_icon:hover {
     font-weight: 600;
 }
 
-/* what the setting does, or in the tab its current value */
-.set_name small {
-    display: block;
-    margin-top: 2px;
-    font-size: 11.5px;
-    font-weight: 400;
-    color: var(--muted);
-}
-
-.page_content .set_row {
-    min-height: 54px;
-}
-
-/* a row that opens a page */
-.page_row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    min-height: 44px;
-    text-align: left;
-}
-
-.page_row .set_name small {
-    margin-top: 1px;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.page_row::after {
-    content: "›" / "";
-    font-size: 16px;
-    color: var(--arrow);
-}
-
 /* the shadows fill the box to its sides, in place before the pointer comes so they fade in with the background */
-.page_row,
 #reset_steps,
 #add_site {
     box-shadow: 12px 0 transparent, -12px 0 transparent;
-}
-
-.page_row:hover {
-    background: var(--soft);
-    box-shadow: 12px 0 var(--soft), -12px 0 var(--soft);
-}
-
-.page_row:hover::after {
-    color: var(--muted);
 }
 
 /* a shortcut step between its − and + */
@@ -881,7 +862,7 @@ button.empty_icon:hover {
 
 #reset_steps {
     width: 100%;
-    height: 34px;
+    height: 37px;
     border-top: 1px solid var(--line);
     font-size: 12.5px;
     font-weight: 700;
@@ -1011,48 +992,7 @@ button.empty_icon:hover {
     color: #fff;
 }
 
-/* a few options side by side, of radio buttons hidden under their names */
-.segments {
-    display: flex;
-    padding: 2px;
-    border-radius: 8px;
-    background: var(--soft);
-}
-
-.segments label {
-    position: relative;
-    padding: 3px 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--muted);
-    cursor: pointer;
-    transition: background-color .12s, color .12s;
-}
-
-.segments input {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-    cursor: pointer;
-}
-
-.segments label:hover {
-    color: var(--ink);
-}
-
-.segments label:has(:checked) {
-    background: var(--segment);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, .18);
-    color: var(--ink);
-}
-
-.segments label:has(:focus-visible) {
-    outline: 2px solid var(--red);
-    outline-offset: 1px;
-}
-
-/* a page in place of the tabs: the Guide, or one of the Settings */
+/* the Guide's bar and what is below it */
 
 .page_bar {
     position: relative;
@@ -1061,7 +1001,7 @@ button.empty_icon:hover {
     font-size: 13px;
 }
 
-.back {
+#guide_back {
     position: relative;
     z-index: 1;
     margin: -4px -8px;
@@ -1072,7 +1012,7 @@ button.empty_icon:hover {
     font-weight: 700;
 }
 
-.back:hover {
+#guide_back:hover {
     background: var(--red-tint);
 }
 
@@ -1094,13 +1034,6 @@ button.empty_icon:hover {
 
 /* Excluded sites */
 
-.lead {
-    margin-bottom: 12px;
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--muted);
-}
-
 #excluded_list {
     list-style: none;
 }
@@ -1109,7 +1042,7 @@ button.empty_icon:hover {
     display: flex;
     align-items: center;
     gap: 10px;
-    min-height: 44px;
+    min-height: 37px;
     font-size: 13px;
     font-weight: 600;
 }
@@ -1167,7 +1100,7 @@ button.empty_icon:hover {
     align-items: center;
     gap: 10px;
     width: 100%;
-    min-height: 44px;
+    min-height: 37px;
 }
 
 #add_site {

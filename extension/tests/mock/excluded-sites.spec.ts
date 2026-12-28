@@ -1,12 +1,12 @@
 // The excluded sites: what does not happen on one (content/controls/site.ts and active-video.ts), and excluding and
-// including them in the popup, from the card of the header's site button, the Status tab and the Excluded sites page.
+// including them in the popup, from the card of the header's site button, the Status tab and the list in the Settings.
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import type { Settings } from '../../src/shared/settings.ts';
-import { test, expect, activate, getStorage, getToolbarState, getVideo, openPopup, openVideoPage, pauseVideo, playVideo, setStorage, waitForMedia, NETFLIX_WATCH_PAGE, VIDEO_SITE } from '../fixtures.ts';
+import { test, expect, activate, getStorage, getToolbarState, getVideo, openPopup, openVideoPage, pauseVideo, playVideo, saved, setSettings, waitForMedia, NETFLIX_WATCH_PAGE, VIDEO_SITE } from '../fixtures.ts';
 
-const setExcluded = (background: Worker, excluded: string[]) => setStorage(background, { sites: { excluded } });
+const setExcluded = (background: Worker, excluded: string[]) => setSettings(background, { activation: { excluded_sites: excluded } });
 
-const getExcluded = async (background: Worker) => (await getStorage(background) as Partial<Settings>).sites?.excluded;
+const getExcluded = async (background: Worker) => (await getStorage(background) as { settings?: Settings }).settings?.activation.excluded_sites;
 
 // stays off for longer than a video that may turn on takes, a second
 const expectStaysOff = async (background: Worker, page: Page) => {
@@ -110,7 +110,7 @@ test.describe('excluding and including', () => {
     });
 
     test('a video scrolled out of view does not turn on once back', async ({ page, background }) => {
-        await setStorage(background, { turn_off_when: { video_out_of_view: true } });
+        await setSettings(background, { activation: { turn_off_when: { video_out_of_view: true } } });
         await openVideoPage(page);
         await activate(page, background);
         await page.evaluate(() => scrollTo(0, 2000));
@@ -121,7 +121,7 @@ test.describe('excluding and including', () => {
     });
 
     test('clicks outside a video while excluded do not keep it off afterwards', async ({ page, background }) => {
-        await setStorage(background, { turn_off_when: { click_outside_video: true } });
+        await setSettings(background, { activation: { turn_off_when: { click_outside_video: true } } });
         await setExcluded(background, ['video.test']);
         await openVideoPage(page);
         await playVideo(page);
@@ -197,7 +197,7 @@ test.describe('site button and card', () => {
         await expect(button).toHaveAccessibleName('video.test, excluded');
         await expect(button.locator('.site_icon')).toHaveClass(/excluded/);
         await expect(popup.locator('#status_excluded h3')).toHaveText('video.test is excluded');
-        await expect.poll(() => getStorage(background)).toEqual({ sites: { excluded: ['video.test'] } });
+        await expect.poll(() => getStorage(background)).toEqual(saved({ activation: { excluded_sites: ['video.test'] } }));
         await expectOff(background, page);
         await expect(popup.locator('#status_excluded')).toBeVisible();
 
@@ -238,15 +238,20 @@ test.describe('site button and card', () => {
         await expect(popup.locator('#site_button img')).toHaveAttribute('src', icon);
     });
 
-    test('opens the Excluded sites page, whose Back returns to the Status tab', async ({ context, page, background, extensionId }) => {
+    test('leads to the excluded sites in the Settings, also from the Guide', async ({ context, page, background, extensionId }) => {
+        await setExcluded(background, ['news.test', 'blog.test', 'music.test']);
         await openVideoPage(page);
         const popup = await openPopup(context, background, extensionId, page);
-        await popup.click('#site_button');
-        await popup.click('#site_list');
-        await expect(popup.locator('#site_card')).toBeHidden();
-        await expect(popup.locator('#excluded_view')).toBeVisible();
-        await popup.click('#excluded_view .back');
-        await expect(popup.locator('#status')).toBeVisible();
+        for (const from of ['#support_tab', '#guide_button']) {
+            await popup.click(from);
+            await popup.click('#site_button');
+            await popup.click('#site_list');
+            await expect(popup.locator('#site_card')).toBeHidden();
+            await expect(popup.locator('#guide_view')).toBeHidden();
+            await expect(popup.locator('#settings_tab')).toHaveAttribute('aria-selected', 'true');
+            await expect(popup.locator('#excluded_title')).toBeInViewport();
+            await expect(popup.locator('#add_site')).toBeInViewport();
+        }
     });
 });
 
@@ -271,14 +276,14 @@ test('Status says the site is excluded, and its icon and button include it', asy
     }
 });
 
-test.describe('Excluded sites page', () => {
-    // from the Settings tab, next to the video page
+test.describe('Excluded sites in the Settings', () => {
+    // in a popup next to the video page
     const openSites = async (context: BrowserContext, background: Worker, extensionId: string, page: Page) => {
         await openVideoPage(page);
         const popup = await openPopup(context, background, extensionId, page);
         await expect(popup.locator('#site_button')).toBeVisible();
         await popup.click('#settings_tab');
-        await popup.click('.page_row[data-view="excluded_view"]');
+        await popup.click('#activation_tab');
         return popup;
     };
 
@@ -295,14 +300,13 @@ test.describe('Excluded sites page', () => {
         await expectSites(popup, ['news.test', 'video.test', 'blog.test']);
         await expect(popup.locator('#excluded_list li', { has: popup.locator('.this_site') })).toHaveAttribute('data-site', 'video.test');
         await expect(popup.locator('.this_site')).toHaveText('This site');
-        await expect(popup.locator('#excluded_summary')).toHaveText('3 sites');
 
         await popup.getByRole('button', { name: 'Include video.test' }).click();
         await expectSites(popup, ['news.test', 'blog.test']);
         await expect(popup.locator('#site_button .site_icon')).not.toHaveClass(/excluded/);
         await expect.poll(() => getExcluded(background)).toEqual(['news.test', 'blog.test']);
         await popup.getByRole('button', { name: 'Include news.test' }).click();
-        await expect(popup.locator('#excluded_summary')).toHaveText('1 site');
+        await expectSites(popup, ['blog.test']);
     });
 
     test('Add a site offers the current site, and Add excludes it', async ({ context, page, background, extensionId }) => {
@@ -327,14 +331,32 @@ test.describe('Excluded sites page', () => {
         await expect(input).toHaveAttribute('placeholder', 'example.com');
     });
 
+    test('Enter adds the site and leaves Add a site as it was, in sight', async ({ context, page, background, extensionId }) => {
+        const sites = ['a.test', 'b.test', 'c.test', 'd.test'];
+        await setExcluded(background, sites);
+        const popup = await openSites(context, background, extensionId, page);
+        const add = popup.locator('#add_site');
+        await add.click();
+        await enterSite(popup, 'news.test');
+        await expectSites(popup, [...sites, 'news.test']);
+        await expect(add).toBeInViewport({ ratio: 1 });
+        await expect(add).not.toBeFocused();
+        await expect(add).toHaveCSS('text-decoration-line', 'none');
+
+        await popup.keyboard.press('Enter'); // no second field
+        await expect(add).toBeVisible();
+        await popup.keyboard.press('Shift+Tab'); // the keyboard still gets to it from there
+        await expect(add).toBeFocused();
+    });
+
     test('Escape or leaving the field adds nothing', async ({ context, page, background, extensionId }) => {
         const popup = await openSites(context, background, extensionId, page);
         await popup.click('#add_site');
         await popup.keyboard.press('Escape');
         await expect(popup.locator('#add_form')).toBeHidden();
-        await expect(popup.locator('#add_site')).toBeFocused();
+        await expect(popup.locator('#add_site')).not.toBeFocused();
         await popup.click('#add_site');
-        await popup.click('#excluded_view h2');
+        await popup.click('#excluded_title');
         await expect(popup.locator('#add_form')).toBeHidden();
         await expect(popup.locator('#add_site')).toBeVisible();
         expect(await getStorage(background)).toEqual({});

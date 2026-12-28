@@ -1,13 +1,13 @@
 // Regular sites (generic.ts): choosing the video by clicking it or by playing it, and letting it go out of view, as
 // the settings allow, one per tab, and every shortcut on it. Default steps: 5 seconds, 0.25x and 10%.
 import type { Frame, Page, Worker } from '@playwright/test';
-import { test, expect, activate, askStatus, getToolbarState, getVideo, getVideoState, openVideoPage, pauseVideo, playVideo, setStorage, setVideo, waitForMedia, MEDIA_SECONDS, VIDEO_SITE } from '../fixtures.ts';
+import { test, expect, activate, askStatus, getToolbarState, getVideo, getVideoState, openVideoPage, pauseVideo, playVideo, setSettings, setVideo, waitForMedia, MEDIA_SECONDS, VIDEO_SITE } from '../fixtures.ts';
 
 // the toggles run this long after the key unless the site handled it (STANDARD_KEY_DELAY), plus a margin
 const TOGGLE_WAIT = 600;
 
 // "You click outside the video", off by default; called before the page opens
-const turnOffOnClickOutside = (background: Worker) => setStorage(background, { turn_off_when: { click_outside_video: true } });
+const turnOffOnClickOutside = (background: Worker) => setSettings(background, { activation: { turn_off_when: { click_outside_video: true } } });
 
 test.describe('activation', () => {
     test('shortcuts do nothing until a video is clicked', async ({ page }) => {
@@ -378,7 +378,7 @@ test.describe('a click in any frame', () => {
         });
 
         test('with "With Sound", a muted video that plays by itself leaves the page its keys', async ({ page, background }) => {
-            await setStorage(background, { turn_on_when: { video_playing: 'sound' } });
+            await setSettings(background, { activation: { turn_on_when: { video_playing: 'sound' } } });
             await open(page, `${KEY_LISTENER}${frame('/video-ad')}<div style="${BESIDE}">text</div>`);
             await page.keyboard.press('Space');
             await page.keyboard.press('d');
@@ -792,12 +792,12 @@ test.describe('a video playing inside a shadow root', () => {
     });
 
     test('with the setting off it stays off, and turns on once the setting allows it', async ({ page, background }) => {
-        await setStorage(background, { turn_on_when: { video_playing: 'off' } });
+        await setSettings(background, { activation: { turn_on_when: { video_playing: 'off' } } });
         await addPlayer(page);
         await page.waitForTimeout(TOGGLE_WAIT);
         expect(await getToolbarState(background, page)).toBe('off');
 
-        await setStorage(background, { turn_on_when: { video_playing: 'any' } });
+        await setSettings(background, { activation: { turn_on_when: { video_playing: 'any' } } });
         await expect.poll(() => getToolbarState(background, page)).toBe('on');
     });
 });
@@ -923,7 +923,7 @@ test.describe('"Video playing" setting', () => {
     };
 
     test('Off: a video that starts playing stays off until it is clicked', async ({ page, background }) => {
-        await setStorage(background, { turn_on_when: { video_playing: 'off' } });
+        await setSettings(background, { activation: { turn_on_when: { video_playing: 'off' } } });
         await openVideoPage(page);
         await playVideo(page);
         await expectStaysOff(page, background);
@@ -931,7 +931,7 @@ test.describe('"Video playing" setting', () => {
     });
 
     test('With Sound: a video playing muted or at volume 0 stays off, one with sound turns on', async ({ page, background }) => {
-        await setStorage(background, { turn_on_when: { video_playing: 'sound' } });
+        await setSettings(background, { activation: { turn_on_when: { video_playing: 'sound' } } });
         await openVideoPage(page);
         await playVideo(page, { muted: true });
         await playVideo(page, { volume: 0 }, '#second');
@@ -947,7 +947,7 @@ test.describe('"Video playing" setting', () => {
     });
 
     test('With Sound: a video playing muted turns on once unmuted', async ({ page, background }) => {
-        await setStorage(background, { turn_on_when: { video_playing: 'sound' } });
+        await setSettings(background, { activation: { turn_on_when: { video_playing: 'sound' } } });
         await openVideoPage(page);
         await playVideo(page, { muted: true });
         await expectStaysOff(page, background);
@@ -956,11 +956,11 @@ test.describe('"Video playing" setting', () => {
     });
 
     test('a change applies at once to a page already open', async ({ page, background }) => {
-        await setStorage(background, { turn_on_when: { video_playing: 'off' } });
+        await setSettings(background, { activation: { turn_on_when: { video_playing: 'off' } } });
         await openVideoPage(page);
         await playVideo(page);
         await expectStaysOff(page, background);
-        await setStorage(background, { turn_on_when: { video_playing: 'any' } });
+        await setSettings(background, { activation: { turn_on_when: { video_playing: 'any' } } });
         await expect.poll(() => getToolbarState(background, page)).toBe('on');
     });
 });
@@ -982,7 +982,7 @@ test.describe('"Video out of view" setting', () => {
     });
 
     test('on: the clicked video turns off fully out of view and on again once back, but not partly out', async ({ page, background }) => {
-        await setStorage(background, { turn_off_when: { video_out_of_view: true } });
+        await setSettings(background, { activation: { turn_off_when: { video_out_of_view: true } } });
         await openVideoPage(page);
         await activate(page, background);
         await scrollTo(page, 150);
@@ -996,12 +996,14 @@ test.describe('"Video out of view" setting', () => {
     });
 
     test('on: a video turned on by playing turns off and on the same way', async ({ page, background }) => {
-        await setStorage(background, {
-            turn_off_when: {
-                video_out_of_view: true
-            },
-            turn_on_when: {
-                video_playing: 'off'
+        await setSettings(background, {
+            activation: {
+                turn_off_when: {
+                    video_out_of_view: true
+                },
+                turn_on_when: {
+                    video_playing: 'off'
+                }
             }
         });
         await openVideoPage(page);
@@ -1014,10 +1016,12 @@ test.describe('"Video out of view" setting', () => {
     });
 
     test('a click on the page while it is out of view keeps it off once back', async ({ page, background }) => {
-        await setStorage(background, {
-            turn_off_when: {
-                click_outside_video: true,
-                video_out_of_view: true
+        await setSettings(background, {
+            activation: {
+                turn_off_when: {
+                    click_outside_video: true,
+                    video_out_of_view: true
+                }
             }
         });
         await openVideoPage(page);
@@ -1030,7 +1034,7 @@ test.describe('"Video out of view" setting', () => {
     });
 
     test('another video turned on while it is out of view keeps control once it is back', async ({ page, background }) => {
-        await setStorage(background, { turn_off_when: { video_out_of_view: true } });
+        await setSettings(background, { activation: { turn_off_when: { video_out_of_view: true } } });
         await openVideoPage(page);
         await activate(page, background);
         await scrollTo(page, 239); // only the second shows
@@ -1045,7 +1049,7 @@ test.describe('"Video out of view" setting', () => {
     });
 
     test('a video in another frame turned on while it is out of view keeps control once it is back', async ({ page, background }) => {
-        await setStorage(background, { turn_off_when: { video_out_of_view: true } });
+        await setSettings(background, { activation: { turn_off_when: { video_out_of_view: true } } });
         await openVideoPage(page, '/frame.html');
         const frame = page.frame({ url: /video\.html$/ })!;
         await activate(page, background, frame.locator('#first'));
@@ -1061,7 +1065,7 @@ test.describe('"Video out of view" setting', () => {
     });
 
     test('a video that starts playing out of view leaves control where it is, and turns on once in view', async ({ page, background }) => {
-        await setStorage(background, { turn_off_when: { video_out_of_view: true } });
+        await setSettings(background, { activation: { turn_off_when: { video_out_of_view: true } } });
         await openVideoPage(page);
         await page.locator('#second').evaluate((video) => { video.style.marginTop = '1500px'; });
         await playVideo(page);
@@ -1079,7 +1083,7 @@ test.describe('"Video out of view" setting', () => {
     });
 
     test('a playing video scrolled out of view stays off until it is back, or hands control to a playing one still in view', async ({ page, background }) => {
-        await setStorage(background, { turn_off_when: { video_out_of_view: true } });
+        await setSettings(background, { activation: { turn_off_when: { video_out_of_view: true } } });
         await openVideoPage(page);
         await playVideo(page);
         await scrollTo(page, 239); // only the second shows
@@ -1102,7 +1106,7 @@ test.describe('"Video out of view" setting', () => {
         await activate(page, background);
         await scrollTo(page, 1000);
         await expectStays(page, background, 'on');
-        await setStorage(background, { turn_off_when: { video_out_of_view: true } });
+        await setSettings(background, { activation: { turn_off_when: { video_out_of_view: true } } });
         await expect.poll(() => getToolbarState(background, page)).toBe('off');
     });
 });
@@ -1182,22 +1186,24 @@ test.describe('"You click outside the video" setting', () => {
         await turnOffOnClickOutside(background);
         await openVideoPage(page);
         await activate(page, background);
-        await setStorage(background, { turn_off_when: { click_outside_video: false } });
+        await setSettings(background, { activation: { turn_off_when: { click_outside_video: false } } });
         await page.waitForTimeout(TOGGLE_WAIT);
         await page.click('#outside');
         await page.waitForTimeout(TOGGLE_WAIT);
         expect(await getToolbarState(background, page)).toBe('on');
-        await setStorage(background, { turn_off_when: { click_outside_video: true } });
+        await setSettings(background, { activation: { turn_off_when: { click_outside_video: true } } });
         await page.waitForTimeout(TOGGLE_WAIT);
         await page.click('#outside');
         await expect.poll(() => getToolbarState(background, page)).toBe('off');
     });
 
     test('off: a click on the page does not keep a video scrolled out of view off', async ({ page, background }) => {
-        await setStorage(background, {
-            turn_off_when: {
-                click_outside_video: false,
-                video_out_of_view: true
+        await setSettings(background, {
+            activation: {
+                turn_off_when: {
+                    click_outside_video: false,
+                    video_out_of_view: true
+                }
             }
         });
         await openVideoPage(page);
@@ -1408,7 +1414,7 @@ test.describe('shortcuts', () => {
 
     // once the page has the stored step, with the speed back at 1
     const setSpeedStep = async (page: Page, background: Worker, step: number) => {
-        await setStorage(background, { steps: { speed: step } });
+        await setSettings(background, { shortcut: { steps: { speed: step } } });
         await expect(async () => {
             await setVideo(page, { playbackRate: 1 });
             await page.keyboard.press('e');

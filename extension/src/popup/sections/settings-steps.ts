@@ -23,7 +23,7 @@ const changeFirstDigit = (step: number, direction: number) => {
 // below the increment, the next first digit
 const getNextStep = (stepper: HTMLElement, direction: number) => {
     const increment = Number(stepper.dataset.increment);
-    const step = settings.steps[stepper.dataset.key as keyof Steps];
+    const step = settings.shortcut.steps[stepper.dataset.key as keyof Steps];
     if (step < increment || (step == increment && direction < 0)) {
         return Math.min(changeFirstDigit(step, direction), increment);
     }
@@ -34,12 +34,12 @@ const getNextStep = (stepper: HTMLElement, direction: number) => {
 
 // ==== 2. Showing ====
 
-const STEP_KEYS = Object.keys(DEFAULT_SETTINGS.steps) as (keyof Steps)[];
+const STEP_KEYS = Object.keys(DEFAULT_SETTINGS.shortcut.steps) as (keyof Steps)[];
 
 // in the steppers, and in the Guide, where each amount is marked with its step's name
 export const showSteps = () => {
     for (const key of STEP_KEYS) {
-        const step = String(settings.steps[key]);
+        const step = String(settings.shortcut.steps[key]);
         getElement<HTMLInputElement>(key + '_step').value = step;
         for (const amount of document.querySelectorAll(`[data-step="${key}"]`)) amount.textContent = step;
     }
@@ -57,7 +57,7 @@ const showResult = (stepper: HTMLElement, result: 'saved' | 'refused') => {
 
 // saves the steps and shows the result on the steppers they were changed from, and the stored steps when refused
 const saveSteps = async (...steppers: HTMLElement[]) => {
-    const saved = await saveSettings('steps');
+    const saved = await saveSettings();
     if (!saved) showSteps();
     for (const stepper of steppers) showResult(stepper, saved ? 'saved' : 'refused');
 };
@@ -78,9 +78,9 @@ const enterStep = (stepper: HTMLElement, text: string) => changeStep(stepper.dat
 // changes the step without saving it; false when it stays as it is, at the smallest or the largest
 const moveStep = (stepper: HTMLElement, direction: number) => {
     const key = stepper.dataset.key as keyof Steps;
-    const step = settings.steps[key];
+    const step = settings.shortcut.steps[key];
     changeStep(key, getNextStep(stepper, direction));
-    return settings.steps[key] != step;
+    return settings.shortcut.steps[key] != step;
 };
 
 
@@ -143,7 +143,7 @@ export const initSteps = () => {
         initScroll(stepper);
     }
     getElement('reset_steps').addEventListener('click', () => {
-        Object.assign(settings.steps, DEFAULT_SETTINGS.steps);
+        Object.assign(settings.shortcut.steps, DEFAULT_SETTINGS.shortcut.steps);
         showSteps();
         saveSteps(...steppers);
     });

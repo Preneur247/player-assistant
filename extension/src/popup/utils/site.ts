@@ -50,13 +50,13 @@ export const isCurrentSiteExcluded = () => current_site !== null && isExcluded(c
 
 // shows the change at once, and the stored sites again when Chrome refuses to save it, which gives false
 const saveExcluded = async (names: string[]) => {
-    settings.sites.excluded = names;
+    settings.activation.excluded_sites = names;
     showSites();
-    const saved = await saveSettings('sites');
+    const saved = await saveSettings();
     if (!saved) showSites();
     return saved;
 };
 
-export const excludeSite = (name: string) => saveExcluded([...settings.sites.excluded, name]);
+export const excludeSite = (name: string) => saveExcluded([...settings.activation.excluded_sites, name]);
 
-export const includeSite = (name: string) => saveExcluded(settings.sites.excluded.filter((excluded) => excluded != name));
+export const includeSite = (name: string) => saveExcluded(settings.activation.excluded_sites.filter((excluded) => excluded != name));

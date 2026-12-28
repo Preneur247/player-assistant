@@ -124,7 +124,7 @@ const handleClick = (click: Click, passed_by: MessageEventSource | null) => {
         return;
     }
 
-    if (settings.turn_off_when.click_outside_video) dismissVideo(); // so the keys reach the page
+    if (settings.activation.turn_off_when.click_outside_video) dismissVideo(); // so the keys reach the page
     passClick(click, elements, passed_by);
 };
 

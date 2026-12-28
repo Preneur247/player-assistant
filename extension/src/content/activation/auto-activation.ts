@@ -6,8 +6,8 @@ import { settings } from '../../shared/settings.ts';
 
 
 const isAllowed = (video: HTMLVideoElement) => {
-    if (settings.turn_on_when.video_playing == 'sound') return !video.muted && video.volume > 0;
-    return settings.turn_on_when.video_playing == 'any';
+    if (settings.activation.turn_on_when.video_playing == 'sound') return !video.muted && video.volume > 0;
+    return settings.activation.turn_on_when.video_playing == 'any';
 };
 
 // the playing videos of which some part is in view, as last told by the observer; created in startAutoActivation, so
@@ -24,7 +24,7 @@ const onViewChange = (entries: IntersectionObserverEntry[]) => {
 
 // not hidden by the page, and in view when the setting would turn it off for being out of it
 const isShown = (video: HTMLVideoElement) =>
-    video.checkVisibility() && (!settings.turn_off_when.video_out_of_view || in_view.has(video));
+    video.checkVisibility() && (!settings.activation.turn_off_when.video_out_of_view || in_view.has(video));
 
 // The videos that turned on since they started playing. Such a video does not take over again while it plays on, or two
 // playing videos would keep taking over from each other: it turns on again only once no video of the tab is on, unless

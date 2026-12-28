@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runInNewContext } from 'node:vm';
 import type { ActiveFrame, ActiveMessage, CheckMessage } from '../../src/shared/messages.ts';
+import type { Steps } from '../../src/shared/settings.ts';
 import { test, expect, activate, askStatus, getToolbarState, getVideo, openVideoPage, DIST, VIDEO_SITE } from '../fixtures.ts';
 
 test('the toolbar icon is on only on tabs where Player Assistant is on', async ({ context, page, background }) => {
@@ -142,7 +143,7 @@ test.describe('reports out of order', () => {
                 }
             }
         };
-        runInNewContext(readFileSync(path.join(DIST, 'background', 'background.js'), 'utf8'), { chrome });
+        runInNewContext(readFileSync(path.join(DIST, 'background', 'background.js'), 'utf8'), { chrome, structuredClone });
         const report = (value: 'on' | 'off', id: string, turned_on_at: number) => {
             onMessage({ msg: 'action', value, frame: { id, turned_on_at } }, { tab: { id: 1 } });
         };
@@ -279,13 +280,13 @@ const runOnInstalled = async (reason: string, local: Record<string, unknown>, sy
             sync: fakeStorageArea(sync)
         }
     };
-    runInNewContext(readFileSync(path.join(DIST, 'background', 'background.js'), 'utf8'), { chrome });
+    runInNewContext(readFileSync(path.join(DIST, 'background', 'background.js'), 'utf8'), { chrome, structuredClone });
     onInstalled({ reason });
     await new Promise((resolve) => setTimeout(resolve, 10)); // after the listener's storage calls
     return { local, sync };
 };
 
-test('an update from 2.0.0 moves each setting to its group in sync storage', async () => {
+test('an update from 2.0.0 moves each setting to `settings` in sync storage', async () => {
     expect(await runOnInstalled('update', {}, {
         time_step: 8,
         speed_step: 0.5,
@@ -296,36 +297,93 @@ test('an update from 2.0.0 moves each setting to its group in sync storage', asy
     })).toEqual({
         local: {},
         sync: {
-            steps: {
-                time: 8,
-                speed: 0.5,
-                volume: 20
-            },
-            turn_on_when: {
-                video_playing: 'sound'
-            },
-            turn_off_when: {
-                click_outside_video: false,
-                video_out_of_view: true
+            settings: {
+                shortcut: {
+                    steps: {
+                        time: 8,
+                        speed: 0.5,
+                        volume: 20
+                    }
+                },
+                activation: {
+                    turn_on_when: {
+                        video_playing: 'sound'
+                    },
+                    turn_off_when: {
+                        click_outside_video: false,
+                        video_out_of_view: true
+                    }
+                }
             }
         }
     });
 });
 
-test('an update from before 2.0.0 moves the local steps to their group in sync storage', async () => {
+test('an update from 2.0.2 moves its groups, and prefers them to what 2.0.0 stored', async () => {
+    expect(await runOnInstalled('update', {}, {
+        time_step: 8,
+        volume_step: 20,
+        steps: {
+            time: 15,
+            speed: 0.5
+        },
+        turn_on_when: {
+            click_video: true,
+            video_playing: 'off'
+        },
+        turn_off_when: {
+            click_outside_video: true,
+            video_out_of_view: false
+        }
+    })).toEqual({
+        local: {},
+        sync: {
+            settings: {
+                shortcut: {
+                    steps: {
+                        time: 15,
+                        speed: 0.5,
+                        volume: 20
+                    }
+                },
+                activation: {
+                    turn_on_when: {
+                        click_video: true,
+                        video_playing: 'off'
+                    },
+                    turn_off_when: {
+                        click_outside_video: true,
+                        video_out_of_view: false
+                    }
+                }
+            }
+        }
+    });
+});
+
+// what `settings` holds once only shortcut steps have been moved
+const movedSteps = (steps: Partial<Steps>) => ({
+    settings: {
+        shortcut: { steps },
+        activation: {
+            turn_on_when: {},
+            turn_off_when: {}
+        }
+    }
+});
+
+test('an update from before 2.0.0 moves the local steps to sync storage', async () => {
     expect(await runOnInstalled('update', {
         time_offset: 8,
         speed_offset: 0.5,
         volume_offset: 20
     })).toEqual({
         local: {},
-        sync: {
-            steps: {
-                time: 8,
-                speed: 0.5,
-                volume: 20
-            }
-        }
+        sync: movedSteps({
+            time: 8,
+            speed: 0.5,
+            volume: 20
+        })
     });
 });
 
@@ -335,7 +393,7 @@ test('an update drops a volume offset saved as a 0-1 fraction by an even older v
         volume_offset: 0.1
     })).toEqual({
         local: {},
-        sync: { steps: { time: 8 } }
+        sync: movedSteps({ time: 8 })
     });
 });
 
@@ -345,55 +403,57 @@ test('an update prefers a setting 2.0.0 synced from another computer to an older
         volume_offset: 20
     }, { time_step: 15 })).toEqual({
         local: {},
-        sync: {
-            steps: {
-                time: 15,
-                volume: 20
-            }
-        }
+        sync: movedSteps({
+            time: 15,
+            volume: 20
+        })
     });
 });
 
-test('an update keeps the settings a group already has from another computer', async () => {
-    expect(await runOnInstalled('update', { volume_offset: 20 }, {
-        time_step: 8,
-        speed_step: 0.5,
+test('an update keeps what `settings` already has from another computer', async () => {
+    const { local, sync } = await runOnInstalled('update', { volume_offset: 20 }, {
         steps: {
-            time: 15
+            time: 8,
+            speed: 0.5
+        },
+        settings: {
+            shortcut: {
+                steps: {
+                    time: 15
+                }
+            },
+            display: {
+                theme: 'dark'
+            }
         }
-    })).toEqual({
-        local: {},
-        sync: {
-            steps: {
+    });
+    expect(local).toEqual({});
+    expect(sync).toEqual({
+        settings: {
+            ...movedSteps({
                 time: 15,
                 speed: 0.5,
                 volume: 20
+            }).settings,
+            display: {
+                theme: 'dark'
             }
         }
     });
 });
 
-test('an update with nothing from an older version leaves the groups alone', async () => {
-    expect(await runOnInstalled('update', {}, { steps: { volume: 15 } })).toEqual({
+test('an update with nothing from an older version leaves the settings alone', async () => {
+    const sync = { settings: { shortcut: { steps: { volume: 15 } } } };
+    expect(await runOnInstalled('update', {}, structuredClone(sync))).toEqual({
         local: {},
-        sync: { steps: { volume: 15 } }
+        sync
     });
 });
 
-test('a new install moves the settings 2.0.0 synced from another computer', async () => {
-    expect(await runOnInstalled('install', {}, {
-        time_step: 8,
-        off_out_of_view: true
-    })).toEqual({
+test('a new install moves the settings an older version synced from another computer', async () => {
+    expect(await runOnInstalled('install', {}, { time_step: 8 })).toEqual({
         local: {},
-        sync: {
-            steps: {
-                time: 8
-            },
-            turn_off_when: {
-                video_out_of_view: true
-            }
-        }
+        sync: movedSteps({ time: 8 })
     });
 });
 
