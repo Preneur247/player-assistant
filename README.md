@@ -53,6 +53,9 @@ Click the toolbar icon to open the popup on any page.
 To keep Player Assistant off on a site, click the site's icon at the top right of the popup and turn its switch off. Turn it on to use Player Assistant there again. <br>
 The popup's Settings list every excluded site, where you can also add others.
 
+### Dark theme
+The popup is light by default. For a dark one, choose **Dark** for Theme in the popup's Settings, or **System** to follow your system.
+
 ### Videos on your computer
 Chrome keeps extensions off local files until you allow it:
 1. Open `chrome://extensions`

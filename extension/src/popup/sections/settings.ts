@@ -1,6 +1,6 @@
-// The Settings tab and its pages: the shortcut steps, which settings-steps.ts runs, what turns a video on and off, and
-// the excluded sites, which settings-sites.ts runs. Each control saves its group of settings when it is changed, and
-// shows the stored one again when Chrome refuses to save it.
+// The Settings tab and its pages: the shortcut steps, which settings-steps.ts runs, what turns a video on and off, the
+// excluded sites, which settings-sites.ts runs, and the theme, which settings-theme.ts runs. Each control saves its
+// group of settings when it is changed, and shows the stored one again when Chrome refuses to save it.
 //   1. Turn on when    the menu of "Video playing"
 //   2. Turn off when   the switches
 //   3. Excluded sites  their number
@@ -12,6 +12,7 @@ import type { TurnOffWhen, VideoPlaying } from '../../shared/settings.ts';
 import { onSitesChange, showSites } from '../utils/site.ts';
 import { initExcludedSites } from './settings-sites.ts';
 import { initSteps, showSteps } from './settings-steps.ts';
+import { describeTheme, initTheme, showTheme } from './settings-theme.ts';
 
 
 // ==== 1. Turn on when ====
@@ -120,6 +121,7 @@ const showExcludedCount = () => {
 //   Turn on when: Video playing: Any Video
 //   Turn off when: You click outside the video: off · Video out of view: off
 //   Excluded sites: 2
+//   Theme: Light
 export const describeSettings = () => {
     const { steps, turn_off_when, sites } = settings;
     const switches = SWITCH_KEYS.map((key) => `${SWITCH_NAMES[key]}: ${turn_off_when[key] ? 'on' : 'off'}`);
@@ -127,7 +129,8 @@ export const describeSettings = () => {
         `Shortcut steps: Time ${steps.time}s · Speed ${steps.speed}x · Volume ${steps.volume}%`,
         `Turn on when: Video playing: ${getChosen().textContent}`,
         `Turn off when: ${switches.join(' · ')}`,
-        `Excluded sites: ${sites.excluded.length}`
+        `Excluded sites: ${sites.excluded.length}`,
+        `Theme: ${describeTheme()}`
     ].join('\n');
 };
 
@@ -135,14 +138,16 @@ export const describeSettings = () => {
 // ==== 5. Start ====
 
 const showSettings = () => {
+    showTheme();
     showSteps();
     showChoice();
     showSwitches();
     showSites();
 };
 
-// shows the defaults until storage is read, and resolves then
+// shows the defaults, and the last theme, until storage is read, and resolves then
 export const initSettings = async () => {
+    initTheme();
     initSteps();
     initChoice();
     initSwitches();

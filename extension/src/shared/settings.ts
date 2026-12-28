@@ -40,11 +40,19 @@ export interface Sites {
     excluded: readonly string[]; // replaced on a change, since the default is shared
 }
 
+// the popup's look: the system's, or always the same
+export type Theme = 'system' | 'light' | 'dark';
+
+export interface Appearance {
+    theme: Theme;
+}
+
 export interface Settings {
     steps: Steps;
     turn_on_when: TurnOnWhen;
     turn_off_when: TurnOffWhen;
     sites: Sites;
+    appearance: Appearance;
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
@@ -63,6 +71,9 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
     }),
     sites: Object.freeze({
         excluded: Object.freeze([])
+    }),
+    appearance: Object.freeze({
+        theme: 'light'
     })
 });
 

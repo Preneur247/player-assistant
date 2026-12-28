@@ -147,7 +147,7 @@
                         <button id="reset_steps">↺ Reset to defaults</button>
                     </div>
 
-                    <h3 class="set_title">Activation</h3>
+                    <h3 class="set_title">General</h3>
                     <div class="set_box">
                         <button class="page_row" data-view="turn_on_view">
                             <span class="set_name">Turn on when<small id="turn_on_summary"></small></span>
@@ -158,6 +158,14 @@
                         <button class="page_row" data-view="excluded_view">
                             <span class="set_name">Excluded sites<small id="excluded_summary"></small></span>
                         </button>
+                        <div class="set_row">
+                            <span id="theme_label" class="set_name">Theme</span>
+                            <div class="segments" role="radiogroup" aria-labelledby="theme_label">
+                                <label><input type="radio" name="theme" value="system">System</label>
+                                <label><input type="radio" name="theme" value="light">Light</label>
+                                <label><input type="radio" name="theme" value="dark">Dark</label>
+                            </div>
+                        </div>
                     </div>
                 </section>
                 <section id="support" role="tabpanel" aria-labelledby="support_tab">

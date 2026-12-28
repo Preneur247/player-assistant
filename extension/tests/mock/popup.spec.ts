@@ -51,15 +51,16 @@ test('opens on Status, and a click on a tab selects it', async ({ context, page,
     await expectSelected(popup, 'status');
 });
 
-// hovers over each button and link in sight in the area; a selected tab and a disabled control stay the same
+// hovers over each button, link and option in sight in the area; a selected tab or option and a disabled control stay
+// the same
 const expectHoverFeedback = async (popup: Page, area = 'body') => {
     const getLook = (element: Element) => {
         const { backgroundColor, borderColor, boxShadow, color } = getComputedStyle(element);
         return [backgroundColor, borderColor, boxShadow, color].join(' ');
     };
-    for (const button of await popup.locator(area).locator('button:visible, a:visible').all()) {
+    for (const button of await popup.locator(area).locator('button:visible, a:visible, .segments label:visible').all()) {
         const name = await button.evaluate((element) => element.outerHTML.slice(0, 80));
-        const stays = await button.evaluate((element) => element.matches(':disabled, [aria-selected="true"]'));
+        const stays = await button.evaluate((element) => element.matches(':disabled, [aria-selected="true"], :has(:checked)'));
         await popup.mouse.move(0, 0);
         const look = await button.evaluate(getLook);
         await button.hover({ force: true });
@@ -255,10 +256,10 @@ test.describe('Settings', () => {
         for (const [i, field] of FIELDS.entries()) await expect(popup.locator(field)).toHaveValue(values[i]);
     };
 
-    test('shows the shortcut steps, the defaults for those not stored, and the values of the Activation rows', async ({ context, page, background, extensionId }) => {
+    test('shows the shortcut steps, the defaults for those not stored, and the values of the General rows', async ({ context, page, background, extensionId }) => {
         await setStorage(background, { steps: { time: 8 } });
         const popup = await openSettings(context, background, extensionId, page);
-        await expect(popup.locator('#settings .set_title')).toHaveText(['Shortcut steps', 'Activation']);
+        await expect(popup.locator('#settings .set_title')).toHaveText(['Shortcut steps', 'General']);
         await expect(popup.locator('#settings label[for$="_step"]')).toHaveText(['Time', 'Speed', 'Volume']);
         await expectFields(popup, ['8', '0.25', '10']);
         await expect(popup.locator('#settings .unit')).toHaveText(['s', 'x', '%']);
@@ -767,6 +768,100 @@ test.describe('Settings', () => {
     });
 });
 
+test.describe('Theme', () => {
+    const LIGHT = 'rgb(255, 255, 255)';
+    const DARK = 'rgb(28, 28, 30)';
+
+    const expectLook = (popup: Page, color: string) => expect(popup.locator('body')).toHaveCSS('background-color', color);
+
+    test('is light until another look is chosen, and follows the system with System', async ({ context, page, background, extensionId }) => {
+        const popup = await openPopup(context, background, extensionId, page);
+        await popup.emulateMedia({ colorScheme: 'dark' });
+        await popup.click('#settings_tab');
+        await expect(popup.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio')).toHaveCount(3);
+        await expect(popup.getByRole('radio', { name: 'Light' })).toBeChecked();
+        await expectLook(popup, LIGHT);
+
+        await popup.getByRole('radio', { name: 'System' }).check();
+        await expectLook(popup, DARK);
+        await expect.poll(() => getStorage(background)).toEqual({ appearance: { theme: 'system' } });
+        await popup.emulateMedia({ colorScheme: 'light' });
+        await expectLook(popup, LIGHT);
+        await popup.getByRole('radio', { name: 'Dark' }).check();
+        await expectLook(popup, DARK);
+        await popup.getByRole('radio', { name: 'Light' }).check();
+        await expectLook(popup, LIGHT);
+    });
+
+    test('opens in the chosen look, before the stored settings are read', async ({ context, page, background, extensionId }) => {
+        await setStorage(background, { appearance: { theme: 'dark' } });
+        const popup = await openPopup(context, background, extensionId, page);
+        await expectLook(popup, DARK);
+        await popup.addInitScript(() => {
+            chrome.storage.sync.get = () => new Promise<never>(() => {}); // never read
+        });
+        await popup.reload();
+        await expectLook(popup, DARK);
+        await expect(popup.locator('#settings [value="dark"]')).toBeChecked();
+    });
+
+    test('shows the stored look again when Chrome refuses to save the chosen one', async ({ context, page, background, extensionId }) => {
+        const popup = await openPopup(context, background, extensionId, page);
+        await popup.click('#settings_tab');
+        await popup.evaluate(() => {
+            chrome.storage.sync.set = () => Promise.reject(new Error('refused'));
+        });
+        await popup.getByRole('radio', { name: 'Dark' }).click();
+        await expect(popup.getByRole('radio', { name: 'Light' })).toBeChecked();
+        await expectLook(popup, LIGHT);
+    });
+
+    test('text keeps a readable contrast in the dark', async ({ context, page, background, extensionId }) => {
+        await setStorage(background, { appearance: { theme: 'dark' }, sites: { excluded: ['blog.test'] } });
+        const popup = await openPopup(context, background, extensionId, page);
+        await expectLook(popup, DARK);
+
+        // the texts in sight with less than 4.5:1 to the color behind them
+        const getFaint = () => popup.evaluate(() => {
+            const parse = (color: string) => color.match(/[\d.]+/g)!.map(Number);
+            const getLuminance = (color: number[]) => {
+                const [r, g, b] = color.map((value) => (value / 255 <= .03928 ? value / 255 / 12.92 : ((value / 255 + .055) / 1.055) ** 2.4));
+                return .2126 * r + .7152 * g + .0722 * b;
+            };
+            const getBack = (element: Element | null): number[] => {
+                for (let at = element; at; at = at.parentElement) {
+                    const [r, g, b, a = 1] = parse(getComputedStyle(at).backgroundColor);
+                    if (a == 1) return [r, g, b];
+                }
+                return [255, 255, 255];
+            };
+            return [...document.querySelectorAll<HTMLElement>('body *')].filter((element) => {
+                const has_text = [...element.childNodes].some((node) => node.nodeType == Node.TEXT_NODE && node.textContent!.trim());
+                if (!has_text || !element.checkVisibility() || element.closest('header h1, .site_icon')) return false;
+                const [text, back] = [parse(getComputedStyle(element).color).slice(0, 3), getBack(element)].map(getLuminance);
+                return (Math.max(text, back) + .05) / (Math.min(text, back) + .05) < 4.5;
+            }).map((element) => element.outerHTML.slice(0, 100));
+        });
+        await expect.poll(getFaint).toEqual([]);
+        await popup.click('#site_button');
+        await expect.poll(getFaint).toEqual([]);
+        await popup.keyboard.press('Escape');
+        await popup.click('#support_tab');
+        await expect.poll(getFaint).toEqual([]);
+        await popup.click('#settings_tab');
+        await expect.poll(getFaint).toEqual([]);
+        await popup.click('.page_row[data-view="turn_on_view"]');
+        await popup.click('#auto_on');
+        await expect.poll(getFaint).toEqual([]);
+        await popup.keyboard.press('Escape');
+        await popup.click('#turn_on_view .back');
+        await popup.click('.page_row[data-view="excluded_view"]');
+        await expect.poll(getFaint).toEqual([]);
+        await popup.click('#guide_button');
+        await expect.poll(getFaint).toEqual([]);
+    });
+});
+
 test.describe('Support', () => {
     const openSupport = async (...args: Parameters<typeof openPopup>) => {
         const popup = await openPopup(...args);
@@ -842,7 +937,8 @@ test.describe('Support', () => {
             'Shortcut steps: Time 8s · Speed 0.25x · Volume 10%',
             'Turn on when: Video playing: With Sound',
             'Turn off when: You click outside the video: off · Video out of view: off',
-            'Excluded sites: 2'
+            'Excluded sites: 2',
+            'Theme: Light'
         ].join('\n'));
     });
 });
