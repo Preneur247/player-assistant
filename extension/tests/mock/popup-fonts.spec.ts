@@ -183,6 +183,35 @@ test('the units of the steps are on the line of their number and centered below 
     }
 });
 
+test('the cup and the text of the tip button have one middle, in both languages', async ({ context, page, background, extensionId }) => {
+    await context.route('https://storage.ko-fi.com/**', (route) => route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="285" height="229"/>'
+    }));
+    const popup = await openPopup(context, background, extensionId, page);
+    for (const [language, letters] of [['en', 'S'], ['zh_TW', '透過']] as const) {
+        await setSettings(background, { display: { language } });
+        await popup.reload();
+        await popup.click('#support_tab');
+        await loadFonts(popup);
+        const cup = (await popup.locator('.tip_button img').boundingBox())!;
+        expect(cup.height).toBe(20);
+        const middle = await popup.locator('.tip_button span').evaluate((text, letters) => {
+            const mark = document.createElement('i'); // an empty box in a line stands on its baseline
+            mark.style.display = 'inline-block';
+            text.append(mark);
+            const baseline = mark.getBoundingClientRect().bottom;
+            mark.remove();
+            const { fontSize, fontWeight, fontFamily } = getComputedStyle(text);
+            const context = document.createElement('canvas').getContext('2d')!;
+            context.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+            const { actualBoundingBoxAscent, actualBoundingBoxDescent } = context.measureText(letters);
+            return baseline - (actualBoundingBoxAscent - actualBoundingBoxDescent) / 2;
+        }, letters);
+        expect(Math.abs(cup.y + cup.height / 2 - middle)).toBeLessThan(.75); // text is drawn on whole pixels
+    }
+});
+
 test('Reset to defaults and Add a site are centered, their symbol first, and only it is red', async ({ context, page, background, extensionId }) => {
     const popup = await openPopup(context, background, extensionId, page);
     await popup.click('#settings_tab');
