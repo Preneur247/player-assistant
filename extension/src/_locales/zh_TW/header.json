@@ -1,8 +1,5 @@
 {
     "status": "狀態",
     "settings": "設定",
-    "support": "回饋",
-    "site_included": "{site}，未排除",
-    "site_excluded": "{site}，已被排除",
-    "use_on_site": "在 {site} 使用 Player Assistant"
+    "support": "回饋"
 }

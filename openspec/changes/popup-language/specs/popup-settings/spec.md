@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Language
-Settings SHALL have "Language", a menu button like that of "Theme", with the options "English" and "繁體中文", named so in either language. Choosing one SHALL show the whole popup in it at once, also what screen readers read, and save it as `display.language`, `en` or `zh_TW`. The popup SHALL open in the chosen language without showing the other one first.
+Settings SHALL have "Language", a menu button like that of "Theme", with the options "English" and "繁體中文", named so in either language. Choosing one SHALL show the whole popup in it at once, and save it as `display.language`, `en` or `zh_TW`. The popup SHALL open in the chosen language without showing the other one first.
 
 #### Scenario: Choosing a language
 - **WHEN** the user chooses 繁體中文

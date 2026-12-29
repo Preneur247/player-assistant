@@ -2,8 +2,6 @@
     "general": "General",
     "activation": "Activation",
     "shortcut_steps": "Shortcut steps",
-    "less": "Less",
-    "more": "More",
     "reset_to_defaults": "Reset to defaults",
     "display": "Display",
     "theme": "Theme",
@@ -20,9 +18,7 @@
     "click_outside_video": "You click outside the video",
     "video_out_of_view": "Video out of view",
     "this_site": "This site",
-    "include_site": "Include {site}",
     "add_a_site": "Add a site",
-    "site": "Site",
     "add": "Add",
     "enter_a_site": "Enter a site, such as example.com"
 }

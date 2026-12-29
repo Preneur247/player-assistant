@@ -12,7 +12,7 @@ Every text of the popup is written into its page or its scripts. The fonts it br
 
 - **Each language has a folder in `_locales/`, with a file for each part of the popup.** The popup bundles them and picks a language itself, since `chrome.i18n.getMessage` only gives Chrome's.
 - **`messages.json` there has only the manifest's description.** Chrome sets its name and format, which has no groups: with groups in it, the extension does not load.
-- **`popup.html` has the names of the texts, not the texts** (`data-text`, and `data-label` for screen readers). The script that fills them in runs before the popup is first drawn.
+- **`popup.html` has the names of the texts, not the texts** (`data-text`). The script that fills them in runs before the popup is first drawn.
 - **`display.language` is `null` until the user chooses.** Every save stores all settings, so storing Chrome's language there would fix it with the first change of any other setting.
 - **The chosen language is also kept in the popup's `localStorage`**, as the theme is, so the popup opens in it before sync storage is read. Without a choice nothing is kept there.
 - **The languages in the menu have their own names, "English" and "繁體中文"**, in both languages, so a user can find the way back.

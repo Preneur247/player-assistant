@@ -1,5 +1,5 @@
 // The popup's language, and its texts, which _locales/ has in each language. popup.html names the text an element shows
-// in data-text, and the one screen readers read for it in data-label, by its file and its name there.
+// in data-text, by its file and its name there.
 import en_common from '../../_locales/en/common.json';
 import en_header from '../../_locales/en/header.json';
 import en_status from '../../_locales/en/status.json';
@@ -72,5 +72,4 @@ export const setLanguage = (language: Language) => {
     current_language = language;
     document.documentElement.lang = LANGUAGE_TAGS[language];
     for (const element of document.querySelectorAll<HTMLElement>('[data-text]')) element.textContent = getText(element.dataset.text as TextName);
-    for (const element of document.querySelectorAll<HTMLElement>('[data-label]')) element.ariaLabel = getText(element.dataset.label as TextName);
 };

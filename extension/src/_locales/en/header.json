@@ -1,8 +1,5 @@
 {
     "status": "Status",
     "settings": "Settings",
-    "support": "Support",
-    "site_included": "{site}, included",
-    "site_excluded": "{site}, excluded",
-    "use_on_site": "Use Player Assistant on {site}"
+    "support": "Support"
 }

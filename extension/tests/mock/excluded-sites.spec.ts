@@ -158,8 +158,7 @@ test.describe('site button and card', () => {
         await openVideoPage(page);
         const popup = await openPopup(context, background, extensionId, page);
         const button = popup.locator('#site_button');
-        const card = popup.getByRole('dialog', { name: 'video.test' });
-        await expect(button).toHaveAccessibleName('video.test, included');
+        const card = popup.locator('#site_card');
         await expect(button.locator('.site_icon')).toHaveAttribute('data-letter', 'v');
         await expect(button.locator('img')).toBeHidden(); // the stand-in site has no icon
         await expect(card).toBeHidden();
@@ -167,7 +166,8 @@ test.describe('site button and card', () => {
         await button.click();
         await expect(card).toBeVisible();
         await expect(button).toHaveAttribute('aria-expanded', 'true');
-        await expect(card.getByRole('switch', { name: 'Use Player Assistant on video.test' })).toBeChecked();
+        await expect(card.locator('#site_name')).toHaveText('video.test');
+        await expect(card.locator('#site_toggle')).toHaveAttribute('aria-checked', 'true');
         await expect(popup.locator('#site_count')).toHaveText('0');
 
         await popup.keyboard.press('Escape');
@@ -192,9 +192,8 @@ test.describe('site button and card', () => {
         const site_switch = popup.locator('#site_toggle');
         await button.click();
         await site_switch.click();
-        await expect(site_switch).not.toBeChecked();
+        await expect(site_switch).toHaveAttribute('aria-checked', 'false');
         await expect(popup.locator('#site_count')).toHaveText('1');
-        await expect(button).toHaveAccessibleName('video.test, excluded');
         await expect(button.locator('.site_icon')).toHaveClass(/excluded/);
         await expect(popup.locator('#status_excluded h3')).toHaveText('video.test is excluded');
         await expect.poll(() => getStorage(background)).toEqual(saved({ activation: { excluded_sites: ['video.test'] } }));
@@ -203,7 +202,7 @@ test.describe('site button and card', () => {
 
         // the card stays open
         await site_switch.click();
-        await expect(site_switch).toBeChecked();
+        await expect(site_switch).toHaveAttribute('aria-checked', 'true');
         await expect(popup.locator('#site_count')).toHaveText('0');
         await expect(button.locator('.site_icon')).not.toHaveClass(/excluded/);
         await expect.poll(() => getExcluded(background)).toEqual([]);
@@ -265,7 +264,7 @@ test('Status says the site is excluded, and its icon and button include it', asy
     await expect(popup.locator('#status_empty')).toBeHidden();
 
     // the icon, then the button below it
-    await expect(popup.locator('#status_excluded').getByRole('button', { name: 'Include this site' })).toHaveCount(2);
+    await expect(popup.locator('.include_site')).toHaveCount(2);
     for (const button of await popup.locator('.include_site').all()) {
         await setExcluded(background, ['blog.test', 'video.test']);
         await popup.reload();
@@ -301,11 +300,11 @@ test.describe('Excluded sites in the Settings', () => {
         await expect(popup.locator('#excluded_list li', { has: popup.locator('.this_site') })).toHaveAttribute('data-site', 'video.test');
         await expect(popup.locator('.this_site')).toHaveText('This site');
 
-        await popup.getByRole('button', { name: 'Include video.test' }).click();
+        await popup.locator('[data-site="video.test"] .remove_site').click();
         await expectSites(popup, ['news.test', 'blog.test']);
         await expect(popup.locator('#site_button .site_icon')).not.toHaveClass(/excluded/);
         await expect.poll(() => getExcluded(background)).toEqual(['news.test', 'blog.test']);
-        await popup.getByRole('button', { name: 'Include news.test' }).click();
+        await popup.locator('[data-site="news.test"] .remove_site').click();
         await expectSites(popup, ['blog.test']);
     });
 

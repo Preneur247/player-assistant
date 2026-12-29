@@ -33,14 +33,13 @@ const reopenIn = async (popup: Page, ui_language: string) => {
     await popup.reload();
 };
 
-// the texts in the page and those for screen readers that have a letter of English other than in a name
+// the texts in the page that have a letter of English other than in a name
 const getEnglish = (popup: Page) => popup.evaluate(() => {
     const texts: string[] = [];
     const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (nodes.nextNode()) {
         if (!nodes.currentNode.parentElement!.closest('script, kbd, #version, #video_title, #video_site, #cover_letter, #site_name')) texts.push(nodes.currentNode.textContent!);
     }
-    for (const element of document.querySelectorAll('[aria-label]')) texts.push(element.ariaLabel!);
     const names = /Player Assistant|Netflix|Ko-fi|GitHub|Chrome|English|example\.com|video\.test|blog\.test/g;
     return texts.filter((text) => /[a-z]{2}|^\s*[a-wyz]\s*$/i.test(text.replace(names, '')));
 });
@@ -140,7 +139,6 @@ test('an excluded site is named in the chosen language', async ({ context, page,
     const popup = await openPopup(context, background, extensionId, page);
     await expect(popup.locator('#excluded_name')).toHaveText('video.test 已排除');
     await expect(popup.locator('.this_site')).toHaveText('這個網站');
-    await expect(popup.locator('#site_toggle')).toHaveAttribute('aria-label', '在 video.test 使用 Player Assistant');
     expect(await getEnglish(popup)).toEqual([]);
 });
 

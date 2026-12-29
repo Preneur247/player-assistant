@@ -26,7 +26,6 @@ const createRow = (name: string) => {
     if (name == getCurrentSite()?.name) row.append(createElement('span', 'this_site', getText('settings.this_site')));
 
     const remove = createElement('button', 'remove_site', '×');
-    remove.ariaLabel = getText('settings.include_site', name);
     remove.addEventListener('click', () => includeSite(name));
     row.append(remove);
     return row;

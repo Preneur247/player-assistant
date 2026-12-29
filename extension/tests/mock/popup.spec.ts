@@ -36,7 +36,7 @@ test('shows the header, the three tabs and the footer', async ({ context, page, 
 
     const { version } = JSON.parse(readFileSync(path.join(DIST, 'manifest.json'), 'utf8'));
     await expect(popup.locator('#version')).toHaveText('v' + version);
-    await expect(popup.getByRole('button', { name: 'Guide' })).toHaveText('?');
+    await expect(popup.locator('#guide_button')).toHaveText('?');
 });
 
 test('opens on Status, and a click on a tab selects it', async ({ context, page, background, extensionId }) => {
@@ -159,7 +159,7 @@ test.describe('Guide', () => {
 
     test('opens from the ? button, and Back returns to the tab selected before', async ({ context, page, background, extensionId }) => {
         const popup = await openPopup(context, background, extensionId, page);
-        const guide_button = popup.getByRole('button', { name: 'Guide' });
+        const guide_button = popup.locator('#guide_button');
         await expect(guide_button).toHaveAttribute('aria-pressed', 'false');
         await popup.click('#settings_tab');
         await guide_button.click();
@@ -179,7 +179,7 @@ test.describe('Guide', () => {
 
     test('a second click on ? closes it, back to the tab selected before', async ({ context, page, background, extensionId }) => {
         const popup = await openPopup(context, background, extensionId, page);
-        const guide_button = popup.getByRole('button', { name: 'Guide' });
+        const guide_button = popup.locator('#guide_button');
         await popup.click('#settings_tab');
         await guide_button.click();
         await expect(popup.locator('#guide_view')).toBeVisible();
@@ -192,7 +192,7 @@ test.describe('Guide', () => {
 
     test('gives the three How to use steps in order', async ({ context, page, background, extensionId }) => {
         const popup = await openPopup(context, background, extensionId, page);
-        await popup.getByRole('button', { name: 'Guide' }).click();
+        await popup.locator('#guide_button').click();
         await expect(popup.locator('.steps > li h4')).toHaveText(['Pin to toolbar', 'Turn it on', 'Press any shortcut']);
         // the Video playing setting can change it
         await expect(popup.locator('.steps')).toContainText('By default, it turns on when a video starts playing');
@@ -200,7 +200,7 @@ test.describe('Guide', () => {
 
     test('lists every shortcut key', async ({ context, page, background, extensionId }) => {
         const popup = await openPopup(context, background, extensionId, page);
-        await popup.getByRole('button', { name: 'Guide' }).click();
+        await popup.locator('#guide_button').click();
         const keys = new Set(await popup.locator('#guide_view kbd').allTextContents());
         for (const key of ['Space', 'A', 'D', 'Home', 'End', '0', '9', 'Q', 'E', 'R', 'S', 'W', 'M', 'F', 'N', 'C']) {
             expect(keys, key).toContain(key);
@@ -261,7 +261,7 @@ test.describe('Settings', () => {
         await expect(popup.locator('#general')).toBeVisible();
         for (const name of ['general', 'activation', 'general', 'activation']) {
             await popup.click(`#${name}_tab`);
-            await expect(popup.locator('#settings [role="tabpanel"]:visible')).toHaveAttribute('id', name);
+            await expect(popup.locator('#general:visible, #activation:visible')).toHaveAttribute('id', name);
             await expect(popup.locator('#settings [aria-selected="true"]')).toHaveAttribute('id', `${name}_tab`);
             expect(await popup.locator('main').evaluate((main) => main.scrollHeight - main.clientHeight), name).toBe(0);
         }
@@ -294,7 +294,7 @@ test.describe('Settings', () => {
                 }
             }
         }));
-        await popup.getByRole('button', { name: 'Guide' }).click();
+        await popup.locator('#guide_button').click();
         await expect(popup.locator('[data-step]')).toHaveText(['12', '0.5', '25']);
 
         await page.bringToFront();
@@ -651,7 +651,6 @@ test.describe('Settings', () => {
         await popup.click('#activation_tab');
         const button = popup.locator('#auto_on');
         const menu = popup.locator('#auto_on_menu');
-        await expect(button).toHaveAttribute('aria-haspopup', 'true');
 
         await button.click();
         await expect(menu).toBeVisible();
@@ -686,8 +685,8 @@ test.describe('Settings', () => {
         });
         const popup = await openSettings(context, background, extensionId, page);
         await popup.click('#activation_tab');
-        await expect(popup.getByRole('switch', { name: 'Video out of view' })).toHaveAttribute('aria-checked', 'true');
-        await expect(popup.getByRole('switch', { name: 'You click outside the video' })).toHaveAttribute('aria-checked', 'false');
+        await expect(popup.locator('#video_out_of_view')).toHaveAttribute('aria-checked', 'true');
+        await expect(popup.locator('#click_outside_video')).toHaveAttribute('aria-checked', 'false');
     });
 
     test('a setting its stored group does not have shows its default', async ({ context, page, background, extensionId }) => {
@@ -748,7 +747,7 @@ test.describe('Settings', () => {
         await expect(button).toBeFocused();
 
         await button.click();
-        await popup.locator('#turn_on_title').click();
+        await popup.locator('#activation .set_title').first().click();
         await expect(menu).toBeHidden();
 
         await button.click();
@@ -760,7 +759,7 @@ test.describe('Settings', () => {
     test('the Turn off when switches turn on and off and are stored; the Turn on when switch stays on', async ({ context, page, background, extensionId }) => {
         const popup = await openSettings(context, background, extensionId, page);
         await popup.click('#activation_tab');
-        const scroll_switch = popup.getByRole('switch', { name: 'Turn off when Video out of view' });
+        const scroll_switch = popup.locator('#video_out_of_view');
         await scroll_switch.click();
         await expect(scroll_switch).toHaveAttribute('aria-checked', 'true');
         await expect.poll(() => getStorage(background)).toEqual(saved({
@@ -781,7 +780,7 @@ test.describe('Settings', () => {
                 }
             }
         }));
-        const click_switch = popup.getByRole('switch', { name: 'You click outside the video' });
+        const click_switch = popup.locator('#click_outside_video');
         await expect(click_switch).toHaveAttribute('aria-checked', 'false');
         await click_switch.click();
         await expect(click_switch).toHaveAttribute('aria-checked', 'true');
@@ -793,8 +792,9 @@ test.describe('Settings', () => {
                 }
             }
         }));
-        await expect(popup.getByRole('switch', { name: 'You click a video' })).toBeDisabled();
-        await expect(popup.getByRole('switch', { name: 'You click a video' })).toHaveAttribute('aria-checked', 'true');
+        const always_on = popup.locator('.set_row', { hasText: 'You click a video' }).locator('.switch');
+        await expect(always_on).toBeDisabled();
+        await expect(always_on).toHaveAttribute('aria-checked', 'true');
     });
 });
 
@@ -814,7 +814,7 @@ test.describe('Theme', () => {
         await popup.emulateMedia({ colorScheme: 'dark' });
         await popup.click('#settings_tab');
         await expect(popup.locator('#theme_menu [role="menuitemradio"]')).toHaveText(['Light', 'Dark']);
-        await expect(popup.getByRole('button', { name: 'Theme Light' })).toBeVisible();
+        await expect(popup.locator('#theme')).toHaveText('Light');
         await expectLook(popup, LIGHT);
 
         await chooseTheme(popup, 'Dark');
@@ -1007,7 +1007,7 @@ test.describe('Status', () => {
         await expect(popup.locator('#status_empty')).toBeHidden();
         await expect(popup.locator('#status_video')).toBeHidden();
 
-        const reload_buttons = popup.getByRole('button', { name: 'Reload page' });
+        const reload_buttons = popup.locator('.reload');
         await expect(reload_buttons).toHaveCount(2);
         for (const button of await reload_buttons.all()) {
             const reloaded = page.waitForEvent('load');

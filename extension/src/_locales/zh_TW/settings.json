@@ -2,8 +2,6 @@
     "general": "一般",
     "activation": "啟用",
     "shortcut_steps": "快捷鍵調整幅度",
-    "less": "減少",
-    "more": "增加",
     "reset_to_defaults": "恢復預設值",
     "display": "顯示",
     "theme": "主題",
@@ -20,9 +18,7 @@
     "click_outside_video": "點擊影片以外的地方",
     "video_out_of_view": "影片不在畫面上",
     "this_site": "這個網站",
-    "include_site": "取消排除 {site}",
     "add_a_site": "新增網站",
-    "site": "網站",
     "add": "新增",
     "enter_a_site": "請輸入網址，例如 example.com"
 }

@@ -350,7 +350,7 @@ header h1 {
 }
 
 #site_count::after {
-    content: " ›" / "";
+    content: " ›";
 }
 
 /* tabs */
@@ -789,7 +789,7 @@ button.empty_icon:hover {
     text-decoration: underline;
 }
 
-.box_button [aria-hidden] {
+.box_button .symbol {
     display: grid;
     place-items: center;
     width: 22px;
@@ -849,7 +849,7 @@ button.empty_icon:hover {
 
 /* in place of the unit while a saved step shows */
 .stepper .unit::after {
-    content: "✓" / "";
+    content: "✓";
     position: absolute;
     inset: 0;
     display: grid;
@@ -1159,7 +1159,7 @@ button.empty_icon:hover {
 }
 
 /* a "+" is drawn below the middle of its line */
-#add_site [aria-hidden] {
+#add_site .symbol {
     padding-bottom: 2px;
     font-size: 17px;
 }

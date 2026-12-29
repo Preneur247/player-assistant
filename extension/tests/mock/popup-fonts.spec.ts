@@ -189,7 +189,7 @@ test('Reset to defaults and Add a site are centered, their symbol first, and onl
     for (const [tab, id] of [['#general_tab', '#reset_steps'], ['#activation_tab', '#add_site']]) {
         await popup.click(tab);
         const red = await popup.locator('.set_title').first().evaluate((title) => getComputedStyle(title).color);
-        const [symbol, text] = [popup.locator(`${id} [aria-hidden]`), popup.locator(`${id} [data-text]`)];
+        const [symbol, text] = [popup.locator(`${id} .symbol`), popup.locator(`${id} [data-text]`)];
         await expect(symbol).toHaveCSS('color', red);
         await expect(text).not.toHaveCSS('color', red);
         const [row, first, last] = await Promise.all([popup.locator(id), symbol, text].map(async (part) => (await part.boundingBox())!));
