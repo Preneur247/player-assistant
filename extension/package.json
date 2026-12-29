@@ -10,6 +10,13 @@
         "test:mock": "npm run build && playwright test --config tests/playwright.config.ts --project=mock",
         "test:real": "npm run build && playwright test --config tests/playwright.config.ts --project=real"
     },
+    "devEngines": {
+        "runtime": {
+            "name": "node",
+            "version": ">=26",
+            "onFail": "error"
+        }
+    },
     "devDependencies": {
         "@fontsource-variable/inter": "^6.0.1",
         "@fontsource-variable/noto-sans-tc": "^6.0.0",
