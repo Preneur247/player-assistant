@@ -1448,7 +1448,19 @@ footer {
 }
 
 .tip_button img {
-    height: 15px;
+    height: 20px;
+    transform: translateY(-.5px);
+}
+
+/* the letters are above the middle of their line; moved to the cup's middle, as text only moves by whole pixels */
+.tip_button span {
+    position: relative;
+    top: 1px;
+}
+
+/* small letters are lower than capitals, so English looks level a little higher */
+.tip_button span:lang(en) {
+    top: 0;
 }
 
 #support .set_title {
