@@ -1151,14 +1151,17 @@ test.describe('Status', () => {
 });
 
 // plays a 320x180 picture, its left half in one color and its right half in the other, in the first video, whose own
-// media has sound only, and waits until it is drawn
+// media has sound only, and waits until it is drawn; called again, the same video goes on with the new picture
 const playPicture = (page: Page, left: string, right: string) => page.locator('#first').evaluate(async (video: HTMLVideoElement, colors) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 320;
-    canvas.height = 180;
+    const [track] = (video.srcObject as MediaStream | null)?.getVideoTracks() ?? [];
+    const canvas = (track as CanvasCaptureMediaStreamTrack | undefined)?.canvas ?? document.createElement('canvas');
     const context = canvas.getContext('2d')!;
     const drawn = new Promise((resolve) => video.requestVideoFrameCallback(resolve));
-    video.srcObject = canvas.captureStream();
+    if (!track) {
+        canvas.width = 320;
+        canvas.height = 180;
+        video.srcObject = canvas.captureStream();
+    }
     colors.forEach((color, i) => {
         context.fillStyle = color;
         context.fillRect(i * 160, 0, 160, 180);
@@ -1268,17 +1271,37 @@ test.describe('video details', () => {
         expect(details.cover.src).toBe('https://www.blog.test/favicon.ico');
     });
 
-    test('are read again for a new source, not on every request', async ({ page, background }) => {
+    test('give the page\'s new title once it is renamed', async ({ page, background }) => {
         await activate(page, background);
         expect((await askStatus(background, page))!.details.title).toBe('Video test page');
 
         await page.evaluate(() => { document.title = 'Renamed page'; });
-        expect((await askStatus(background, page))!.details.title).toBe('Video test page');
+        expect((await askStatus(background, page))!.details.title).toBe('Renamed page');
+    });
+
+    test('give the video\'s frame as the thumbnail once it is no longer black', async ({ page, background }) => {
+        await playPicture(page, 'black', 'black');
+        await activate(page, background);
+        expect((await askStatus(background, page))!.details.cover.kind).toBe('site-icon');
+
+        await playPicture(page, 'red', 'blue');
+        expect((await askStatus(background, page))!.details.cover.kind).toBe('thumbnail');
+    });
+
+    test('keep the thumbnail while the video plays, until its source changes', async ({ page, background }) => {
+        await playPicture(page, 'red', 'blue');
+        await activate(page, background);
+        const { cover } = (await askStatus(background, page))!.details;
+        expect(cover.kind).toBe('thumbnail');
+
+        await playPicture(page, 'blue', 'red');
+        expect((await askStatus(background, page))!.details.cover).toEqual(cover);
 
         await page.locator('#first').evaluate((video: HTMLVideoElement) => new Promise((resolve) => {
             video.addEventListener('loadeddata', resolve, { once: true });
+            video.srcObject = null;
             video.src = '/media.wav?next';
         }));
-        expect((await askStatus(background, page))!.details.title).toBe('Renamed page');
+        expect((await askStatus(background, page))!.details.cover.kind).toBe('site-icon'); // sound only
     });
 });
