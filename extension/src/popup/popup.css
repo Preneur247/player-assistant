@@ -1458,6 +1458,11 @@ footer {
     top: 1px;
 }
 
+/* small letters are lower than capitals, so English looks level a little higher */
+.tip_button span:lang(en) {
+    top: 0;
+}
+
 #support .set_title {
     margin-top: 6px;
     margin-bottom: -4px;

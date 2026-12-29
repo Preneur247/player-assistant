@@ -183,13 +183,13 @@ test('the units of the steps are on the line of their number and centered below 
     }
 });
 
-test('the cup and the text of the tip button have one middle, in both languages', async ({ context, page, background, extensionId }) => {
+test('the text of the tip button is level with the cup, and 1px higher in English', async ({ context, page, background, extensionId }) => {
     await context.route('https://storage.ko-fi.com/**', (route) => route.fulfill({
         contentType: 'image/svg+xml',
         body: '<svg xmlns="http://www.w3.org/2000/svg" width="285" height="229"/>'
     }));
     const popup = await openPopup(context, background, extensionId, page);
-    for (const [language, letters] of [['en', 'S'], ['zh_TW', '透過']] as const) {
+    for (const [language, letters, higher] of [['en', 'S', 1], ['zh_TW', '透過', 0]] as const) {
         await setSettings(background, { display: { language } });
         await popup.reload();
         await popup.click('#support_tab');
@@ -208,7 +208,7 @@ test('the cup and the text of the tip button have one middle, in both languages'
             const { actualBoundingBoxAscent, actualBoundingBoxDescent } = context.measureText(letters);
             return baseline - (actualBoundingBoxAscent - actualBoundingBoxDescent) / 2;
         }, letters);
-        expect(Math.abs(cup.y + cup.height / 2 - middle)).toBeLessThan(.75); // text is drawn on whole pixels
+        expect(Math.abs(cup.y + cup.height / 2 - higher - middle)).toBeLessThan(.75); // text is drawn on whole pixels
     }
 });
 
@@ -227,10 +227,11 @@ test('Reset to defaults and Add a site are centered, their symbol first, and onl
     }
 });
 
-// the place and height of every box in sight; not of the text in a line, which has the height of its font
+// the place and height of every box in sight; not of the text in a line, which has the height of its font,
+// nor of the tip button's text, which is a little higher in English
 const getBoxes = (popup: Page) => popup.evaluate(() => {
     return Array.from(document.querySelectorAll('body *'))
-        .filter((element) => element.checkVisibility() && getComputedStyle(element).display != 'inline')
+        .filter((element) => element.checkVisibility() && getComputedStyle(element).display != 'inline' && !element.matches('.tip_button span'))
         .map((element) => {
             const { top, height } = element.getBoundingClientRect();
             return `${element.tagName} #${element.id} .${element.className}: ${top.toFixed(1)} ${height.toFixed(1)}`;
