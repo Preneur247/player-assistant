@@ -88,6 +88,9 @@ test('every button and link responds to the pointer', async ({ context, page, ba
     await popup.click('#theme');
     await expectHoverFeedback(popup, '#theme_menu'); // over the button
     await popup.keyboard.press('Escape');
+    await popup.click('#language');
+    await expectHoverFeedback(popup, '#language_menu'); // over the button
+    await popup.keyboard.press('Escape');
     await popup.click('#activation_tab');
     await expectHoverFeedback(popup);
     await popup.click('#auto_on');
@@ -119,7 +122,7 @@ for (const [zoom, height] of [['125%', 480], ['150%', 400]] as const) {
         await activate(page, background);
         const popup = await openPopup(context, background, extensionId, page);
         await popup.setViewportSize({
-            width: 360,
+            width: 400,
             height
         });
 
@@ -192,7 +195,7 @@ test.describe('Guide', () => {
         await popup.getByRole('button', { name: 'Guide' }).click();
         await expect(popup.locator('.steps > li h4')).toHaveText(['Pin to toolbar', 'Turn it on', 'Press any shortcut']);
         // the Video playing setting can change it
-        await expect(popup.locator('.steps')).toContainText('By default, it turns on when a video starts playing.');
+        await expect(popup.locator('.steps')).toContainText('By default, it turns on when a video starts playing');
     });
 
     test('lists every shortcut key', async ({ context, page, background, extensionId }) => {
@@ -902,7 +905,7 @@ test.describe('Support', () => {
     test('shows the tip card and the four ways to help, filling the tab without scrolling', async ({ context, page, background, extensionId }) => {
         const popup = await openSupport(context, background, extensionId, page);
         await expect(popup.locator('.tip_card h3')).toHaveText('Enjoying Player Assistant?');
-        await expect(popup.locator('.tip_card p')).toHaveText('It\'s free and open source.A small tip keeps it going.');
+        await expect(popup.locator('.tip_card p')).toHaveText('It\'s free and open sourceA small tip keeps it going');
         await expect(popup.locator('#tip_link')).toHaveText('Support me on Ko-fi');
         await expect(popup.locator('#tip_link img')).toHaveAttribute('src', 'https://storage.ko-fi.com/cdn/cup-border.png');
         await expect(popup.locator('.help_row')).toHaveText([
@@ -970,7 +973,8 @@ test.describe('Support', () => {
             'Turn on when: Video playing: With Sound',
             'Turn off when: You click outside the video: off · Video out of view: off',
             'Excluded sites: 2',
-            'Theme: Light'
+            'Theme: Light',
+            'Language: English'
         ].join('\n'));
     });
 });
@@ -980,7 +984,7 @@ test.describe('Status', () => {
         const popup = await openPopup(context, background, extensionId, page);
         await expect(popup.locator('#status_empty')).toBeVisible();
         await expect(popup.locator('#status_empty h3')).toHaveText('No video turned on');
-        await expect(popup.locator('#status_empty p')).toHaveText('Play or click a video to turn it on.');
+        await expect(popup.locator('#status_empty p')).toHaveText('Play or click a video to turn it on');
         await expect(popup.locator('#status_video')).toBeHidden();
 
         await popup.getByRole('button', { name: 'How to use' }).click();
@@ -999,7 +1003,7 @@ test.describe('Status', () => {
         const popup = await openPopup(context, background, extensionId, page);
         await expect(popup.locator('#status_unavailable')).toBeVisible();
         await expect(popup.locator('#status_unavailable h3')).toHaveText('Not available on this page');
-        await expect(popup.locator('#status_unavailable p')).toHaveText('Try loading this page again.');
+        await expect(popup.locator('#status_unavailable p')).toHaveText('Try loading this page again');
         await expect(popup.locator('#status_empty')).toBeHidden();
         await expect(popup.locator('#status_video')).toBeHidden();
 
@@ -1033,7 +1037,7 @@ test.describe('Status', () => {
         await expect(popup.locator('#status_video')).toBeVisible();
         await expect(popup.locator('#video_title')).toHaveText('Video test page');
         await expect(popup.locator('#video_site')).toHaveText('video.test');
-        await expect(popup.locator('#play_word')).toHaveText('Paused');
+        await expect(popup.locator('#play_state')).toHaveText('Paused');
         await expect(popup.locator('#time_value')).toHaveText('0:12');
         await expect(popup.locator('#time_unit')).toHaveText('/ 1:00');
         await expect(popup.locator('#speed_value')).toHaveText('1.5');
@@ -1086,14 +1090,14 @@ test.describe('Status', () => {
     test('follows the video while open', async ({ context, page, background, extensionId }) => {
         await activate(page, background);
         const popup = await openPopup(context, background, extensionId, page);
-        await expect(popup.locator('#play_word')).toHaveText('Paused');
+        await expect(popup.locator('#play_state')).toHaveText('Paused');
 
         await setVideo(page, { playbackRate: 2 });
         await expect(popup.locator('#speed_value')).toHaveText('2', { timeout: 1500 });
         await setVideo(page, { playbackRate: 0.7000000000000001 });
         await expect(popup.locator('#speed_value')).toHaveText('0.7', { timeout: 1500 });
         await playVideo(page);
-        await expect(popup.locator('#play_word')).toHaveText('Playing', { timeout: 1500 });
+        await expect(popup.locator('#play_state')).toHaveText('Playing', { timeout: 1500 });
     });
 
     test('shows the site\'s first letter when the site\'s icon does not load', async ({ context, page, background, extensionId }) => {

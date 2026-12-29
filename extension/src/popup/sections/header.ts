@@ -1,5 +1,6 @@
 // The header: the button of the current site, and the card it opens, which excludes or includes the site.
 import { getElement, setText } from '../utils/dom.ts';
+import { getText } from '../utils/language.ts';
 import { excludeSite, getCurrentSite, includeSite, isCurrentSiteExcluded, onSitesChange } from '../utils/site.ts';
 import { selectTab, showGuide } from '../utils/views.ts';
 import type { Site } from '../../shared/messages.ts';
@@ -38,9 +39,9 @@ const showSite = () => {
 
     const excluded = isCurrentSiteExcluded();
     showIcons(site, excluded);
-    getElement('site_button').ariaLabel = `${site.name}, ${excluded ? 'excluded' : 'included'}`;
+    getElement('site_button').ariaLabel = getText(excluded ? 'header.site_excluded' : 'header.site_included', site.name);
     showName(site.name);
-    getElement('site_toggle').ariaLabel = `Use Player Assistant on ${site.name}`;
+    getElement('site_toggle').ariaLabel = getText('header.use_on_site', site.name);
     getElement('site_toggle').ariaChecked = String(!excluded);
     setText('site_count', String(settings.activation.excluded_sites.length));
 };

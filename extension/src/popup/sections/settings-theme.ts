@@ -1,6 +1,6 @@
 // The Theme row of the Settings, and the look of the whole popup: data-theme on the page, which popup.css gives its
 // colors.
-import { getChosenText, initMenu, showChosen } from '../utils/menu.ts';
+import { getChosenEnglishText, initMenu, showChosen } from '../utils/menu.ts';
 import { settings, saveSettings } from '../../shared/settings.ts';
 import type { Theme } from '../../shared/settings.ts';
 
@@ -24,8 +24,8 @@ export const showTheme = () => {
     localStorage.setItem(LAST_THEME, theme);
 };
 
-// the chosen option's name
-export const describeTheme = () => getChosenText('theme');
+// the chosen option's name in English
+export const describeTheme = () => getChosenEnglishText('theme');
 
 export const initTheme = () => {
     settings.display.theme = (localStorage.getItem(LAST_THEME) ?? settings.display.theme) as Theme;

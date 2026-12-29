@@ -51,8 +51,12 @@ export interface Activation {
 // the popup's look
 export type Theme = 'light' | 'dark';
 
+// the popup's languages, named as Chrome names the folders of _locales/
+export type Language = 'en' | 'zh_TW';
+
 export interface Display {
     theme: Theme;
+    language: Language | null; // null until the user chooses one: Chrome's
 }
 
 export interface Settings {
@@ -81,7 +85,8 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
         excluded_sites: Object.freeze([])
     }),
     display: Object.freeze({
-        theme: 'light'
+        theme: 'light',
+        language: null
     })
 });
 

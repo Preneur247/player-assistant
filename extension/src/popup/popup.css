@@ -1,3 +1,53 @@
+/* the fonts, the same on every system: extension/fonts.mjs puts them in fonts/, the last two with only the characters
+   the popup has. No text shows until they are read, so it never changes fonts in sight. */
+
+@font-face {
+    font-family: "Inter";
+    src: url("fonts/inter.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: block;
+}
+
+@font-face {
+    font-family: "Inter Symbols";
+    src: url("fonts/inter-symbols.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: block;
+}
+
+@font-face {
+    font-family: "Noto Sans TC";
+    src: url("fonts/noto-sans-tc.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: block;
+}
+
+/* its full-width signs are in files of their own */
+@font-face {
+    font-family: "Noto Sans TC";
+    src: url("fonts/noto-sans-tc-comma.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: block;
+}
+
+@font-face {
+    font-family: "Noto Sans TC";
+    src: url("fonts/noto-sans-tc-signs.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: block;
+}
+
+/* the text of the popup, in any language, is one of four: --title in --bold, --text in --medium or 400, and --small in
+   400; symbols, and the letter in place of a site's icon, have sizes and weights of their own */
+
+:root {
+    --title: 19px; /* the name, what is controlled and its values */
+    --text: 17px; /* set on the body */
+    --small: 15px;
+    --bold: 700;
+    --medium: 500; /* titles of a part, and buttons, but not the rows of a box */
+}
+
 /* the colors of both looks, then those that differ in the dark one, which sections/settings-theme.ts turns on */
 
 :root {
@@ -83,11 +133,13 @@
 
 body {
     position: relative;
-    width: 360px;
-    height: 540px;
+    width: 400px;
+    height: 560px;
     display: flex;
     flex-direction: column;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", sans-serif;
+    font-family: "Inter", "Inter Symbols", "Noto Sans TC", sans-serif;
+    font-size: var(--text);
+    line-height: 1.25; /* set, so a row is as high in any language and font */
     color: var(--ink);
     background: var(--page);
 }
@@ -95,7 +147,7 @@ body {
 /* Chrome keeps the popup within 600 px, which its default zoom turns into fewer CSS pixels: 480 at 125%. The popup
    then takes the height there is and its main area scrolls. Not below 300 px, as while Chrome opens the popup,
    which sizes its window to the body. */
-@media (min-height: 300px) and (max-height: 539px) {
+@media (min-height: 300px) and (max-height: 559px) {
     body {
         height: 100vh;
     }
@@ -132,8 +184,8 @@ header > img {
 }
 
 header h1 {
-    font-size: 16px;
-    font-weight: 700;
+    font-size: var(--title);
+    font-weight: var(--bold);
 }
 
 /* the current site's button, and the card it opens */
@@ -149,7 +201,7 @@ header h1 {
     border-radius: 50%;
     background: #355070;
     font-size: 12px;
-    font-weight: 800;
+    font-weight: var(--bold);
     color: #fff;
 }
 
@@ -167,7 +219,6 @@ header h1 {
 
 .site_icon:has(img[hidden])::before {
     content: attr(data-letter);
-    text-transform: uppercase;
 }
 
 .site_icon.excluded:has(img[hidden]) {
@@ -275,8 +326,8 @@ header h1 {
 #site_name {
     flex: 1;
     min-width: 0;
-    font-size: 13.5px;
-    font-weight: 700;
+    font-size: var(--text);
+    font-weight: var(--medium);
     overflow-wrap: anywhere;
 }
 
@@ -286,8 +337,6 @@ header h1 {
     padding: 8px 14px;
     border-top: 1px solid var(--line);
     outline-offset: -2px;
-    font-size: 12px;
-    font-weight: 600;
     color: var(--muted);
 }
 
@@ -314,7 +363,7 @@ nav {
 nav button {
     flex: 1;
     padding: 9px 0 8px;
-    font-size: 11.5px;
+    font-size: var(--small);
     color: var(--muted);
     border-bottom: 2.5px solid transparent;
 }
@@ -327,7 +376,6 @@ nav button:hover {
 nav button[aria-selected="true"] {
     color: var(--red);
     border-bottom-color: var(--red);
-    font-weight: 700;
 }
 
 nav svg {
@@ -417,12 +465,11 @@ button.empty_icon:hover {
 
 .status_empty h3 {
     margin-bottom: 6px;
-    font-size: 15px;
+    font-size: var(--title);
     overflow-wrap: anywhere;
 }
 
 .status_empty p {
-    font-size: 12.5px;
     line-height: 1.5;
     color: var(--muted);
 }
@@ -435,8 +482,7 @@ button.empty_icon:hover {
     padding: 8px 14px;
     border: 1.5px solid var(--red-line);
     border-radius: 99px;
-    font-size: 12.5px;
-    font-weight: 700;
+    font-weight: var(--medium);
     color: var(--red);
 }
 
@@ -453,7 +499,7 @@ button.empty_icon:hover {
     border: 1.6px solid currentColor;
     border-radius: 50%;
     font-size: 10px;
-    font-weight: 800;
+    font-weight: var(--bold);
 }
 
 /* Status of the controlled video: its cover, with the title and site over it, then a row each for time, speed
@@ -515,7 +561,7 @@ button.empty_icon:hover {
     position: relative;
     z-index: 1;
     font-size: 36px;
-    font-weight: 800;
+    font-weight: var(--bold);
     color: rgba(255, 255, 255, .7);
     text-transform: uppercase;
 }
@@ -527,17 +573,33 @@ button.empty_icon:hover {
     right: 8px;
     z-index: 1;
     display: flex;
+    align-items: center;
     gap: 4px;
     padding: 2px 7px;
     border-radius: 5px;
     background: rgba(0, 0, 0, .6);
-    font-size: 10.5px;
-    font-weight: 700;
+    font-size: var(--small);
     color: #fff;
+}
+
+/* two bars, or a triangle while playing */
+.play_state::before {
+    content: "";
+    width: 2px;
+    height: 8px;
+    border: solid currentColor;
+    border-width: 0 3px;
 }
 
 .now[data-paused="false"] .play_state {
     background: var(--red-fill);
+}
+
+.now[data-paused="false"] .play_state::before {
+    width: 7px;
+    border: 0;
+    background: currentColor;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
 .about {
@@ -554,15 +616,16 @@ button.empty_icon:hover {
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
-    font-size: 14.5px;
-    font-weight: 700;
+    font-family: "Inter", "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif; /* any character */
+    font-size: var(--title);
+    font-weight: var(--bold);
     line-height: 1.35;
     overflow-wrap: anywhere;
 }
 
 .video_site {
     margin-top: 2px;
-    font-size: 11.5px;
+    font-size: var(--small);
     color: rgba(255, 255, 255, .8);
 }
 
@@ -591,27 +654,24 @@ button.empty_icon:hover {
 }
 
 .row_label {
-    font-size: 10.5px;
-    font-weight: 700;
+    font-size: var(--small);
     line-height: 1;
     color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: .06em;
 }
 
 .row_value {
     display: flex;
     align-items: baseline;
     gap: 3px;
-    font-size: 15px;
-    font-weight: 800;
+    font-size: var(--title);
+    font-weight: var(--bold);
     font-variant-numeric: tabular-nums;
     line-height: 1;
 }
 
 .row_value small {
-    font-size: 11px;
-    font-weight: 600;
+    font-size: var(--small);
+    font-weight: 400;
     color: var(--muted);
 }
 
@@ -649,8 +709,7 @@ button.empty_icon:hover {
     flex: 1;
     padding: 4px 0;
     border-radius: 6px;
-    font-size: 12px;
-    font-weight: 600;
+    font-weight: var(--medium);
     color: var(--muted);
 }
 
@@ -667,16 +726,14 @@ button.empty_icon:hover {
 /* Settings: boxes of rows, one setting per row, with its control on the right */
 
 .set_title {
-    margin-bottom: 6px;
-    font-size: 10.5px;
-    font-weight: 800;
-    letter-spacing: .08em;
-    text-transform: uppercase;
+    margin-bottom: 5px;
+    font-size: var(--text);
+    font-weight: var(--medium);
     color: var(--red);
 }
 
 .set_title:not(:first-child) {
-    margin-top: 12px;
+    margin-top: 10px;
 }
 
 .set_box {
@@ -707,20 +764,46 @@ button.empty_icon:hover {
 .set_name {
     flex: 1;
     min-width: 0;
-    font-size: 13px;
-    font-weight: 600;
 }
 
-/* the shadows fill the box to its sides, in place before the pointer comes so they fade in with the background */
-#reset_steps,
-#add_site {
+/* a button as the last row of a box: its symbol, then its text; the shadows fill the box to its sides, in place before
+   the pointer comes so they fade in with the background */
+.box_button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 37px;
     box-shadow: 12px 0 transparent, -12px 0 transparent;
+}
+
+.box_button:hover {
+    background: var(--soft);
+    box-shadow: 12px 0 var(--soft), -12px 0 var(--soft);
+}
+
+/* the row has no room for a ring around it */
+.box_button:focus-visible {
+    outline: none;
+    text-decoration: underline;
+}
+
+.box_button [aria-hidden] {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--red-tint);
+    line-height: 1;
+    color: var(--red);
 }
 
 /* a shortcut step between its − and + */
 .stepper {
     display: flex;
-    align-items: center;
+    align-items: baseline; /* the number and its unit */
     height: 30px;
     overflow: hidden;
     border: 1px solid var(--control-line);
@@ -734,10 +817,10 @@ button.empty_icon:hover {
 
 .stepper button {
     width: 28px;
-    height: 100%;
+    align-self: stretch;
     background: var(--soft);
     font-size: 15px;
-    font-weight: 700;
+    font-weight: var(--bold);
     color: var(--red);
 }
 
@@ -746,22 +829,21 @@ button.empty_icon:hover {
 }
 
 .stepper input {
-    width: 46px;
+    width: 60px;
     height: 100%;
     border: 0;
     background: none;
     outline: none;
     font: inherit;
-    font-size: 13.5px;
-    font-weight: 700;
     text-align: right;
 }
 
 .stepper .unit {
     position: relative;
-    width: 20px;
-    padding-left: 3px;
-    font-size: 11.5px;
+    width: 22px;
+    padding: 0 4px 0 3px;
+    font-size: var(--small);
+    text-align: center; /* the units of the steps are below each other, whatever their widths */
     color: var(--muted);
 }
 
@@ -773,7 +855,7 @@ button.empty_icon:hover {
     display: grid;
     place-items: center;
     font-size: 13px;
-    font-weight: 800;
+    font-weight: var(--bold);
     color: var(--green);
     opacity: 0;
 }
@@ -861,18 +943,7 @@ button.empty_icon:hover {
 }
 
 #reset_steps {
-    width: 100%;
-    height: 37px;
     border-top: 1px solid var(--line);
-    font-size: 12.5px;
-    font-weight: 700;
-    color: var(--red);
-}
-
-#reset_steps:hover,
-#add_site:hover {
-    background: var(--red-tint);
-    box-shadow: 12px 0 var(--red-tint), -12px 0 var(--red-tint);
 }
 
 /* on when aria-checked; a disabled one is always on */
@@ -935,8 +1006,6 @@ button.empty_icon:hover {
     gap: 6px;
     padding: 3px 0 3px 8px;
     border-radius: 6px;
-    font-size: 12.5px;
-    font-weight: 600;
 }
 
 .choice_button:hover,
@@ -969,7 +1038,6 @@ button.empty_icon:hover {
     width: 100%;
     padding: 5px 10px 5px 6px;
     border-radius: 5px;
-    font-size: 12.5px;
     text-align: left;
 }
 
@@ -977,7 +1045,7 @@ button.empty_icon:hover {
     content: "";
     width: 18px;
     font-size: 11px;
-    font-weight: 800;
+    font-weight: var(--bold);
     text-align: center;
 }
 
@@ -998,7 +1066,6 @@ button.empty_icon:hover {
     position: relative;
     padding: 10px 14px;
     border-bottom: 1px solid var(--line);
-    font-size: 13px;
 }
 
 #guide_back {
@@ -1008,8 +1075,7 @@ button.empty_icon:hover {
     padding: 4px 8px;
     border-radius: 7px;
     color: var(--red);
-    font-size: 12.5px;
-    font-weight: 700;
+    font-weight: var(--medium);
 }
 
 #guide_back:hover {
@@ -1022,8 +1088,8 @@ button.empty_icon:hover {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 13px;
-    font-weight: 800;
+    font-size: var(--text);
+    font-weight: var(--medium);
 }
 
 .page_content {
@@ -1043,8 +1109,6 @@ button.empty_icon:hover {
     align-items: center;
     gap: 10px;
     min-height: 37px;
-    font-size: 13px;
-    font-weight: 600;
 }
 
 #excluded_list li + li,
@@ -1076,8 +1140,7 @@ button.empty_icon:hover {
     padding: 2px 7px;
     border-radius: 99px;
     background: var(--red-tint);
-    font-size: 10.5px;
-    font-weight: 700;
+    font-size: var(--small);
     color: var(--red);
 }
 
@@ -1085,7 +1148,8 @@ button.empty_icon:hover {
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    font-size: 14px;
+    font-size: 20px;
+    line-height: 1;
     color: var(--muted);
 }
 
@@ -1094,30 +1158,18 @@ button.empty_icon:hover {
     color: var(--red);
 }
 
-#add_site,
+/* a "+" is drawn below the middle of its line */
+#add_site [aria-hidden] {
+    padding-bottom: 2px;
+    font-size: 17px;
+}
+
 #add_form {
     display: flex;
     align-items: center;
     gap: 10px;
     width: 100%;
     min-height: 37px;
-}
-
-#add_site {
-    font-size: 12.5px;
-    font-weight: 700;
-    color: var(--red);
-}
-
-/* the row has no room for a ring around it */
-#add_site:focus-visible {
-    outline: none;
-    text-decoration: underline;
-}
-
-#add_site span {
-    width: 18px;
-    font-size: 17px;
 }
 
 #add_form input {
@@ -1131,12 +1183,9 @@ button.empty_icon:hover {
     outline: none;
     box-shadow: 0 0 0 3px var(--red-tint);
     font: inherit;
-    font-size: 13px;
-    font-weight: 600;
 }
 
 #add_form input::placeholder {
-    font-weight: 500;
     color: var(--placeholder);
 }
 
@@ -1155,8 +1204,6 @@ button.empty_icon:hover {
     padding: 0 12px;
     border-radius: 9px;
     background: var(--red-fill);
-    font-size: 12.5px;
-    font-weight: 700;
     color: #fff;
 }
 
@@ -1166,7 +1213,7 @@ button.empty_icon:hover {
 
 #add_hint {
     margin-top: 8px;
-    font-size: 11.5px;
+    font-size: var(--small);
     color: var(--red);
 }
 
@@ -1180,22 +1227,18 @@ button.empty_icon:hover {
 
 .guide_content h3 {
     margin-bottom: 10px;
-    font-size: 13px;
-    font-weight: 800;
+    font-size: var(--text);
+    font-weight: var(--medium);
     color: var(--red);
-    text-transform: uppercase;
-    letter-spacing: .06em;
 }
 
 /* step titles and shortcut groups */
 
 .guide_content h4 {
     margin: 12px 0 4px;
-    font-size: 11px;
-    font-weight: 700;
+    font-size: var(--text);
+    font-weight: var(--medium);
     color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: .06em;
 }
 
 .steps {
@@ -1207,7 +1250,6 @@ button.empty_icon:hover {
     position: relative;
     padding-left: 30px;
     margin-bottom: 12px;
-    font-size: 12.5px;
     line-height: 1.45;
     counter-increment: step;
 }
@@ -1226,7 +1268,7 @@ button.empty_icon:hover {
     background: var(--red-tint);
     color: var(--red);
     font-size: 11px;
-    font-weight: 800;
+    font-weight: var(--bold);
 }
 
 /* the step title sits level with its number */
@@ -1262,7 +1304,7 @@ button.empty_icon:hover {
 /* a side remark under a step */
 .note {
     color: var(--muted);
-    font-size: 11.5px;
+    font-size: var(--small);
 }
 
 .shortcut {
@@ -1271,7 +1313,6 @@ button.empty_icon:hover {
     justify-content: space-between;
     padding: 5px 0;
     border-bottom: 1px dashed var(--line);
-    font-size: 12.5px;
 }
 
 .shortcut:last-child {
@@ -1283,7 +1324,7 @@ button.empty_icon:hover {
     align-items: center;
     gap: 4px;
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--small);
 }
 
 kbd {
@@ -1294,8 +1335,7 @@ kbd {
     border-radius: 5px;
     background: var(--page);
     font-family: inherit;
-    font-size: 10.5px;
-    font-weight: 700;
+    font-size: var(--small);
     text-align: center;
     color: var(--ink);
 }
@@ -1308,7 +1348,7 @@ footer {
     justify-content: space-between;
     padding: 8px 16px;
     border-top: 1px solid var(--line);
-    font-size: 11px;
+    font-size: var(--small);
     color: var(--muted);
 }
 
@@ -1319,7 +1359,7 @@ footer {
     border: 1.8px solid var(--red);
     color: var(--red);
     font-size: 11px;
-    font-weight: 800;
+    font-weight: var(--bold);
     line-height: 1;
 }
 
@@ -1352,7 +1392,7 @@ footer {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 14px 16px;
+    padding: 12px 16px;
     border-radius: 12px;
     background: var(--red-tint);
     text-align: center;
@@ -1362,29 +1402,28 @@ footer {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
-    margin-bottom: 8px;
+    width: 28px;
+    height: 28px;
+    margin-bottom: 6px;
     border-radius: 50%;
     background: var(--page);
 }
 
 .tip_heart svg {
-    width: 17px;
-    height: 17px;
+    width: 15px;
+    height: 15px;
     fill: var(--red);
 }
 
 .tip_card h3 {
-    margin-bottom: 5px;
-    font-size: 15.5px;
-    font-weight: 800;
+    margin-bottom: 4px;
+    font-size: var(--title);
+    font-weight: var(--bold);
 }
 
 .tip_card p {
-    margin-bottom: 12px;
-    font-size: 12px;
-    line-height: 1.45;
+    margin-bottom: 10px;
+    line-height: 1.4;
     color: var(--tint-muted);
 }
 
@@ -1394,12 +1433,11 @@ footer {
     align-items: center;
     justify-content: center;
     gap: 7px;
-    height: 36px;
+    height: 34px;
     padding: 0 24px;
     border-radius: 9px;
     background: var(--red-fill);
-    font-size: 12.5px;
-    font-weight: 700;
+    font-weight: var(--medium);
     color: #fff;
     text-decoration: none;
 }
@@ -1413,7 +1451,7 @@ footer {
 }
 
 #support .set_title {
-    margin-top: 8px;
+    margin-top: 6px;
     margin-bottom: -4px;
 }
 
@@ -1431,10 +1469,8 @@ footer {
     min-height: 36px;
     display: flex;
     align-items: center;
-    gap: 11px;
-    padding: 0 12px;
-    font-size: 13px;
-    font-weight: 600;
+    gap: 8px;
+    padding: 0 10px;
     color: var(--ink);
     text-align: left;
     text-decoration: none;

@@ -261,7 +261,7 @@ test('Status says the site is excluded, and its icon and button include it', asy
     const popup = await openPopup(context, background, extensionId, page);
     await expect(popup.locator('#status_excluded')).toBeVisible();
     await expect(popup.locator('#status_excluded h3')).toHaveText('video.test is excluded');
-    await expect(popup.locator('#status_excluded p')).toHaveText('Player Assistant still works on other sites.');
+    await expect(popup.locator('#status_excluded p')).toHaveText('Player Assistant still works on other sites');
     await expect(popup.locator('#status_empty')).toBeHidden();
 
     // the icon, then the button below it

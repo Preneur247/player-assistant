@@ -41,7 +41,7 @@ Player Assistant is a **Chrome extension** which acts as an auxiliary tool for *
 + Netflix
     | Action                     | Keys         |
     |----------------------------|--------------|
-    | Captions 繁中 ⇄ English      | <kbd>C</kbd> |
+    | Captions 繁中 ↔ English      | <kbd>C</kbd> |
     | Skip intro, while its button shows | <kbd>S</kbd> |
     | Next episode               | <kbd>N</kbd> |
 
@@ -55,6 +55,9 @@ Every excluded site is listed in the popup's Settings, under Activation, where y
 
 ### Dark theme
 The popup is light by default. For a dark one, choose **Dark** for Theme in the popup's Settings, under General.
+
+### Language
+The popup is in English or Traditional Chinese (繁體中文). It follows Chrome's language until you choose one for Language in the popup's Settings, under General.
 
 ### Videos on your computer
 Chrome keeps extensions off local files until you allow it:
@@ -70,3 +73,5 @@ Player Assistant is free and open source. If it makes your videos easier to watc
 Copyright (C) 2020-2026 Preneur247
 
 This project is under the [GNU General Public License v3.0](./LICENSE).
+
+The popup comes with the fonts [Inter](https://github.com/rsms/inter) and [Noto Sans TC](https://github.com/notofonts/noto-cjk), under the [SIL Open Font License 1.1](https://openfontlicense.org).

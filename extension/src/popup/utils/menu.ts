@@ -1,6 +1,8 @@
 // A menu button, which shows the chosen option of its menu. popup.html gives the three their ids by one name, such as
 // auto_on for the button, auto_on_value for its text and auto_on_menu for the menu.
 import { getElement, setText } from './dom.ts';
+import { getEnglishText } from './language.ts';
+import type { TextName } from './language.ts';
 
 const getOptions = (name: string) => [...getElement(name + '_menu').querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
 
@@ -8,6 +10,9 @@ const getChosen = (name: string) => getOptions(name).find((option) => option.ari
 
 // the chosen option in the menu's words
 export const getChosenText = (name: string) => getChosen(name).textContent!;
+
+// and in English, for an option that has its text from _locales/
+export const getChosenEnglishText = (name: string) => getEnglishText(getChosen(name).dataset.text as TextName);
 
 // checks the option in the menu, and shows it on the button
 export const showChosen = (name: string, value: string) => {

@@ -11,10 +11,13 @@
         "test:real": "npm run build && playwright test --config tests/playwright.config.ts --project=real"
     },
     "devDependencies": {
+        "@fontsource-variable/inter": "^6.0.1",
+        "@fontsource-variable/noto-sans-tc": "^6.0.0",
         "@playwright/test": "^1.66.0",
         "@types/chrome": "^0.3.10",
         "@types/node": "^26.6.12",
         "esbuild": "^0.28.2",
+        "subset-font": "^2.10.0",
         "typescript": "^7.0.2"
     }
 }
