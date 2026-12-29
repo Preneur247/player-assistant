@@ -2,7 +2,8 @@
 //   1. Links     to tip, rate and star the extension, and sharing it
 //   2. Feedback  the feedback form with its details filled in
 //   3. Start
-import { getElement } from '../utils/dom.ts';
+import { getElement, setText } from '../utils/dom.ts';
+import { getText } from '../utils/language.ts';
 import { describeSettings } from './settings.ts';
 
 
@@ -20,11 +21,9 @@ const SHARE_CONFIRM_TIME = 2000; // ms
 
 // copies the store link and says so for a moment
 const shareStore = async () => {
-    const label = getElement('share_label');
     await navigator.clipboard.writeText(STORE_URL);
-    label.dataset.name ??= label.textContent!;
-    label.textContent = 'Link copied';
-    setTimeout(() => { label.textContent = label.dataset.name!; }, SHARE_CONFIRM_TIME);
+    setText('share_label', getText('support.link_copied'));
+    setTimeout(() => setText('share_label', getText('support.share')), SHARE_CONFIRM_TIME);
 };
 
 

@@ -38,9 +38,7 @@ const showSite = () => {
 
     const excluded = isCurrentSiteExcluded();
     showIcons(site, excluded);
-    getElement('site_button').ariaLabel = `${site.name}, ${excluded ? 'excluded' : 'included'}`;
     showName(site.name);
-    getElement('site_toggle').ariaLabel = `Use Player Assistant on ${site.name}`;
     getElement('site_toggle').ariaChecked = String(!excluded);
     setText('site_count', String(settings.activation.excluded_sites.length));
 };

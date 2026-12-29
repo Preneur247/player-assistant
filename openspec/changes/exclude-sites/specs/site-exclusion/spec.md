@@ -86,7 +86,7 @@ The site button SHALL open a card, never change anything by itself. The card SHA
 - **THEN** the card closes, nothing is saved, and the site button has the focus
 
 ### Requirement: Status on an excluded site
-On an excluded site, the Status tab SHALL show, in its middle, a gray icon, "<site> is excluded", the line "Player Assistant still works on other sites." and an "Include this site" button. Clicking the icon or the button SHALL include the site.
+On an excluded site, the Status tab SHALL show, in its middle, a gray icon, "<site> is excluded", the line "Player Assistant still works on other sites" and an "Include this site" button. Clicking the icon or the button SHALL include the site.
 
 #### Scenario: Excluded
 - **WHEN** video.test is excluded and the user opens the popup there

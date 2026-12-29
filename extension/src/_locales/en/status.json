@@ -1,0 +1,13 @@
+{
+    "playing": "Playing",
+    "paused": "Paused",
+    "muted": "Muted",
+    "no_video": "No video turned on",
+    "no_video_help": "Play or click a video to turn it on",
+    "is_excluded": "{site} is excluded",
+    "is_excluded_help": "Player Assistant still works on other sites",
+    "include_this_site": "Include this site",
+    "unavailable": "Not available on this page",
+    "unavailable_help": "Try loading this page again",
+    "reload_page": "Reload page"
+}

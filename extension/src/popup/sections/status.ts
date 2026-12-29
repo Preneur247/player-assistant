@@ -4,6 +4,7 @@
 //   3. Asking    the browser tab's answer, and which of the areas it shows
 //   4. Start
 import { getElement, setText } from '../utils/dom.ts';
+import { getText } from '../utils/language.ts';
 import { askSite, getCurrentSite, includeSite, isCurrentSiteExcluded, onSitesChange } from '../utils/site.ts';
 import { PLAYBACK_LIMITS, roundSpeed } from '../../shared/limits.ts';
 import type { Details, GetStatusMessage, Playback, Status } from '../../shared/messages.ts';
@@ -53,7 +54,7 @@ const ROWS = Object.freeze({
         filled: speed / PLAYBACK_LIMITS.speed.max
     }),
     volume: ({ volume, muted }: Playback) => ({
-        value: muted ? 'Muted' : String(Math.round(volume)),
+        value: muted ? getText('status.muted') : String(Math.round(volume)),
         unit: muted ? '' : '%',
         filled: muted ? 0 : volume / PLAYBACK_LIMITS.volume.max
     })
@@ -61,8 +62,7 @@ const ROWS = Object.freeze({
 
 const showPlayback = (playback: Playback) => {
     getElement('now').dataset.paused = String(playback.paused);
-    setText('play_symbol', playback.paused ? '❚❚' : '▶');
-    setText('play_word', playback.paused ? 'Paused' : 'Playing');
+    setText('play_state', getText(playback.paused ? 'status.paused' : 'status.playing'));
 
     for (const [name, getRow] of Object.entries(ROWS)) {
         const { value, unit, filled } = getRow(playback);
@@ -117,10 +117,10 @@ const askTab = async () => {
     askStatus();
 };
 
-// without waiting for the next answer when the site is excluded or included
+// without waiting for the next answer when the site is excluded or included, or the language changes
 const showSiteChange = () => {
     if (isCurrentSiteExcluded()) {
-        setText('excluded_name', getCurrentSite()!.name);
+        setText('excluded_name', getText('status.is_excluded', getCurrentSite()!.name));
         showArea('status_excluded');
     } else if (!getElement('status_excluded').hidden) {
         showArea('status_empty');

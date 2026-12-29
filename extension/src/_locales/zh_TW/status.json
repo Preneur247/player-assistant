@@ -1,0 +1,13 @@
+{
+    "playing": "播放中",
+    "paused": "已暫停",
+    "muted": "靜音",
+    "no_video": "尚未啟用影片",
+    "no_video_help": "播放或點擊影片就會啟用",
+    "is_excluded": "{site} 已排除",
+    "is_excluded_help": "其他網站還是可以使用 Player Assistant",
+    "include_this_site": "取消排除",
+    "unavailable": "這個頁面無法使用",
+    "unavailable_help": "嘗試重新整理頁面",
+    "reload_page": "重新整理"
+}

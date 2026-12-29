@@ -3,6 +3,7 @@
 //   2. Adding  the row that turns into a field
 //   3. Start
 import { getElement } from '../utils/dom.ts';
+import { getText } from '../utils/language.ts';
 import { excludeSite, getCurrentSite, includeSite, isCurrentSiteExcluded, onSitesChange } from '../utils/site.ts';
 import { isExcluded, settings, toSite } from '../../shared/settings.ts';
 
@@ -22,10 +23,9 @@ const createRow = (name: string) => {
     const label = createElement('span', 'site_label', name);
     label.title = name; // a long one is cut off
     row.append(label);
-    if (name == getCurrentSite()?.name) row.append(createElement('span', 'this_site', 'This site'));
+    if (name == getCurrentSite()?.name) row.append(createElement('span', 'this_site', getText('settings.this_site')));
 
-    const remove = createElement('button', 'remove_site', '✕');
-    remove.ariaLabel = `Include ${name}`;
+    const remove = createElement('button', 'remove_site', '×');
     remove.addEventListener('click', () => includeSite(name));
     row.append(remove);
     return row;
