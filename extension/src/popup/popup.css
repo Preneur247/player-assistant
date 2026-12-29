@@ -995,7 +995,7 @@ button.empty_icon:hover {
     cursor: default;
 }
 
-/* a menu button and its menu, which opens over it with the chosen option on the button */
+/* a menu button and its menu, which opens with its first option over the button */
 .choice {
     position: relative;
 }
@@ -1022,10 +1022,12 @@ button.empty_icon:hover {
 
 .menu {
     position: absolute;
+    top: -4px;
     right: -6px;
     z-index: 5;
-    min-width: 150px;
-    padding: 5px;
+    width: max-content;
+    min-width: 104px; /* Theme's covers the whole of 繁體中文 below it */
+    overflow: hidden;
     border: 1px solid rgba(0, 0, 0, .08);
     border-radius: 9px;
     background: var(--menu);
@@ -1036,8 +1038,7 @@ button.empty_icon:hover {
     display: flex;
     align-items: center;
     width: 100%;
-    padding: 5px 10px 5px 6px;
-    border-radius: 5px;
+    padding: 6px 14px 6px 8px;
     text-align: left;
 }
 
@@ -1053,8 +1054,8 @@ button.empty_icon:hover {
     content: "✓";
 }
 
-.menu button:hover,
-.menu button:focus-visible {
+/* the chosen option when the menu opens, then the one the pointer moves to */
+.menu button:focus {
     outline: none;
     background: var(--red-fill);
     color: #fff;

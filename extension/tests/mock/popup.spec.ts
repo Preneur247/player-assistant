@@ -85,17 +85,8 @@ test('every button and link responds to the pointer', async ({ context, page, ba
 
     await popup.click('#settings_tab');
     await expectHoverFeedback(popup);
-    await popup.click('#theme');
-    await expectHoverFeedback(popup, '#theme_menu'); // over the button
-    await popup.keyboard.press('Escape');
-    await popup.click('#language');
-    await expectHoverFeedback(popup, '#language_menu'); // over the button
-    await popup.keyboard.press('Escape');
     await popup.click('#activation_tab');
     await expectHoverFeedback(popup);
-    await popup.click('#auto_on');
-    await expectHoverFeedback(popup, '#auto_on_menu'); // over the button
-    await popup.keyboard.press('Escape');
     await popup.click('#click_outside_video'); // one on, one off
     await expectHoverFeedback(popup);
     await popup.click('#add_site');
@@ -733,6 +724,56 @@ test.describe('Settings', () => {
         await expect(popup.locator('#auto_on')).toHaveText('Off');
         await popup.locator('#auto_on').click();
         await expect(popup.getByRole('menuitemradio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true');
+    });
+
+    test('a menu opens over its button in the same place, with the chosen option in red, whichever it is', async ({ context, page, background, extensionId }) => {
+        const popup = await openSettings(context, background, extensionId, page);
+        await popup.setViewportSize({
+            width: 400,
+            height: 560
+        });
+        const RED = 'rgb(232, 20, 28)';
+        for (const [tab, name] of [['general', 'theme'], ['general', 'language'], ['activation', 'auto_on']]) {
+            await popup.click(`#${tab}_tab`);
+            const [button, menu] = [popup.locator('#' + name), popup.locator(`#${name}_menu`)];
+            const options = menu.locator('button');
+            for (const option of await options.all()) {
+                await button.click();
+                await option.click();
+                await button.click();
+                const [over, first] = [(await button.boundingBox())!, (await options.first().boundingBox())!];
+                expect(first.y + first.height / 2).toBeCloseTo(over.y + over.height / 2, 0);
+                await expect(option).toHaveAttribute('aria-checked', 'true');
+                await expect(option).toBeFocused();
+                await expect(option).toHaveCSS('background-color', RED);
+                expect(await popup.locator('main').evaluate((main) => main.scrollHeight - main.clientHeight)).toBe(0);
+
+                // then only the one the pointer moves to
+                for (const [i, hovered] of (await options.all()).entries()) {
+                    await hovered.hover({ position: { x: 5, y: 5 } });
+                    for (const [j, each] of (await options.all()).entries()) {
+                        if (i == j) await expect(each).toHaveCSS('background-color', RED);
+                        else await expect(each).not.toHaveCSS('background-color', RED);
+                    }
+                }
+                await popup.keyboard.press('Escape');
+            }
+        }
+    });
+
+    test('the options of a menu fill it up to its border', async ({ context, page, background, extensionId }) => {
+        const popup = await openSettings(context, background, extensionId, page);
+        for (const [tab, name] of [['general', 'theme'], ['general', 'language'], ['activation', 'auto_on']]) {
+            await popup.click(`#${tab}_tab`);
+            await popup.click('#' + name);
+            const gaps = await popup.locator(`#${name}_menu`).evaluate((menu) => {
+                const { left, right, top, bottom } = menu.getBoundingClientRect();
+                const [first, last] = [menu.firstElementChild!, menu.lastElementChild!].map((option) => option.getBoundingClientRect());
+                return [first.left - left, right - first.right, first.top - top, bottom - last.bottom];
+            });
+            for (const gap of gaps) expect(gap).toBeLessThanOrEqual(1);
+            await popup.keyboard.press('Escape');
+        }
     });
 
     test('Escape, a click outside or Tab out of the menu closes it without a change', async ({ context, page, background, extensionId }) => {
