@@ -1,7 +1,7 @@
 // The status of the controlled video, which the popup asks for; the frame with the video answers.
 //   1. Status     the request, and the answer: the video's playback and details
 //   2. Playback   time, speed, volume and whether it is muted or paused, read on every request
-//   3. Details    the video's site, title and cover, read once per video source and media session metadata
+//   3. Details    the video's site and title, read on every request, and its cover, kept once it is a thumbnail
 //   4. Start      startStatus
 
 
@@ -72,41 +72,41 @@ const captureFrame = (video: HTMLVideoElement) => {
     return canvas.toDataURL('image/jpeg', 0.8);
 };
 
-const getCover = (video: HTMLVideoElement, site_icon: string): Cover => {
+const readCover = (video: HTMLVideoElement, site_icon: string): Cover => {
     const thumbnail = getArtwork() || video.poster || captureFrame(video);
     return thumbnail
         ? { src: thumbnail, kind: 'thumbnail' }
         : { src: site_icon, kind: 'site-icon' };
 };
 
-const readDetails = (video: HTMLVideoElement): Details => {
+// each video's thumbnail, with the source and media session metadata it was read from, as a site may name the next
+// video without changing the source; kept only once the video has a frame, since until then the poster can still be
+// the last video's
+const thumbnails = new WeakMap<HTMLVideoElement, { source: string; metadata: MediaMetadata | null; cover: Cover }>();
+
+const getCover = (video: HTMLVideoElement, site_icon: string) => {
+    const metadata = navigator.mediaSession.metadata;
+    const kept = thumbnails.get(video);
+    if (kept?.source == video.currentSrc && kept.metadata === metadata) return kept.cover;
+
+    const cover = readCover(video, site_icon);
+    if (cover.kind == 'thumbnail' && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        thumbnails.set(video, {
+            source: video.currentSrc,
+            metadata,
+            cover
+        });
+    }
+    return cover;
+};
+
+const getDetails = (video: HTMLVideoElement): Details => {
     const site = getSite();
     return {
         site: site.name,
         title: navigator.mediaSession.metadata?.title || document.title || site.name,
         cover: getCover(video, site.icon)
     };
-};
-
-// each video's details, with the source and media session metadata they were read from, as a site may name the
-// next video without changing the source; kept only once the video has a frame, so a cover read before it can be
-// captured is read again
-const details_read = new WeakMap<HTMLVideoElement, { source: string; metadata: MediaMetadata | null; details: Details }>();
-
-const getDetails = (video: HTMLVideoElement) => {
-    const metadata = navigator.mediaSession.metadata;
-    const read = details_read.get(video);
-    if (read?.source == video.currentSrc && read.metadata === metadata) return read.details;
-
-    const details = readDetails(video);
-    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-        details_read.set(video, {
-            source: video.currentSrc,
-            metadata,
-            details
-        });
-    }
-    return details;
 };
 
 

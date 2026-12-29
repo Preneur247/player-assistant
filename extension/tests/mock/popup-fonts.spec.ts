@@ -86,10 +86,7 @@ for (const language of ['en', 'zh_TW'] as const) {
 }
 
 test('a Chinese title is in the font of the system, and the rest of it in Inter', async ({ context, page, background, extensionId }) => {
-    await page.evaluate(() => {
-        document.title = '繁中 Trailer 101';
-        document.querySelector<HTMLVideoElement>('#first')!.src += '?titled'; // the title is read once per source
-    });
+    await page.evaluate(() => { document.title = '繁中 Trailer 101'; });
     const popup = await openPopup(context, background, extensionId, page);
     await expect(popup.locator('#video_title')).toHaveText('繁中 Trailer 101');
     await loadFonts(popup);
